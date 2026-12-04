@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1.6
 
-FROM node:26.13.1-trixie AS deps
+FROM node:26.14.0-trixie AS deps
 WORKDIR /app
 COPY package.json package-lock.json ./
 # Use BuildKit cache to speed up installs
@@ -13,12 +13,11 @@ COPY tsconfig.json ./
 COPY src ./src
 RUN npm run build
 
-# The slim runtime omits the vulnerable distro libbrotli/curl stack. Node
-# 26.13.1 includes the 2026-11-11 Node.js security fixes.
-FROM node:26.13.1-trixie-slim AS runner
+# The slim runtime omits the vulnerable distro libbrotli/curl stack.
+FROM node:26.14.0-trixie-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-RUN test "$(node --version)" = "v26.13.1" \
+RUN test "$(node --version)" = "v26.14.0" \
 	&& ! command -v curl \
 	&& ! dpkg-query -W libbrotli1 >/dev/null 2>&1
 # Install production deps only

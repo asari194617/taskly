@@ -34,7 +34,7 @@ curl -fsS -H "X-MCP-Token: $TASKLY_MCP_TOKEN" \
 
 ## ローカル開発
 
-CI と同じ検証には Node.js 26 を使います。コンテナのランタイムは Node.js 26.13.1 です。依存サービス全体の起動とスキーマの初期化は[ローカル開発ガイド](../../docs/local-development.md)に従ってください。以下のコマンドは HTTP プロセスをホストで直接起動します。必要な環境変数を事前にエクスポートしてください。
+CI と同じ検証には Node.js 26 を使います。コンテナのランタイムは Node.js 26.14.0 です。依存サービス全体の起動とスキーマの初期化は[ローカル開発ガイド](../../docs/local-development.md)に従ってください。以下のコマンドは HTTP プロセスをホストで直接起動します。必要な環境変数を事前にエクスポートしてください。
 
 ```bash
 npm ci --legacy-peer-deps --no-audit --no-fund
