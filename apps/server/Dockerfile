@@ -6,7 +6,7 @@ ARG TARGETPLATFORM=linux/amd64
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
 
-FROM --platform=$TARGETPLATFORM alpine:3.24 AS brotli-build
+FROM --platform=$TARGETPLATFORM alpine:3.25 AS brotli-build
 ARG BROTLI_COMMIT=db24a98aed38a16de78cc05ca15cdd8dc2a0d92d
 ARG BROTLI_SHA256=113b9685dfc14dd2f3360d077283266eec2fbdfb0fe3e5600f11be151da0d68e
 RUN apk add --no-cache build-base ca-certificates cmake curl gzip tar \
@@ -41,10 +41,10 @@ RUN --mount=type=cache,target=/go/pkg/mod \
 	go build -buildvcs=false -trimpath -ldflags "-s -w" -tags timetzdata -o /out/api ./cmd/server
 
 # Extract CA certificates (for outbound HTTPS if needed)
-FROM --platform=$BUILDPLATFORM alpine:3.24 AS certs
+FROM --platform=$BUILDPLATFORM alpine:3.25 AS certs
 RUN apk add --no-cache ca-certificates
 
-FROM --platform=$TARGETPLATFORM alpine:3.24
+FROM --platform=$TARGETPLATFORM alpine:3.25
 WORKDIR /app
 RUN apk add --no-cache ca-certificates tzdata bash curl grep sed findutils
 COPY --from=brotli-build /opt/brotli-runtime/ /usr/local/lib/
