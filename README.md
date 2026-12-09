@@ -41,7 +41,7 @@ Taskly と関連サービスを `local.` の開発ドメインで開く場合は
 
 - Docker と Docker Compose v2
 - Web クライアントと TypeScript の検証用に Node.js 26（CI は 26.13.1）と npm
-- Go のローカル検証用に Go 1.27.4 以上（CI と Docker ビルドと同じバージョン）
+- Go のローカル検証用に Go 1.27.5 以上（CI と Docker ビルドと同じバージョン）
 - 運用スクリプト用に Bash 4 以上、Airflow のDB設定用に `jq`
 
 Web ログインを試すには、[taskly-auth の開発環境](https://github.com/asari194617/taskly-auth#開発環境)を起動し、開発用 DB と OAuth クライアントを用意します。[ローカル開発ガイド](docs/local-development.md)を参照し、認証の構成を選んでから Taskly 側の `.env` を設定し、API 起動前にスキーマを適用します。

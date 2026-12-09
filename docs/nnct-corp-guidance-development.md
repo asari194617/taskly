@@ -32,7 +32,7 @@ PDF と地図画像は別の非公開 R2 バケットで保管します。認証
 
 ## DB を起動して非公開データを取り込む
 
-ガイダンスリポジトリでは Node.js 26.13.1（`.nvmrc`）と Go 1.27.4（`go.mod`）を使います。Taskly 自体の検証は Taskly のマニフェストとワークフローに従います。配布されたガイドブックの取り込みには Python 3.12、Pillow などのデータ抽出用依存関係、OCR 用の `tesseract` が必要です。macOS では `brew install tesseract`、Ubuntu では `sudo apt-get install tesseract-ocr` でインストールします。別のチェックアウトで以下を実行します。
+ガイダンスリポジトリでは Node.js 26.13.1（`.nvmrc`）と Go 1.27.5（`go.mod`）を使います。Taskly 自体の検証は Taskly のマニフェストとワークフローに従います。配布されたガイドブックの取り込みには Python 3.12、Pillow などのデータ抽出用依存関係、OCR 用の `tesseract` が必要です。macOS では `brew install tesseract`、Ubuntu では `sudo apt-get install tesseract-ocr` でインストールします。別のチェックアウトで以下を実行します。
 
 ```bash
 git clone https://github.com/asari194617/taskly-nnct-corp-guidance.git
