@@ -1,6 +1,6 @@
 module github.com/asari194617/taskly/batches
 
-go 1.27.4
+go 1.27.5
 
 require (
 	filippo.io/age v1.3.2
