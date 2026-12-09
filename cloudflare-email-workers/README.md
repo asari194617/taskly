@@ -6,7 +6,7 @@ Cloudflare Email Routing で受信したメールを Taskly のサーバー側�
 
 ## ローカル開発
 
-Node.js 26（Taskly の CI は 26.13.1）を使い、このディレクトリで実行します。
+Node.js 26（Taskly の CI は 26.15.0）を使い、このディレクトリで実行します。
 
 ```bash
 cp .dev.vars.example .dev.vars

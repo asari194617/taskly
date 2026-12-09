@@ -1,4 +1,4 @@
-FROM node:26.14.0-trixie AS deps
+FROM node:26.15.0-trixie AS deps
 WORKDIR /app
 COPY package.json package-lock.json* pnpm-lock.yaml* yarn.lock* ./
 RUN npm ci --legacy-peer-deps --no-audit --no-fund
@@ -10,10 +10,10 @@ COPY src ./src
 RUN npx tsc -p .
 
 # The slim runtime omits the vulnerable distro libbrotli/curl stack.
-FROM node:26.14.0-trixie-slim AS runner
+FROM node:26.15.0-trixie-slim AS runner
 WORKDIR /app
 ENV NODE_ENV=production
-RUN test "$(node --version)" = "v26.14.0" \
+RUN test "$(node --version)" = "v26.15.0" \
 	&& ! command -v curl \
 	&& ! dpkg-query -W libbrotli1 >/dev/null 2>&1
 COPY --from=deps /app/node_modules ./node_modules
