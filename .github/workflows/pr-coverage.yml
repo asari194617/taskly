@@ -71,7 +71,7 @@ jobs:
           cache-dependency-path: ${{ matrix.directory }}/go.sum
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "26.13.1"
+          node-version: "26.15.0"
       - name: Test with coverage
         working-directory: ${{ matrix.directory }}
         run: |
@@ -118,7 +118,7 @@ jobs:
           cache-dependency-path: apps/server/go.sum
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "26.13.1"
+          node-version: "26.15.0"
       - name: Apply schema to the disposable MySQL service
         env:
           MYSQL_CONTAINER: ${{ job.services.mysql.id }}
@@ -155,7 +155,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "26.13.1"
+          node-version: "26.15.0"
           cache: npm
           cache-dependency-path: apps/web/package-lock.json
       - run: node --test "$GITHUB_WORKSPACE/.github/scripts/coverage-summary.test.mjs"
@@ -185,7 +185,7 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with:
-          node-version: "26.13.1"
+          node-version: "26.15.0"
           cache: npm
           cache-dependency-path: apps/mcp/package-lock.json
       - run: npm ci --legacy-peer-deps --no-audit --no-fund

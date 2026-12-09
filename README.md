@@ -40,7 +40,7 @@ Taskly と関連サービスを `local.` の開発ドメインで開く場合は
 必要なものは以下のとおりです。
 
 - Docker と Docker Compose v2
-- Web クライアントと TypeScript の検証用に Node.js 26（CI は 26.13.1）と npm
+- Web クライアントと TypeScript の検証用に Node.js 26（CI は 26.15.0）と npm
 - Go のローカル検証用に Go 1.27.5 以上（CI と Docker ビルドと同じバージョン）
 - 運用スクリプト用に Bash 4 以上、Airflow のDB設定用に `jq`
 
