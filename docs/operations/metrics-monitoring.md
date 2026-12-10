@@ -50,10 +50,10 @@ Alertmanager はアラート名、インスタンス、DAG でグループ化し
 docker compose -f infra/docker-compose.yml -f infra/docker-compose.prod.yml config --quiet
 infra/ops/test-port-exposure.sh
 docker run --rm --entrypoint promtool -w /etc/prometheus \
-  -v "$PWD/infra/monitoring:/etc/prometheus:ro" prom/prometheus:v3.15.1 \
+  -v "$PWD/infra/monitoring:/etc/prometheus:ro" prom/prometheus:v3.16.0 \
   check rules /etc/prometheus/alerts.yml
 docker run --rm --entrypoint promtool -w /etc/prometheus \
-  -v "$PWD/infra/monitoring:/etc/prometheus:ro" prom/prometheus:v3.15.1 \
+  -v "$PWD/infra/monitoring:/etc/prometheus:ro" prom/prometheus:v3.16.0 \
   test rules /etc/prometheus/alerts.test.yml
 ```
 
