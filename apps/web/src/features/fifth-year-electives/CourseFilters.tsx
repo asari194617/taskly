@@ -1,6 +1,8 @@
-import { RotateCcw } from "lucide-react";
+import { useState } from "react";
+import { RotateCcw, SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { COURSES, type Course } from "./plan";
 
@@ -32,32 +34,56 @@ export function CourseFilters({ filters, onChange }: {
   filters: Filters;
   onChange: (filters: Filters) => void;
 }) {
-  const active = fields.some(({ key }) => filters[key] !== ALL);
+  const [open, setOpen] = useState(false);
+  const activeCount = fields.filter(({ key }) => filters[key] !== ALL).length;
   return (
-    <div role="group" aria-label="科目の絞り込み" className="flex flex-wrap items-end gap-2">
-      <div className="grid min-w-0 flex-1 grid-cols-3 gap-2">
-        {fields.map(({ key, label, options }) => (
-          <div key={key} className="min-w-0 space-y-1.5">
-            <Label htmlFor={`elective-filter-${key}`} className="text-xs text-muted-foreground">{label}</Label>
-            <Select value={filters[key]} onValueChange={(value) => onChange({ ...filters, [key]: value })}>
-              <SelectTrigger id={`elective-filter-${key}`} className="w-full min-w-0 px-2.5">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent position="popper" align="start">
-                <SelectItem value={ALL}>すべて</SelectItem>
-                {options.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
-              </SelectContent>
-            </Select>
-          </div>
-        ))}
-      </div>
-      <Button
-        type="button" variant="ghost" onClick={() => onChange(EMPTY_FILTERS)}
-        disabled={!active}
-        aria-label="絞り込みを解除" title="絞り込みを解除" className="shrink-0 max-sm:size-8 max-sm:p-0"
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
+        <Button
+          type="button" variant="outline"
+          aria-description={activeCount ? `${activeCount}件の条件を適用中` : undefined}
+        >
+          <SlidersHorizontal aria-hidden="true" />
+          絞り込み
+          {activeCount > 0 && (
+            <span aria-hidden="true" className="rounded-full bg-primary/10 px-1.5 text-xs text-primary">{activeCount}</span>
+          )}
+        </Button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="end" sideOffset={6} collisionPadding={8}
+        aria-label="科目の絞り込み"
+        className="max-h-(--radix-popover-content-available-height) max-w-[calc(100vw-1rem)] overflow-y-auto"
+        onInteractOutside={(event) => {
+          // Select menus have their own portal but belong to this popup.
+          if (event.target instanceof Element && event.target.closest("[data-elective-filter-options]")) {
+            event.preventDefault();
+          }
+        }}
       >
-        <RotateCcw aria-hidden="true" /><span className="hidden sm:inline">解除</span>
-      </Button>
-    </div>
+        <div className="grid gap-3">
+          {fields.map(({ key, label, options }) => (
+            <div key={key} className="space-y-1.5">
+              <Label htmlFor={`elective-filter-${key}`} className="text-xs text-muted-foreground">{label}</Label>
+              <Select value={filters[key]} onValueChange={(value) => onChange({ ...filters, [key]: value })}>
+                <SelectTrigger id={`elective-filter-${key}`} className="w-full min-w-0 px-2.5">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent position="popper" align="start" data-elective-filter-options="">
+                  <SelectItem value={ALL}>すべて</SelectItem>
+                  {options.map(({ value, label }) => <SelectItem key={value} value={value}>{label}</SelectItem>)}
+                </SelectContent>
+              </Select>
+            </div>
+          ))}
+        </div>
+        <div className="flex items-center justify-between gap-2">
+          <Button type="button" variant="ghost" onClick={() => onChange(EMPTY_FILTERS)} disabled={!activeCount}>
+            <RotateCcw aria-hidden="true" />絞り込みを解除
+          </Button>
+          <Button type="button" variant="outline" onClick={() => setOpen(false)}>閉じる</Button>
+        </div>
+      </PopoverContent>
+    </Popover>
   );
 }

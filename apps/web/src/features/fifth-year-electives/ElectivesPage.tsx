@@ -301,9 +301,11 @@ export default function ElectivesPage() {
                   <TabsTrigger value="specialty">専門選択</TabsTrigger>
                   <TabsTrigger value="open">他学科開放</TabsTrigger>
                 </TabsList>
+                <div className="ml-auto">
+                  <CourseFilters filters={filters} onChange={setFilters} />
+                </div>
                 <Button asChild variant="ghost" className="ml-auto lg:hidden"><a href="#selected-credits">選択した単位へ</a></Button>
               </div>
-              <CourseFilters filters={filters} onChange={setFilters} />
               <TabsContent value="general" className="space-y-4">
                 {generalGroups.length > 0 ? (
                   <>

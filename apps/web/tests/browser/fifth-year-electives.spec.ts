@@ -66,7 +66,10 @@ test("絞り込み中も選択を保持し、開講枠が重なる科目の追�
   await page.getByRole("tab", { name: "専門選択", exact: true }).click();
   await expect(page.getByText(/水曜.*3・4限|火曜.*5・6限/)).toHaveCount(0);
 
-  const filters = page.getByRole("group", { name: "科目の絞り込み" });
+  const filterButton = page.getByRole("button", { name: "絞り込み", exact: true });
+  await expect(page.getByRole("combobox", { name: "開講期", exact: true })).toBeHidden();
+  await filterButton.click();
+  const filters = page.getByRole("dialog", { name: "科目の絞り込み" });
   async function selectFilter(label: string, option: string) {
     await filters.getByRole("combobox", { name: label, exact: true }).click();
     await page.getByRole("option", { name: option, exact: true }).click();
@@ -76,20 +79,29 @@ test("絞り込み中も選択を保持し、開講枠が重なる科目の追�
   await selectFilter("単位数", "2単位");
   await expect(page.getByRole("button", { name: "ロボット工学を追加", exact: true })).toHaveCount(0);
   await expect(page.getByRole("button", { name: "材料力学Ⅱを追加", exact: true })).toHaveCount(0);
+  await filters.getByRole("button", { name: "閉じる" }).click();
+  await expect(filters).toBeHidden();
+  await expect(filterButton).toHaveAccessibleDescription(/3件/);
   await page.getByRole("button", { name: "データ通信工学を追加", exact: true }).click();
 
   await page.getByRole("tab", { name: "他学科開放", exact: true }).click();
   await expect(page.getByRole("button", { name: "データ通信工学を外す", exact: true })).toBeVisible();
+  await filterButton.click();
+  await expect(filters.getByRole("combobox", { name: "開講期", exact: true })).toHaveText("前期");
   await selectFilter("単位数", "1単位");
   await expect(page.getByText("条件に合う科目はありません。")).toBeVisible();
   await selectFilter("単位種別", "履修単位");
   const blocked = page.getByRole("button", { name: "構造解析学Ⅰを追加", exact: true });
   await expect(blocked).toBeDisabled();
   await expect(page.getByRole("progressbar", { name: "選択合計" })).toHaveAttribute("value", "2");
+  await filterButton.click();
 
   await page.getByRole("button", { name: "データ通信工学を選択から外す", exact: true }).click();
   await expect(blocked).toBeEnabled();
+  await filterButton.click();
   await filters.getByRole("button", { name: "絞り込みを解除" }).click();
+  await filterButton.click();
+  await expect(filters).toBeHidden();
   await page.getByRole("button", { name: "ネットワークプログラミングを追加", exact: true }).click();
   await expect(page.getByRole("button", { name: "メカトロニクスを追加", exact: true })).toBeDisabled();
   await expect(page.getByRole("button", { name: "ネットワークプログラミングを外す", exact: true })).toBeEnabled();
