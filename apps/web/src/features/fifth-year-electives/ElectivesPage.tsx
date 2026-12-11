@@ -5,7 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { CourseDetails, SLOT_LABELS } from "./CourseDetails";
+import { CourseDetails } from "./CourseDetails";
+import { CourseFilters, EMPTY_FILTERS, matchesFilters } from "./CourseFilters";
 import {
   COURSES, FORM_URL, GROUPS, REQUIREMENTS,
   findConflict, isDeferred, preferenceCount, selectPreference, summarizePlan,
@@ -41,10 +42,9 @@ function CreditMeter({ title, credits, target }: { title: string; credits: numbe
   );
 }
 
-function CourseRow({ course, actions, conflict }: {
+function CourseRow({ course, actions }: {
   course: Course;
   actions: ReactNode;
-  conflict?: Course;
 }) {
   const [expanded, setExpanded] = useState(false);
   const detailId = `details-${course.id}`;
@@ -55,11 +55,9 @@ function CourseRow({ course, actions, conflict }: {
           <p className="text-sm font-medium">{course.name}</p>
           <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
             {course.term} · {course.credits}単位
-            {course.slot && ` · ${SLOT_LABELS[course.slot]}`}
             {course.group === "open" && ` · ${course.syllabus.department}`}
             {course.capacity && ` · 定員${course.capacity}人`}
           </p>
-          {conflict && <p className="mt-1 text-xs text-muted-foreground">{conflict.name}と同じ開講枠</p>}
         </div>
         <div className="flex shrink-0 items-center gap-1">
           {actions}
@@ -76,12 +74,12 @@ function CourseRow({ course, actions, conflict }: {
   );
 }
 
-function GeneralSection({ group, plan, onChange }: {
+function GeneralSection({ group, courses, plan, onChange }: {
   group: GeneralGroup;
+  courses: Course[];
   plan: Plan;
   onChange: (plan: Plan) => void;
 }) {
-  const courses = COURSES.filter((course) => course.group === group);
   const english = group === "general-3";
   return (
     <Card className="gap-3 pb-0">
@@ -123,13 +121,13 @@ function SelectedCredits({ plan, onChange, status, retry, reload }: {
   const { generalChoices, electives, total, deferred } = summarizePlan(plan);
 
   return (
-    <Card id="selected-credits" className="scroll-mt-4 self-start lg:sticky lg:top-4">
+    <Card id="selected-credits" className="scroll-mt-4 self-start">
       <CardHeader>
         <h2 className="text-base font-semibold">選択した単位</h2>
       </CardHeader>
       <CardContent className="space-y-4">
         {total === 0 ? <p className="text-sm text-muted-foreground">選択した科目はありません。</p> : (
-          <ul className="max-h-72 divide-y overflow-y-auto text-sm">
+          <ul className="divide-y text-sm">
             {generalChoices.map(({ group, choices, credits }) => (
               <li key={group} className="py-2">
                 <p className="flex justify-between gap-2 font-medium">
@@ -201,25 +199,44 @@ export default function ElectivesPage() {
       const selected = plan.electives.includes(course.id);
       const conflict = findConflict(plan.electives, course);
       return (
-        <CourseRow key={course.id} course={course} conflict={conflict} actions={
-          <Button
-            variant={selected ? "secondary" : "outline"}
-            onClick={() => update({
-              ...plan,
-              electives: selected ? plan.electives.filter((id) => id !== course.id) : [...plan.electives, course.id],
-            })}
-            disabled={Boolean(conflict)}
-            aria-pressed={selected}
-            aria-label={`${course.name}${selected ? "を外す" : "を追加"}`}
-          >
-            {selected ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
-            {selected ? "選択中" : "追加"}
-          </Button>
+        <CourseRow key={course.id} course={course} actions={
+          <span className="inline-flex" title={conflict && `${conflict.name}と開講枠が重複`}>
+            <Button
+              variant={selected ? "secondary" : "outline"}
+              onClick={() => update({
+                ...plan,
+                electives: selected ? plan.electives.filter((id) => id !== course.id) : [...plan.electives, course.id],
+              })}
+              disabled={Boolean(conflict)}
+              aria-description={conflict && `${conflict.name}と開講枠が重複`}
+              aria-pressed={selected}
+              aria-label={`${course.name}${selected ? "を外す" : "を追加"}`}
+            >
+              {selected ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+              {selected ? "選択中" : "追加"}
+            </Button>
+          </span>
         } />
       );
     });
   }
 
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const matchingCourses = COURSES.filter((course) => matchesFilters(course, filters));
+  const generalGroups = GROUPS.map((group) => ({
+    group, courses: matchingCourses.filter((course) => course.group === group),
+  })).filter(({ courses }) => courses.length > 0);
+  const sections: Record<"specialty" | "open", { title: string; courses: Course[]; description?: string }[]> = {
+    specialty: [
+      { title: "専門選択科目", courses: matchingCourses.filter((course) => course.group === "specialty") },
+      { title: "長期インターンシップ", description: "後日申請の科目", courses: matchingCourses.filter((course) => course.group === "internship") },
+    ],
+    open: [
+      { title: "他学科開放選択科目", courses: matchingCourses.filter((course) => course.slot) },
+      { title: "4月以降に申請する科目", courses: matchingCourses.filter((course) => course.group === "open" && isDeferred(course)) },
+    ],
+  };
+  const noResults = <p role="status" className="py-4 text-sm text-muted-foreground">条件に合う科目はありません。</p>;
   const { general, specialty, total } = summarizePlan(plan);
   return (
     <div lang="ja" className="mx-auto max-w-6xl space-y-6 pb-8 sm:px-2">
@@ -258,38 +275,37 @@ export default function ElectivesPage() {
                   <TabsTrigger value="specialty">専門選択</TabsTrigger>
                   <TabsTrigger value="open">他学科開放</TabsTrigger>
                 </TabsList>
-                <Button asChild variant="ghost" className="ml-auto lg:hidden"><a href="#selected-credits">選択した単位へ</a></Button>
+                <div className="flex items-center justify-between gap-2 max-sm:w-full sm:ml-auto">
+                  <CourseFilters filters={filters} onChange={setFilters} />
+                  <Button asChild variant="ghost" className="lg:hidden"><a href="#selected-credits">選択した単位へ</a></Button>
+                </div>
               </div>
               <TabsContent value="general" className="space-y-4">
-                <p className="text-sm text-muted-foreground">各群から1科目のみ履修できます。</p>
-                {GROUPS.map((group) => <GeneralSection key={group} group={group} plan={plan} onChange={update} />)}
+                {generalGroups.length > 0 ? (
+                  <>
+                    <p className="text-sm text-muted-foreground">各群から1科目のみ履修できます。</p>
+                    {generalGroups.map(({ group, courses }) => (
+                      <GeneralSection key={group} group={group} courses={courses} plan={plan} onChange={update} />
+                    ))}
+                  </>
+                ) : noResults}
               </TabsContent>
-              <TabsContent value="specialty" className="space-y-4">
-                <Card className="gap-3 pb-0">
-                  <CardHeader><h3 className="font-semibold">専門選択科目</h3></CardHeader>
-                  <ul className="divide-y border-t">{electiveRows(COURSES.filter((course) => course.group === "specialty"))}</ul>
-                </Card>
-                <Card className="gap-3 pb-0">
-                  <CardHeader>
-                    <h3 className="font-semibold">長期インターンシップ</h3>
-                    <CardDescription>後日申請の科目</CardDescription>
-                  </CardHeader>
-                  <ul className="divide-y border-t">{electiveRows(COURSES.filter((course) => course.group === "internship"))}</ul>
-                </Card>
-              </TabsContent>
-              <TabsContent value="open" className="space-y-4">
-                <Card className="gap-3 pb-0">
-                  <CardHeader>
-                    <h3 className="font-semibold">他学科開放選択科目</h3>
-                    <CardDescription>前期 水曜3・4限 · 後期 火曜5・6限。各枠1科目。</CardDescription>
-                  </CardHeader>
-                  <ul className="divide-y border-t">{electiveRows(COURSES.filter((course) => course.slot))}</ul>
-                </Card>
-                <Card className="gap-3 pb-0">
-                  <CardHeader><h3 className="font-semibold">4月以降に申請する科目</h3></CardHeader>
-                  <ul className="divide-y border-t">{electiveRows(COURSES.filter((course) => course.group === "open" && isDeferred(course)))}</ul>
-                </Card>
-              </TabsContent>
+              {(["specialty", "open"] as const).map((tab) => {
+                const visibleSections = sections[tab].filter(({ courses }) => courses.length > 0);
+                return (
+                  <TabsContent key={tab} value={tab} className="space-y-4">
+                    {visibleSections.length > 0 ? visibleSections.map(({ title, description, courses }) => (
+                      <Card key={title} className="gap-3 pb-0">
+                        <CardHeader>
+                          <h3 className="font-semibold">{title}</h3>
+                          {description && <CardDescription>{description}</CardDescription>}
+                        </CardHeader>
+                        <ul className="divide-y border-t">{electiveRows(courses)}</ul>
+                      </Card>
+                    )) : noResults}
+                  </TabsContent>
+                );
+              })}
             </Tabs>
             <SelectedCredits plan={plan} onChange={update} status={status} retry={() => void retry()} reload={() => void reload()} />
           </div>

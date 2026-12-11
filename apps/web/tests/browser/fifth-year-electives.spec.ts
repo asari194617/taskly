@@ -97,6 +97,78 @@ test("希望順位と開講枠を反映し、履修プランをアカウント�
   await expect(page.getByRole("progressbar", { name: "選択合計" })).toHaveAttribute("value", "0");
 });
 
+test("絞り込み中も選択を保持し、開講枠が重なる科目の追加を防ぐ", async ({ page }) => {
+  await mockSession(page, () => 1);
+  await page.goto("/fifth-year-electives");
+  await page.getByRole("tab", { name: "専門選択", exact: true }).click();
+  await expect(page.getByText(/水曜.*3・4限|火曜.*5・6限/)).toHaveCount(0);
+
+  const filterButton = page.getByRole("button", { name: "絞り込み", exact: true });
+  await expect(page.getByRole("combobox", { name: "開講期", exact: true })).toBeHidden();
+  await filterButton.click();
+  const filters = page.getByRole("dialog", { name: "科目の絞り込み" });
+  async function selectFilter(label: string, option: string) {
+    await filters.getByRole("combobox", { name: label, exact: true }).click();
+    await page.getByRole("option", { name: option, exact: true }).click();
+  }
+  await selectFilter("開講期", "前期");
+  await selectFilter("単位種別", "学修単位");
+  await selectFilter("単位数", "2単位");
+  await expect(page.getByRole("button", { name: "ロボット工学を追加", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "材料力学Ⅱを追加", exact: true })).toHaveCount(0);
+  await filters.getByRole("button", { name: "閉じる" }).click();
+  await expect(filters).toBeHidden();
+  await expect(filterButton).toHaveAccessibleDescription(/3件/);
+  await page.getByRole("button", { name: "データ通信工学を追加", exact: true }).click();
+
+  await page.getByRole("tab", { name: "他学科開放", exact: true }).click();
+  await expect(page.getByRole("button", { name: "データ通信工学を外す", exact: true })).toBeVisible();
+  await filterButton.click();
+  await expect(filters.getByRole("combobox", { name: "開講期", exact: true })).toHaveText("前期");
+  await selectFilter("単位数", "1単位");
+  await expect(page.getByText("条件に合う科目はありません。")).toBeVisible();
+  await selectFilter("単位種別", "履修単位");
+  const blocked = page.getByRole("button", { name: "構造解析学Ⅰを追加", exact: true });
+  await expect(blocked).toBeDisabled();
+  await expect(page.getByRole("progressbar", { name: "選択合計" })).toHaveAttribute("value", "2");
+  await filterButton.click();
+
+  await page.getByRole("button", { name: "データ通信工学を選択から外す", exact: true }).click();
+  await expect(blocked).toBeEnabled();
+  await filterButton.click();
+  await filters.getByRole("button", { name: "絞り込みを解除" }).click();
+  await filterButton.click();
+  await expect(filters).toBeHidden();
+  await page.getByRole("button", { name: "ネットワークプログラミングを追加", exact: true }).click();
+  await expect(page.getByRole("button", { name: "メカトロニクスを追加", exact: true })).toBeDisabled();
+  await expect(page.getByRole("button", { name: "ネットワークプログラミングを外す", exact: true })).toBeEnabled();
+  await expect(page.getByText(/水曜.*3・4限|火曜.*5・6限/)).toHaveCount(0);
+});
+
+test("選択した科目が多くても一覧の末尾と申請フォームにページのスクロールで届く", async ({ page }) => {
+  await mockSession(page, () => 1);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/fifth-year-electives");
+  await page.getByRole("tab", { name: "専門選択", exact: true }).click();
+  const courses = [
+    "線形制御", "制御工学Ⅱ", "センサー工学", "材料力学Ⅱ", "コンピュータネットワーク",
+    "ロボット工学", "ネットワークプログラミング", "物理学ⅡB", "プログラミング演習Ⅱ",
+  ];
+  for (const course of courses) {
+    await page.getByRole("button", { name: `${course}を追加`, exact: true }).click();
+  }
+
+  const summary = page.locator("#selected-credits");
+  const selectedList = summary.getByRole("list");
+  await expect(selectedList.getByRole("listitem")).toHaveCount(courses.length);
+  expect(await selectedList.evaluate((list) => list.scrollHeight - list.clientHeight)).toBeLessThanOrEqual(1);
+
+  const form = summary.getByRole("link", { name: /受講申請フォーム/ });
+  await form.scrollIntoViewIfNeeded();
+  await expect(form).toBeInViewport();
+  await expect(summary.getByRole("button", { name: "プログラミング演習Ⅱを選択から外す" })).toBeInViewport();
+});
+
 test("スマートフォンでシラバスの年度と授業の概要を表示する", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockSession(page, () => 1);
