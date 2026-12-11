@@ -5,6 +5,8 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { toast } from "@/hooks/use-toast";
 import { CourseDetails } from "./CourseDetails";
 import { CourseFilters, EMPTY_FILTERS, matchesFilters } from "./CourseFilters";
 import {
@@ -198,25 +200,37 @@ export default function ElectivesPage() {
     return courses.map((course) => {
       const selected = plan.electives.includes(course.id);
       const conflict = findConflict(plan.electives, course);
+      const conflictMessage = conflict && `「${conflict.name}」と時間割が重なっています。`;
+      const button = (
+        <Button
+          type="button"
+          variant={selected ? "secondary" : "outline"}
+          className="aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground"
+          onClick={() => {
+            if (conflictMessage) {
+              toast({ variant: "destructive", title: "追加できません", description: conflictMessage });
+              return;
+            }
+            update({
+              ...plan,
+              electives: selected ? plan.electives.filter((id) => id !== course.id) : [...plan.electives, course.id],
+            });
+          }}
+          aria-disabled={conflict ? true : undefined}
+          aria-pressed={selected}
+          aria-label={`${course.name}${selected ? "を外す" : "を追加"}`}
+        >
+          {selected ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
+          {selected ? "選択中" : "追加"}
+        </Button>
+      );
       return (
-        <CourseRow key={course.id} course={course} actions={
-          <span className="inline-flex" title={conflict && `${conflict.name}と開講枠が重複`}>
-            <Button
-              variant={selected ? "secondary" : "outline"}
-              onClick={() => update({
-                ...plan,
-                electives: selected ? plan.electives.filter((id) => id !== course.id) : [...plan.electives, course.id],
-              })}
-              disabled={Boolean(conflict)}
-              aria-description={conflict && `${conflict.name}と開講枠が重複`}
-              aria-pressed={selected}
-              aria-label={`${course.name}${selected ? "を外す" : "を追加"}`}
-            >
-              {selected ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
-              {selected ? "選択中" : "追加"}
-            </Button>
-          </span>
-        } />
+        <CourseRow key={course.id} course={course} actions={conflictMessage ? (
+          <Tooltip>
+            <TooltipTrigger asChild>{button}</TooltipTrigger>
+            <TooltipContent>{conflictMessage}</TooltipContent>
+          </Tooltip>
+        ) : button} />
       );
     });
   }
@@ -300,7 +314,9 @@ export default function ElectivesPage() {
                           <h3 className="font-semibold">{title}</h3>
                           {description && <CardDescription>{description}</CardDescription>}
                         </CardHeader>
-                        <ul className="divide-y border-t">{electiveRows(courses)}</ul>
+                        <ul className="divide-y border-t">
+                          <TooltipProvider>{electiveRows(courses)}</TooltipProvider>
+                        </ul>
                       </Card>
                     )) : noResults}
                   </TabsContent>
