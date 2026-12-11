@@ -1,18 +1,18 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { CalendarDays, Check, ChevronDown, ExternalLink, Plus, X } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { gql } from "@/lib/graphql";
 import { CourseDetails } from "./CourseDetails";
 import { CourseFilters, EMPTY_FILTERS, matchesFilters } from "./CourseFilters";
 import {
-  COURSES, EMPTY_PLAN, FORM_URL, GROUPS, REQUIREMENTS,
-  findConflict, isDeferred, parsePlan, preferenceCount, selectPreference, storageKey, summarizePlan,
+  COURSES, FORM_URL, GROUPS, REQUIREMENTS,
+  findConflict, isDeferred, preferenceCount, selectPreference, summarizePlan,
   type Course, type GeneralGroup, type Plan,
 } from "./plan";
+import { useElectivePlan } from "./useElectivePlan";
 
 const GROUP_LABELS: Record<GeneralGroup, string> = {
   "general-1": "Ⅰ群",
@@ -111,10 +111,12 @@ function GeneralSection({ group, courses, plan, onChange }: {
   );
 }
 
-function SelectedCredits({ plan, onChange, saved }: {
+function SelectedCredits({ plan, onChange, status, retry, reload }: {
   plan: Plan;
   onChange: (plan: Plan) => void;
-  saved: boolean;
+  status: ReturnType<typeof useElectivePlan>["status"];
+  retry: () => void;
+  reload: () => void;
 }) {
   const { generalChoices, electives, total, deferred } = summarizePlan(plan);
 
@@ -122,7 +124,6 @@ function SelectedCredits({ plan, onChange, saved }: {
     <Card id="selected-credits" className="scroll-mt-4 self-start">
       <CardHeader>
         <h2 className="text-base font-semibold">選択した単位</h2>
-        {!saved && <CardDescription role="alert">選択内容を保存できませんでした。</CardDescription>}
       </CardHeader>
       <CardContent className="space-y-4">
         {total === 0 ? <p className="text-sm text-muted-foreground">選択した科目はありません。</p> : (
@@ -166,6 +167,19 @@ function SelectedCredits({ plan, onChange, saved }: {
           </ul>
         )}
         {deferred > 0 && <p className="text-xs text-muted-foreground">今回の申請 {total - deferred}単位 · 後日申請 {deferred}単位</p>}
+        {status === "saving" && <p role="status" className="text-xs text-muted-foreground">保存中…</p>}
+        {status === "failed" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-xs text-destructive">選択内容を保存できませんでした。</p>
+            <Button variant="outline" size="sm" onClick={retry}>再試行</Button>
+          </div>
+        )}
+        {status === "conflict" && (
+          <div className="flex flex-wrap items-center gap-2">
+            <p role="alert" className="text-xs text-destructive">別の画面で選択内容が更新されました。</p>
+            <Button variant="outline" size="sm" onClick={reload}>最新の選択を読み込む</Button>
+          </div>
+        )}
         <Button asChild size="lg" className="w-full">
           <a href={FORM_URL} target="_blank" rel="noopener noreferrer">
             受講申請フォームへ進む <ExternalLink aria-hidden="true" />
@@ -178,52 +192,7 @@ function SelectedCredits({ plan, onChange, saved }: {
 }
 
 export default function ElectivesPage() {
-  const [accountStorageKey, setAccountStorageKey] = useState<string>();
-  const [failed, setFailed] = useState(false);
-  const [plan, setPlan] = useState(EMPTY_PLAN);
-  const [saved, setSaved] = useState(true);
-
-  useEffect(() => {
-    const controller = new AbortController();
-    gql<{ me: { id: number } }>("query{ me{ id } }", undefined, {
-      signal: controller.signal, redirectOnUnauthorized: false,
-    }).then(({ me }) => {
-      if (controller.signal.aborted) return;
-      if (!me?.id) throw new Error("Missing session");
-      const accountKey = storageKey(me.id);
-      try {
-        setPlan(parsePlan(localStorage.getItem(accountKey)));
-      } catch {
-        setSaved(false);
-      }
-      setAccountStorageKey(accountKey);
-    }).catch(() => {
-      if (!controller.signal.aborted) setFailed(true);
-    });
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    if (!accountStorageKey) return;
-    function sync(event: StorageEvent) {
-      if (event.key === accountStorageKey || event.key === null) {
-        setPlan(parsePlan(event.key === null ? null : event.newValue));
-      }
-    }
-    window.addEventListener("storage", sync);
-    return () => window.removeEventListener("storage", sync);
-  }, [accountStorageKey]);
-
-  function update(next: Plan) {
-    if (!accountStorageKey) return;
-    setPlan(next);
-    try {
-      localStorage.setItem(accountStorageKey, JSON.stringify(next));
-      setSaved(true);
-    } catch {
-      setSaved(false);
-    }
-  }
+  const { plan, status, update, retry, reload } = useElectivePlan();
 
   function electiveRows(courses: Course[]) {
     return courses.map((course) => {
@@ -277,10 +246,15 @@ export default function ElectivesPage() {
           <CalendarDays aria-hidden="true" /> 申請締切 2027年1月8日（金）
         </Badge>
       </header>
-      {!accountStorageKey ? (
-        failed ? (
-          <Alert variant="destructive"><AlertDescription>ページを読み込めませんでした。再読み込みしてください。</AlertDescription></Alert>
-        ) : <p role="status" className="text-sm text-muted-foreground">読み込み中…</p>
+      {status === "loading" ? (
+        <p role="status" className="text-sm text-muted-foreground">読み込み中…</p>
+      ) : status === "unavailable" ? (
+        <Alert variant="destructive">
+          <AlertDescription>
+            選択内容を読み込めませんでした。
+            <Button variant="outline" size="sm" onClick={() => void reload()}>再試行</Button>
+          </AlertDescription>
+        </Alert>
       ) : (
         <>
           <Card className="gap-3">
@@ -333,7 +307,7 @@ export default function ElectivesPage() {
                 );
               })}
             </Tabs>
-            <SelectedCredits plan={plan} onChange={update} saved={saved} />
+            <SelectedCredits plan={plan} onChange={update} status={status} retry={() => void retry()} reload={() => void reload()} />
           </div>
         </>
       )}

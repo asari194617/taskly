@@ -403,6 +403,14 @@ CREATE TABLE `users` (
   UNIQUE KEY `idx_users_email` (`email`),
   KEY `idx_users_erasure_due` (`is_deleted`,`deleted_at`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
+CREATE TABLE `fifth_year_elective_plans` (
+  `user_id` bigint unsigned NOT NULL,
+  `academic_year` smallint unsigned NOT NULL,
+  `revision` int unsigned NOT NULL,
+  `selection` json NOT NULL,
+  PRIMARY KEY (`user_id`,`academic_year`),
+  CONSTRAINT `fk_fifth_year_elective_plans_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 CREATE TABLE `web_push_subscriptions` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint unsigned NOT NULL,
