@@ -85,19 +85,20 @@ tail -n +2 "$temp/snapshot" > "$temp/schema.sql"
 
 network="taskly-atlas-${GITHUB_RUN_ID:-local}-$$"
 docker network create "$network" >"$temp/docker.log" 2>&1 || fail 'Could not create the Atlas Docker network.'
-docker run -d --name "$network-mysql" --network "$network" --network-alias atlas-mysql \
-  --tmpfs /var/lib/mysql -e MYSQL_ALLOW_EMPTY_PASSWORD=yes mysql:8.4 \
-  >>"$temp/docker.log" 2>&1 || fail 'Could not start the disposable MySQL database for Atlas.'
-ready=false
-for ((attempt = 0; attempt < 60; attempt++)); do
-  if docker exec "$network-mysql" mysql --protocol=TCP -h 127.0.0.1 -uroot -e 'SELECT 1' \
-    >/dev/null 2>&1; then
-    ready=true
-    break
-  fi
-  sleep 1
-done
-[[ $ready == true ]] || fail 'The Atlas MySQL server did not become ready.'
+start_mysql() {
+  docker run -d --name "$network-mysql" --network "$network" --network-alias atlas-mysql \
+    --tmpfs /var/lib/mysql -e MYSQL_ALLOW_EMPTY_PASSWORD=yes mysql:8.4 \
+    >>"$temp/docker.log" 2>&1 || return 1
+  local attempt
+  for ((attempt = 0; attempt < 60; attempt++)); do
+    if docker exec "$network-mysql" mysql --protocol=TCP -h 127.0.0.1 -uroot -e 'SELECT 1' \
+      >/dev/null 2>&1; then
+      return 0
+    fi
+    sleep 1
+  done
+  return 1
+}
 
 run_mysql() {
   docker exec -i "$network-mysql" mysql -uroot --binary-mode --batch --skip-reconnect "$@" 2>"$temp/mysql.log"
@@ -111,16 +112,41 @@ clone_digest() {
   printf '%s\n' "$dump" | bash "$guard" atlas-digest
 }
 
+plan_sql() {
+  docker run --rm --network "$network" -v "$temp/workspace:/workspace:ro" -w /workspace \
+    -e ATLAS_DEV_URL=mysql://root@atlas-mysql:3306/atlas_dev arigaio/atlas:1.3.3-community-alpine \
+    schema apply --env taskly --url "mysql://root@atlas-mysql:3306/$1" --dry-run \
+    --format '{{ range .Changes.Pending }}{{ .Cmd }};{{ "\n" }}{{ end }}' 2>"$temp/atlas.log"
+}
+
+publish_review_sql() {
+  if [[ ! -s $temp/current.sql ]]; then
+    echo 'review_mode=empty' >>"$GITHUB_OUTPUT"
+    return
+  fi
+
+  # The public result must be reproducible without a copy of the production schema.
+  if docker rm -f "$network-mysql" >>"$temp/docker.log" 2>&1 &&
+    start_mysql &&
+    run_mysql -e 'CREATE DATABASE atlas_review; CREATE DATABASE atlas_dev' &&
+    run_mysql atlas_review < "$base_schema" &&
+    plan_sql atlas_review > "$temp/review.sql" &&
+    cmp -s "$temp/review.sql" "$temp/current.sql"; then
+    if [[ $(wc -c < "$temp/review.sql") -le 16384 ]]; then
+      printf 'review_mode=inline\nreview_sql=%s\n' "$(base64 -w0 < "$temp/review.sql")" >>"$GITHUB_OUTPUT"
+    else
+      cp "$temp/review.sql" "$artifact/review.sql"
+      echo 'review_mode=download' >>"$GITHUB_OUTPUT"
+    fi
+  fi
+}
+
+start_mysql || fail 'Could not start the disposable MySQL server for Atlas.'
 run_mysql -e "CREATE DATABASE \`$database\` CHARACTER SET $charset COLLATE $collation; CREATE DATABASE atlas_dev" ||
   fail 'Could not create the Atlas databases.'
 run_mysql "$database" < "$temp/schema.sql" || fail 'Could not restore the schema snapshot on the runner.'
 [[ $(clone_digest) == "$(bash "$guard" atlas-digest < "$temp/schema.sql")" ]] || fail 'The disposable MySQL schema does not match production.'
-
-docker run --rm --network "$network" -v "$temp/workspace:/workspace:ro" -w /workspace \
-  -e ATLAS_DEV_URL=mysql://root@atlas-mysql:3306/atlas_dev arigaio/atlas:1.3.3-community-alpine \
-  schema apply --env taskly --url "mysql://root@atlas-mysql:3306/$database" --dry-run \
-  --format '{{ range .Changes.Pending }}{{ .Cmd }};{{ "\n" }}{{ end }}' >"$temp/current.sql" 2>"$temp/atlas.log" ||
-  fail 'Atlas could not calculate the schema diff on the runner.'
+plan_sql "$database" > "$temp/current.sql" || fail 'Atlas could not calculate the schema diff on the runner.'
 
 if grep -Eiq '\b(DROP|MODIFY[[:space:]]+COLUMN|CHANGE[[:space:]]+COLUMN|RENAME)\b' "$temp/current.sql"; then
   fail 'The Atlas plan contains a destructive change. Use the schema maintenance procedure.'
@@ -138,6 +164,7 @@ if [[ $command == plan ]]; then
     fail 'Could not encrypt the Atlas plan.'
   gpg_plan --symmetric --cipher-algo AES256 --output "$artifact/target.gpg" "$temp/current-target" ||
     fail 'Could not encrypt the Atlas target.'
+  publish_review_sql
   echo 'changes=true' >>"$GITHUB_OUTPUT"
 else
   cmp -s "$temp/approved-target" "$temp/current-target" ||
