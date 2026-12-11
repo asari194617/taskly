@@ -208,4 +208,24 @@ grep -q '^committed$' "$temp/host/.deploy-state"
 if grep -Eq '^compose (up|run|pull|rm|stop)|atlas' "$temp/docker-calls"; then
   echo 'The state guard invoked a mutating Docker or Atlas command' >&2; exit 1
 fi
+# An Atlas receipt authorizes only the current database and is retained for recovery.
+old_digest=$(sed -n '4p' "$temp/host/.deploy-state")
+printf 'CREATE TABLE reviewed (id bigint PRIMARY KEY);\n' >> "$temp/schema"
+atlas_digest=$(sed -E 's/AUTO_INCREMENT=[0-9]+ //g' "$temp/schema" | sha256sum | cut -d' ' -f1)
+sql_source=$(printf 'CREATE TABLE reviewed (id bigint PRIMARY KEY);\n' | sha256sum | cut -d' ' -f1)
+if bash "$guard" schema-baseline "$temp/host" "$new" > "$temp/output" 2>&1; then
+  echo 'Database drift was accepted without an Atlas receipt' >&2; exit 1
+fi
+printf '%s\n' "$old" "$old_digest" "$atlas_digest" "$sql_source" > "$temp/host/.atlas-schema-release"
+chmod 600 "$temp/host/.atlas-schema-release"
+bash "$guard" schema-baseline "$temp/host" "$new" | grep -q '"atlas_schema":"'
+bash "$guard" begin "$temp/host" "$new" "$old" "$atlas_digest" false
+printf '%s\n' "$new" > "$temp/running-sha"
+bash "$guard" recovery-baseline "$temp/host" | grep -q '"atlas_schema":"'
+bash "$guard" complete "$temp/host" "$new" "$old" "$atlas_digest"
+bash "$guard" schema-baseline "$temp/host" "$new" > "$temp/output"
+if grep -q '"atlas_schema":' "$temp/output"; then
+  echo 'A consumed Atlas receipt was still active' >&2; exit 1
+fi
+
 echo 'Production deployment state guard tests passed'

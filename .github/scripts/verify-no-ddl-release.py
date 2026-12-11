@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Require an attested unchanged schema before the code-only production path."""
+"""Verify the production schema against the immutable release checkout."""
 
 import argparse
 import hashlib
@@ -112,7 +112,7 @@ def source_blob(repo, revision, path):
     return git(repo, "cat-file", "blob", object_name)
 
 
-def verify(repo, target, baseline_file):
+def verify(repo, target, baseline_file, recovery=False):
     if not SHA.fullmatch(target):
         fail("target must be an immutable commit SHA")
     repo = Path(repo).resolve()
@@ -126,7 +126,7 @@ def verify(repo, target, baseline_file):
         baseline = json.loads(path.read_bytes(), object_pairs_hook=unique_object)
     except (ValueError, UnicodeError):
         fail("baseline artifact is invalid")
-    if not isinstance(baseline, dict) or set(baseline) != {
+    if not isinstance(baseline, dict) or set(baseline) - {"atlas_schema"} != {
         "version",
         "target_sha",
         "baseline_sha",
@@ -137,6 +137,11 @@ def verify(repo, target, baseline_file):
     old = baseline["baseline_sha"]
     database = baseline["database_digest"]
     sources = baseline["sources"]
+    applied_schema = baseline.get("atlas_schema")
+    if "atlas_schema" in baseline and (
+        not isinstance(applied_schema, str) or not DIGEST.fullmatch(applied_schema)
+    ):
+        fail("invalid Atlas schema receipt")
     if (
         type(baseline["version"]) is not int
         or baseline["version"] != 1
@@ -164,9 +169,13 @@ def verify(repo, target, baseline_file):
                 fail("working schema source has a symlinked path component")
         if not current.is_file() or current.read_bytes() != desired:
             fail("working schema source does not match the immutable target")
-        if previous != desired:
+        if name == "apps/server/schema.sql" and applied_schema:
+            if hashlib.sha256(desired).hexdigest() != applied_schema or previous == desired:
+                fail("release schema differs from the applied Atlas schema")
+        elif previous != desired:
             fail("schema changed; use a separately reviewed schema deployment")
-        if hashlib.sha256(previous).hexdigest() != sources[name]:
+        host_source = desired if recovery else previous
+        if hashlib.sha256(host_source).hexdigest() != sources[name]:
             fail(
                 "host schema source differs from its successfully deployed Git revision"
             )
@@ -181,8 +190,9 @@ def main():
     parser.add_argument("--output", required=True)
     parser.add_argument("--github-env")
     parser.add_argument("--committed-digest")
+    parser.add_argument("--recovery", action="store_true", help="verify already-synced host sources")
     args = parser.parse_args()
-    proof = verify(args.repo, args.target_sha, args.baseline_file)
+    proof = verify(args.repo, args.target_sha, args.baseline_file, args.recovery)
     if args.committed_digest is not None and (
         not DIGEST.fullmatch(args.committed_digest)
         or proof["baseline_sha"] != args.target_sha
@@ -200,7 +210,7 @@ def main():
                 "SCHEMA_TARGET_SHA=" + args.target_sha + "\n"
             )
     print(
-        "Verified unchanged authoritative SQL and Atlas configuration for this code-only release."
+        "Verified authoritative schema for this release."
     )
 
 

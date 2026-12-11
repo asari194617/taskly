@@ -1,17 +1,18 @@
 # PR コメントでの Atlas 操作
 
-リポジトリに書き込み権限があるメンバーが、同じリポジトリ内のブランチからデフォルトブランチに向けたレビュー可能な PR にコメントします。PR ブランチには最新のデフォルトブランチが含まれている必要があります。ジョブは GitHub-hosted runner で実行されます。
+同じリポジトリから `main` に向けた PR で、書き込み権限を持つメンバーが操作します。PR のブランチを最新の `main` に更新し、旧 API が適用後も動くことと、最新の復元可能なバックアップを確認します。
 
-1. `atlas plan` とコメントします。通常は GitHub がコメント投稿者本人の署名を検証できる最新コミットを取得し、実行対象をその SHA に固定します。別の署名者や未署名のコミットを使う場合は、内容を確認したうえで `atlas plan <full-commit-sha>` と指定します。
-2. PR 返信から最新の暗号化された Artifact をダウンロードします。対応する Environment の `ATLAS_PLAN_KEY` を使い、`gpg --decrypt plan.sql.gpg` で計画を確認します。
-3. `atlas apply` とコメントします。投稿前に完了した、同じ PR・コミット・ベースの最新の保存結果を使います。対象を指定する場合は `atlas apply <plan-run-id>` を使えます。スラッシュ付き形式にも対応しています。
+1. PR に `atlas plan` とコメントします。引数なしの場合、PR の最新コミットに GitHub が検証できる投稿者本人の署名が必要です。内容を確認した別の署名者や未署名のコミットでは `atlas plan <full-commit-sha>` を使います。
+2. PR の返信に付いた暗号化 Artifact をダウンロードし、`gpg --decrypt plan.sql.gpg` で SQL をレビューします。復号には `ATLAS_PLAN_KEY` を使います。スキーマソースが変わっていて、適用する DDL がない場合は SQL が空になります。
+3. `atlas apply` とコメントします。コメントの投稿前に完了した、同じ PR・コミット・ベースの計画を選びます。`atlas apply <plan-run-id>` でレビューした計画を明示できます。
+4. apply 成功の返信を確認し、この PR を `main` にマージします。通常の `deploy-prod` が適用済みの DB とスキーマソースを検証し、新しいリリースを確定します。
 
-Artifact の保持期間は 3 日です。最新結果が変更なしの場合は `apply` が停止します。PR のコミット、デフォルトブランチ、Atlas の SQL 差分が変わった場合や Artifact が期限切れになった場合は、計画を作り直します。
+Artifact の保持期間は 3 日です。PR のコミット、`main`、接続先 DB、適用予定の SQL が変わった場合は作り直します。apply から対象 PR のマージ・デプロイ完了までは、別のスキーマ適用を停止します。途中で DDL が失敗した場合は本番の実スキーマとマーカーを確認し、[復旧手順](recovery-drill.md)に従います。破壊的な変更や `atlas.hcl` の変更は別途レビューした [スキーマ保守](no-ddl-code-release.md#schema-maintenance)で扱います。
 
-## Atlas の初回設定
+## GitHub Environments の設定
 
-1. `atlas-plan` と `atlas-apply` の GitHub Environments を作成し、デプロイ元をデフォルトブランチに制限します。両 Environment に同じ値の `ATLAS_PLAN_KEY` を設定します。
-2. 両 Environment の変数 `ATLAS_DB_HOST`、`ATLAS_DB_NAME`、必要に応じて `ATLAS_DB_PORT` に同じ MySQL 8.4 インスタンスと DB を設定します。接続先は GitHub-hosted runner から到達でき、ホスト名を検証できる TLS 証明書が必要です。独自 CA を使う場合は PEM を `ATLAS_DB_CA` シークレットに保存します。
-3. 両 Environment の `ATLAS_DB_USER` と `ATLAS_DB_PASSWORD` に専用アカウントを設定します。plan 用アカウントには対象スキーマの参照権限を与え、apply 用は承認済みの DDL を実行する権限を与えます。初回の動作確認には検証 DB を使います。
+`atlas-plan` と `atlas-apply` を作り、ブランチポリシーを `main` に限定します。両方に同じ `ATLAS_PLAN_KEY`、`ATLAS_SSH_HOST`、`ATLAS_SSH_HOST_KEY`、`ATLAS_SSH_PLAN_KEY` を登録します。変数 `ATLAS_SSH_USER` を SSH ユーザー名に設定します。`ATLAS_SSH_PORT` の既定値は `22` です。`atlas-apply` にだけ `ATLAS_SSH_APPLY_KEY` を登録します。
 
-Atlas Community はデフォルトブランチの `atlas.hcl` と PR の `apps/server/schema.sql` から、使い捨ての開発 DB を使用して SQL を計画します。apply 前に対象 MySQL の UUID とデータベース名、再計算した SQL が計画と一致することを確認し、保存済みの SQL を実行します。同じ DB に対する別経路の DDL は apply 中に停止してください。破壊的な変更や本番スキーマの基準更新は [スキーマ保守の手順](no-ddl-code-release.md#schema-maintenance)に従います。MySQL DDL が途中で失敗した場合は、実スキーマを確認してから計画を作り直します。
+SSH サーバーの `authorized_keys` では、各専用鍵に `restrict,command="timeout --kill-after=5 600 bash <workdir>/infra/ops/deploy-state.sh <atlas-plan|atlas-apply> <workdir>"` を設定します。公開鍵ごとに `atlas-plan` または `atlas-apply` の一方を指定します。両方の鍵でサーバーの同じデプロイディレクトリを使います。`ATLAS_SSH_HOST_KEY` は信頼できる経路で確認した Ed25519 ホスト公開鍵の、鍵種別と鍵データの部分です。
+
+GitHub-hosted runner は SSH で行データを含まないスキーマのスナップショットを取得し、使い捨ての MySQL 8.4 に読み込みます。Atlas で SQL を計画し、使い捨て DB に適用して適用後のダイジェストを計算します。本番側は適用前後のスキーマダイジェストを検証し、変更したスキーマソースのハッシュを `.atlas-schema-release` に記録します。通常デプロイと Atlas は同じ Actions 同時実行グループを使います。

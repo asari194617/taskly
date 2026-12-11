@@ -2,13 +2,43 @@
 # Run from the release checkout over SSH before any host write, and after health checks.
 set -euo pipefail
 
-action=${1:?schema-baseline, recovery-baseline, begin or complete required}
+hash_input() {
+  if command -v sha256sum >/dev/null 2>&1; then
+    sha256sum | cut -d' ' -f1
+  else
+    shasum -a 256 | cut -d' ' -f1
+  fi
+}
+
+atlas_schema_digest() {
+  # Reloading SHOW CREATE can make an implied column charset explicit.
+  # A collation already names its charset, so both spellings define the same column.
+  LC_ALL=C awk '
+    {
+      gsub(/AUTO_INCREMENT=[0-9]+ /, "")
+      if (match($0, /^  `[^`]+` ((var)?char\([0-9]+\)|(tiny|medium|long)?text) CHARACTER SET [a-z0-9]+ COLLATE [a-z0-9]+_/)) {
+        match($0, / CHARACTER SET [a-z0-9]+ COLLATE [a-z0-9]+_/)
+        split(substr($0, RSTART, RLENGTH), clause, " ")
+        if (index(clause[5], clause[3] "_") == 1) {
+          sub(/ CHARACTER SET [a-z0-9]+ COLLATE /, " COLLATE ")
+        }
+      }
+      print
+    }' | hash_input
+}
+
+action=${1:?deployment or Atlas action required}
+if [[ $action == atlas-digest ]]; then
+  [[ $# == 1 ]] || exit 2
+  atlas_schema_digest
+  exit
+fi
 workdir=${2:?production workdir required}
 release=${3-}
 expected_baseline=${4-}
 expected_digest=${5-}
 airflow_changed=${6-}
-if [[ $action == recovery-baseline ]]; then
+if [[ $action == recovery-baseline || $action == atlas-plan || $action == atlas-apply ]]; then
   [[ $# == 2 ]] || { echo 'Unexpected recovery baseline arguments' >&2; exit 1; }
 else
   [[ $# -le 6 && $release =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid deployment guard arguments' >&2; exit 1; }
@@ -25,6 +55,7 @@ fi
   echo 'Production Compose directory or environment is missing' >&2; exit 1;
 }
 state_file=$workdir/.deploy-state
+atlas_receipt=$workdir/.atlas-schema-release
 cd "$workdir/infra"
 export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
 
@@ -74,17 +105,21 @@ deployment_images() {
   printf 'application=%s airflow=%s\n' "$application" "$airflow"
 }
 
+dump_schema() {
+  docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --no-data --no-tablespaces --skip-comments --skip-dump-date "$MYSQL_DATABASE"' </dev/null
+}
+
+hash_schema() {
+  [[ -n $1 ]] || fail 'application schema is empty'
+  # AUTO_INCREMENT reflects row inserts, not schema changes.
+  printf '%s\n' "$1" | sed -E 's/AUTO_INCREMENT=[0-9]+ //g' | hash_input
+}
+
+
 schema_digest() {
   local schema
-  schema=$(docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysqldump -uroot --no-data --no-tablespaces --skip-comments --skip-dump-date "$MYSQL_DATABASE"' </dev/null) || fail 'cannot inspect application schema'
-  [[ -n $schema ]] || fail 'application schema is empty'
-  # AUTO_INCREMENT reflects row inserts, not schema changes.
-  schema=$(printf '%s\n' "$schema" | sed -E 's/AUTO_INCREMENT=[0-9]+ //g')
-  if command -v sha256sum >/dev/null 2>&1; then
-    printf '%s\n' "$schema" | sha256sum | cut -d' ' -f1
-  else
-    printf '%s\n' "$schema" | shasum -a 256 | cut -d' ' -f1
-  fi
+  schema=$(dump_schema) || fail 'cannot inspect application schema'
+  hash_schema "$schema"
 }
 
 legacy_migration_digest() {
@@ -147,26 +182,108 @@ write_state() {
   mv -f "$temp" "$state_file"
 }
 
+require_private_file() {
+  local file=$1 mode
+  [[ -f $file && ! -L $file && -O $file ]] || fail "invalid owner or type for ${file##*/}"
+  mode=$(stat -c %a "$file" 2>/dev/null || stat -f %Lp "$file")
+  [[ $mode == 600 ]] || fail "${file##*/} must have mode 0600"
+}
+
+read_atlas_receipt() {
+  local line
+  applied_schema=
+  [[ -e $atlas_receipt || -L $atlas_receipt ]] || return 0
+  require_private_file "$atlas_receipt"
+  [[ $(wc -c < "$atlas_receipt") -le 256 ]] || fail 'oversized Atlas receipt'
+  local -a receipt=()
+  while IFS= read -r line || [[ -n $line ]]; do receipt+=("$line"); done < "$atlas_receipt"
+  [[ ${#receipt[@]} == 4 && ${receipt[0]} =~ ^[0-9a-f]{40}$ &&
+     ${receipt[1]} =~ ^[0-9a-f]{64}$ && ${receipt[2]} =~ ^[0-9a-f]{64}$ &&
+     ${receipt[3]} =~ ^[0-9a-f]{64}$ ]] || fail 'malformed Atlas receipt'
+  [[ ${receipt[0]} == "${state[1]}" ]] || return 0
+  [[ ${receipt[2]} == "$digest" ]] || fail 'running database differs from the Atlas receipt'
+  if [[ ${state[0]} == committed ]]; then
+    [[ ${receipt[1]} == "${state[3]}" ]] || fail 'Atlas receipt does not match the committed schema'
+  fi
+  applied_schema=${receipt[3]}
+}
+
+read_committed() {
+  read_state
+  [[ ${state[0]} == committed && ${state[1]} == "${state[2]}" &&
+     ( $state_version == schema-v1 || $state_version == schema-v2 ) ]] || fail 'an owned committed schema baseline is required'
+  require_private_file "$state_file"
+  for service in server email-compose mcp db redis; do require_healthy_service "$service"; done
+  current=$(application_sha)
+  airflow=$(airflow_sha)
+  [[ $current == "${state[1]}" ]] || fail 'running SHA differs from the last successful deployment'
+  if [[ $state_version == schema-v2 ]]; then
+    [[ $airflow == "${state[5]}" ]] || fail 'running Airflow SHA differs from the last successful deployment'
+  fi
+}
+
+print_baseline() {
+  local target=$1 atlas_field='' sql_source atlas_source
+  sql_source=$(source_digest 'apps/server/schema.sql')
+  atlas_source=$(source_digest 'atlas.hcl')
+  if [[ -n $applied_schema ]]; then atlas_field=',"atlas_schema":"'"$applied_schema"'"'; fi
+  printf '{"version":1,"target_sha":"%s","baseline_sha":"%s","database_digest":"%s","sources":{"apps/server/schema.sql":"%s","atlas.hcl":"%s"}%s}\n' \
+    "$target" "${state[1]}" "$digest" "$sql_source" "$atlas_source" "$atlas_field"
+}
+
+atlas_snapshot() {
+  read_committed
+  schema=$(dump_schema) || fail 'cannot inspect application schema'
+  digest=$(hash_schema "$schema")
+  read_atlas_receipt
+  [[ -z $applied_schema ]] || fail 'an applied Atlas schema is waiting for its production release'
+  [[ $digest == "${state[3]}" ]] || fail 'running database schema differs from the last successful deployment'
+  metadata=$(docker compose exec -T db sh -c 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" exec mysql -uroot --batch --skip-column-names "$MYSQL_DATABASE" -e "SELECT @@server_uuid, DATABASE(), @@character_set_database, @@collation_database"' </dev/null)
+  IFS=$'\t' read -r db_uuid database charset collation <<< "$metadata"
+  [[ $db_uuid =~ ^[0-9a-f-]{36}$ && $database =~ ^[A-Za-z0-9_]+$ &&
+     $charset =~ ^[a-z0-9_]+$ && $collation =~ ^[a-z0-9_]+$ ]] || fail 'invalid MySQL target metadata'
+  atlas_config=$(source_digest atlas.hcl)
+}
+
 case "$action" in
   schema-baseline)
     # This mode is streamed from the reviewed checkout before rsync. It never
     # writes a marker, invokes Atlas, or starts/recreates a container.
-    read_state
-    [[ ${state[0]} == committed && ${state[1]} == "${state[2]}" && ( $state_version == schema-v1 || $state_version == schema-v2 ) && -O $state_file ]] || fail 'an owned committed schema baseline is required'
-    mode=$(stat -c %a "$state_file" 2>/dev/null || stat -f %Lp "$state_file")
-    [[ $mode == 600 ]] || fail 'deployment baseline must have mode 0600'
-    for service in server email-compose mcp db redis; do require_healthy_service "$service"; done
-    current=$(application_sha)
-    airflow=$(airflow_sha)
+    read_committed
     digest=$(schema_digest)
-    [[ $current == "${state[1]}" && $digest == "${state[3]}" ]] || fail 'running SHA or database schema differs from the last successful deployment'
-    if [[ $state_version == schema-v2 ]]; then
-      [[ $airflow == "${state[5]}" ]] || fail 'running Airflow SHA differs from the last successful deployment'
+    read_atlas_receipt
+    [[ -n $applied_schema || $digest == "${state[3]}" ]] || fail 'running database schema differs from the last successful deployment'
+    print_baseline "$release"
+    ;;
+  atlas-plan)
+    atlas_snapshot
+    printf '%s\t%s\t%s\t%s\t%s\t%s\t%s\n%s\n' "$current" "$digest" "$db_uuid" "$database" "$charset" "$collation" "$atlas_config" "$schema"
+    ;;
+  atlas-apply)
+    IFS=$'\t' read -r plan_baseline plan_digest plan_uuid planned_after desired_schema plan_config plan_sql_digest
+    [[ $planned_after =~ ^[0-9a-f]{64}$ && $desired_schema =~ ^[0-9a-f]{64}$ &&
+       $plan_sql_digest =~ ^[0-9a-f]{64}$ ]] || fail 'invalid Atlas apply request'
+    umask 077
+    sql=$(mktemp)
+    receipt_temp=
+    trap 'rm -f -- "$sql" "${receipt_temp:-}"' EXIT
+    head -c 1048577 > "$sql"
+    [[ $(wc -c < "$sql") -le 1048576 && $(hash_input < "$sql") == "$plan_sql_digest" ]] || fail 'invalid Atlas SQL payload'
+    atlas_snapshot
+    [[ $current == "$plan_baseline" && $digest == "$plan_digest" &&
+       $db_uuid == "$plan_uuid" && $atlas_config == "$plan_config" ]] || fail 'the approved Atlas target or schema changed before apply'
+    [[ $(source_digest 'apps/server/schema.sql') != "$desired_schema" ]] || fail 'Atlas requires a changed application schema source'
+    if [[ -s $sql ]]; then
+      docker compose exec -T db sh -ec 'MYSQL_PWD="$MYSQL_PASSWORD" exec mysql -u"$MYSQL_USER" --binary-mode --batch --skip-reconnect --local-infile=0 "$MYSQL_DATABASE"' < "$sql" >/dev/null 2>&1 ||
+        fail 'Atlas SQL failed; inspect MySQL for partial DDL'
     fi
-    source_sql=$(source_digest 'apps/server/schema.sql')
-    source_atlas=$(source_digest 'atlas.hcl')
-    printf '{"version":1,"target_sha":"%s","baseline_sha":"%s","database_digest":"%s","sources":{"apps/server/schema.sql":"%s","atlas.hcl":"%s"}}\n' \
-      "$release" "$current" "$digest" "$source_sql" "$source_atlas"
+    applied=$(dump_schema) || fail 'cannot inspect applied schema'
+    applied_digest=$(hash_schema "$applied")
+    [[ $(printf '%s\n' "$applied" | atlas_schema_digest) == "$planned_after" ]] || fail 'applied database schema differs from the tested Atlas result'
+    receipt_temp=$(mktemp "$workdir/.atlas-schema-release.XXXXXXXX")
+    printf '%s\n' "$current" "$digest" "$applied_digest" "$desired_schema" > "$receipt_temp"
+    mv -f "$receipt_temp" "$atlas_receipt"
+    printf 'Recorded the verified Atlas application for the pending deployment.\n'
     ;;
   recovery-baseline)
     # This mode identifies the one unfinished schema-v2 release without taking
@@ -181,10 +298,8 @@ case "$action" in
     airflow=$(airflow_sha)
     digest=$(schema_digest)
     [[ $current == "${state[2]}" && $airflow == "${state[5]}" && $digest == "${state[3]}" ]] || fail 'unfinished release does not match healthy running application, Airflow and schema state'
-    source_sql=$(source_digest 'apps/server/schema.sql')
-    source_atlas=$(source_digest 'atlas.hcl')
-    printf '{"version":1,"target_sha":"%s","baseline_sha":"%s","database_digest":"%s","sources":{"apps/server/schema.sql":"%s","atlas.hcl":"%s"}}\n' \
-      "${state[2]}" "${state[1]}" "$digest" "$source_sql" "$source_atlas"
+    read_atlas_receipt
+    print_baseline "${state[2]}"
     ;;
   begin)
     if [[ -e $state_file ]]; then
@@ -209,11 +324,13 @@ case "$action" in
       for service in server email-compose mcp db redis; do require_healthy_service "$service"; done
     fi
     if [[ -e $state_file ]]; then
+      applied_schema=
+      if [[ -n $expected_baseline ]]; then read_atlas_receipt; fi
       recorded_digest=$digest
       if [[ $state_version == legacy-migrations ]]; then
         recorded_digest=$(legacy_migration_digest)
       fi
-      [[ $current == "${state[1]}" && $recorded_digest == "${state[3]}" ]] || fail 'running SHA or database schema differs from the last successful deployment'
+      [[ $current == "${state[1]}" && ( -n $applied_schema || $recorded_digest == "${state[3]}" ) ]] || fail 'running SHA or database schema differs from the last successful deployment'
     fi
     desired_airflow=$airflow
     if [[ $airflow_changed == true ]]; then desired_airflow=$release; fi
@@ -231,10 +348,10 @@ case "$action" in
     fi
     digest=$(schema_digest)
     if [[ -n $expected_baseline ]]; then
-      [[ ( $state_version == schema-v1 || $state_version == schema-v2 ) && ${state[1]} == "$expected_baseline" && ${state[3]} == "$expected_digest" && $digest == "$expected_digest" ]] || fail 'code-only deployment changed its verified database schema'
+      [[ ( $state_version == schema-v1 || $state_version == schema-v2 ) && ${state[1]} == "$expected_baseline" && ${state[3]} == "$expected_digest" && $digest == "$expected_digest" ]] || fail 'deployment changed its verified database schema'
     fi
     write_state committed "$release" "$release" "$digest" "$airflow"
     echo "Deployment complete: sha=$release airflow=$airflow schema_digest=$digest"
     ;;
-  *) echo 'Expected schema-baseline, recovery-baseline, begin or complete' >&2; exit 2 ;;
+  *) echo 'Unrecognized deployment or Atlas action' >&2; exit 2 ;;
 esac

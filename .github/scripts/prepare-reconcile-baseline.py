@@ -32,7 +32,7 @@ def validate(path):
         proof = json.loads(source.read_bytes(), object_pairs_hook=unique_object)
     except (ValueError, UnicodeError, OSError):
         fail()
-    if not isinstance(proof, dict) or set(proof) != {
+    if not isinstance(proof, dict) or set(proof) - {"atlas_schema"} != {
         "version",
         "target_sha",
         "baseline_sha",

@@ -149,10 +149,9 @@ Atlasのdry-runを先に表示し、`DROP TABLE`、`DROP COLUMN`、`DROP INDEX`�
 `CHANGE COLUMN` を含む計画を既定で拒否します。互換期間、検証済みbackup、切り戻し手順を
 レビューした場合だけ `ATLAS_ALLOW_DESTRUCTIVE=true` を明示します。
 
-本番デプロイは DB スキーマが基準と同じ場合に進みます。スキーマ変更と初回構築は、
-バックアップ、互換性、適用後の基準の確認を含むメンテナンスとして別途レビューします。
-Atlas の計画は適切な検証環境で作成します。作業手順は
-[スキーマメンテナンス](operations/no-ddl-code-release.md#スキーマの保守) を参照してください。
+既存アプリと互換性があるスキーマ変更は、[PR コメントで Atlas を適用](operations/atlas-pr-comments.md)してからマージします。
+通常デプロイは適用後の DB とリリース対象のスキーマが記録に一致することを確認します。
+破壊的な変更や初回構築は[スキーマ保守](operations/no-ddl-code-release.md#schema-maintenance)を参照してください。
 
 CIは空DBへの適用、主要テーブルの読み書き、2回目のdry-runが空になることを
 確認します。MySQL DDLは全体をロールバックできないため、途中失敗後は実スキーマを
