@@ -3,8 +3,8 @@
 同じリポジトリから `main` に向けた PR で、書き込み権限を持つメンバーが操作します。PR のブランチを最新の `main` に更新し、旧 API が適用後も動くことと、最新の復元可能なバックアップを確認します。
 
 1. PR に `atlas plan` とコメントします。引数なしの場合、PR の最新コミットに GitHub が検証できる投稿者本人の署名が必要です。内容を確認した別の署名者や未署名のコミットでは `atlas plan <full-commit-sha>` を使います。
-2. PR の返信に付いた暗号化 Artifact をダウンロードし、`gpg --decrypt plan.sql.gpg` で SQL をレビューします。復号には `ATLAS_PLAN_KEY` を使います。スキーマソースが変わっていて、適用する DDL がない場合は SQL が空になります。
-3. `atlas apply` とコメントします。コメントの投稿前に完了した、同じ PR・コミット・ベースの計画を選びます。`atlas apply <plan-run-id>` でレビューした計画を明示できます。
+2. PR の返信に表示された SQL をレビューします。公開されている `main` と PR のスキーマ定義から同じ SQL を再現できた場合に、16 KiB まではコメント、それ以上は Artifact 内の `review.sql` で読めます。再現できなかった場合は、暗号化された `plan.sql.gpg` をダウンロードし、`gpg --decrypt plan.sql.gpg` で確認します。復号には `ATLAS_PLAN_KEY` を使います。
+3. 返信に表示された `atlas apply <plan-run-id>` をコメントします。引数なしの `atlas apply` は、投稿前に完了した同じ PR・コミット・ベースの最新の計画を選びます。
 4. apply 成功の返信を確認し、この PR を `main` にマージします。通常の `deploy-prod` が適用済みの DB とスキーマソースを検証し、新しいリリースを確定します。
 
 Artifact の保持期間は 3 日です。PR のコミット、`main`、接続先 DB、適用予定の SQL が変わった場合は作り直します。apply から対象 PR のマージ・デプロイ完了までは、別のスキーマ適用を停止します。途中で DDL が失敗した場合は本番の実スキーマとマーカーを確認し、[復旧手順](recovery-drill.md)に従います。破壊的な変更や `atlas.hcl` の変更は別途レビューした [スキーマ保守](no-ddl-code-release.md#schema-maintenance)で扱います。

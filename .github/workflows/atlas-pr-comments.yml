@@ -68,6 +68,8 @@ jobs:
     outputs:
       artifact_url: ${{ steps.upload.outputs.artifact-url }}
       changes: ${{ steps.atlas.outputs.changes }}
+      review_mode: ${{ steps.atlas.outputs.review_mode }}
+      review_sql: ${{ steps.atlas.outputs.review_sql }}
     steps:
       - name: Check out workflow scripts
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -110,6 +112,7 @@ jobs:
           path: |
             ${{ runner.temp }}/taskly-atlas-plan/*.gpg
             ${{ runner.temp }}/taskly-atlas-plan/no-changes
+            ${{ runner.temp }}/taskly-atlas-plan/review.sql
           retention-days: 3
           if-no-files-found: error
 
@@ -130,10 +133,13 @@ jobs:
           EXECUTION_RESULT: ${{ needs.execute.result }}
           CHANGES: ${{ needs.execute.outputs.changes }}
           PLAN_ARTIFACT_URL: ${{ needs.execute.outputs.artifact_url }}
+          REVIEW_MODE: ${{ needs.execute.outputs.review_mode }}
+          REVIEW_SQL: ${{ needs.execute.outputs.review_sql }}
         with:
           script: |
             const { owner, repo } = context.repo;
-            const { COMMAND, PLAN_RUN, HEAD_SHA, REQUEST_MESSAGE, EXECUTION_RESULT, CHANGES, PLAN_ARTIFACT_URL } = process.env;
+            const { COMMAND, PLAN_RUN, HEAD_SHA, REQUEST_MESSAGE, EXECUTION_RESULT, CHANGES,
+              PLAN_ARTIFACT_URL, REVIEW_MODE, REVIEW_SQL } = process.env;
             const runUrl = `${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId}`;
             let message = REQUEST_MESSAGE || 'The Atlas command could not be resolved.';
             if (COMMAND) {
@@ -143,9 +149,20 @@ jobs:
               } else if (COMMAND === 'apply') {
                 message = `Atlas applied the saved plan from run ${PLAN_RUN} for ${revision}. The production schema is ready for this PR to merge.`;
               } else if (CHANGES === 'true') {
+                let review = `Download the [encrypted SQL plan](${PLAN_ARTIFACT_URL}) to review the production diff.`;
+                if (REVIEW_MODE === 'inline' && REVIEW_SQL) {
+                  const sql = Buffer.from(REVIEW_SQL, 'base64').toString('utf8');
+                  const fence = '`'.repeat(Math.max(2, ...Array.from(sql.matchAll(/`+/g), match => match[0].length)) + 1);
+                  review = `${fence}sql\n${sql}${sql.endsWith('\n') ? '' : '\n'}${fence}`;
+                } else if (REVIEW_MODE === 'download') {
+                  review = `Download \`review.sql\` from the [plan artifact](${PLAN_ARTIFACT_URL}) to review the full SQL.`;
+                } else if (REVIEW_MODE === 'empty') {
+                  review = 'The schema source changed. The plan contains no SQL statements.';
+                }
                 message = [
-                  `Atlas generated a plan for the schema change in ${revision}.`,
-                  `Review the [encrypted plan](${PLAN_ARTIFACT_URL}), then post \`atlas apply\`.`,
+                  `Atlas plan for ${revision}`,
+                  review,
+                  `After review, post \`atlas apply ${context.runId}\` to apply this plan.`,
                 ].join('\n\n');
               } else {
                 message = `Atlas found no changes for ${revision}.`;
