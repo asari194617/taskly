@@ -29,6 +29,7 @@ concurrency:
   group: deploy-production
   # Never terminate a job after it has begun changing the production host.
   cancel-in-progress: false
+  queue: max
 
 env:
   # The production host was verified as x86_64 on 2026-09-21.
@@ -219,7 +220,7 @@ jobs:
       - name: Verify SSH connectivity
         timeout-minutes: 2
         run: ssh -o BatchMode=yes -p "$PROD_SSH_PORT" "$PROD_USER@$PROD_HOST" true
-      - name: Verify unchanged schema against the committed production baseline
+      - name: Verify the release schema against production
         timeout-minutes: 5
         id: schema_guard
         run: |
@@ -258,6 +259,7 @@ jobs:
             --exclude ".git" \
             --exclude ".github" \
             --exclude "/.env" \
+            --exclude "/.atlas-schema-release" \
             --exclude "/.deploy-state" \
             --exclude "/infra/.env" \
             --exclude ".DS_Store" \
@@ -315,7 +317,7 @@ jobs:
           ./ops/disk-maintenance.sh pre-deploy
           test -S /var/run/datadog/apm.socket
           test -S /var/run/datadog/dsd.socket
-          # The verified code-only path never invokes Atlas or starts a schema
+          # The application deployment never invokes Atlas or starts a schema
           # dev database. Keep the existing database/Redis containers running even
           # when new application variables change their env_file contents.
           docker compose pull server email-compose mcp airflow-webserver airflow-scheduler airflow-dag-processor prometheus alertmanager blackbox grafana

@@ -54,7 +54,7 @@ jobs:
       pull-requests: read
     environment: atlas-${{ needs.request.outputs.command }}
     concurrency:
-      group: infra-pr-comments-atlas
+      group: deploy-production
       cancel-in-progress: false
       queue: max
     env:
@@ -94,12 +94,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           PLAN_KEY: ${{ secrets.ATLAS_PLAN_KEY }}
-          ATLAS_DB_HOST: ${{ vars.ATLAS_DB_HOST }}
-          ATLAS_DB_PORT: ${{ vars.ATLAS_DB_PORT }}
-          ATLAS_DB_NAME: ${{ vars.ATLAS_DB_NAME }}
-          ATLAS_DB_USER: ${{ secrets.ATLAS_DB_USER }}
-          ATLAS_DB_PASSWORD: ${{ secrets.ATLAS_DB_PASSWORD }}
-          ATLAS_DB_CA: ${{ secrets.ATLAS_DB_CA }}
+          ATLAS_SSH_HOST: ${{ secrets.ATLAS_SSH_HOST }}
+          ATLAS_SSH_USER: ${{ vars.ATLAS_SSH_USER }}
+          ATLAS_SSH_PORT: ${{ vars.ATLAS_SSH_PORT || '22' }}
+          ATLAS_SSH_HOST_KEY: ${{ secrets.ATLAS_SSH_HOST_KEY }}
+          ATLAS_SSH_PLAN_KEY: ${{ secrets.ATLAS_SSH_PLAN_KEY }}
+          ATLAS_SSH_APPLY_KEY: ${{ secrets.ATLAS_SSH_APPLY_KEY }}
         run: bash workflow/.github/scripts/atlas-pr.sh "$ATLAS_COMMAND"
       - id: upload
         name: Save the plan result
@@ -141,10 +141,10 @@ jobs:
               if (EXECUTION_RESULT !== 'success') {
                 message = `Atlas ${COMMAND} finished with status **${EXECUTION_RESULT}** for ${revision}. See the workflow run for details.`;
               } else if (COMMAND === 'apply') {
-                message = `Atlas applied the saved plan from run ${PLAN_RUN} for ${revision}.`;
+                message = `Atlas applied the saved plan from run ${PLAN_RUN} for ${revision}. The production schema is ready for this PR to merge.`;
               } else if (CHANGES === 'true') {
                 message = [
-                  `Atlas generated a plan with changes for ${revision}.`,
+                  `Atlas generated a plan for the schema change in ${revision}.`,
                   `Review the [encrypted plan](${PLAN_ARTIFACT_URL}), then post \`atlas apply\`.`,
                 ].join('\n\n');
               } else {
