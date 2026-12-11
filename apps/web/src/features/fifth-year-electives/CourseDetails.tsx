@@ -3,8 +3,6 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import type { Course } from "./plan";
 
-export const SLOT_LABELS = { front: "水曜 3・4限", back: "火曜 5・6限" };
-
 const PROGRAMS = {
   vanguard: "ヴァンガード・エンジニア育成",
   system: "システムデザイン教育",
