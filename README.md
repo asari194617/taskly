@@ -29,7 +29,9 @@ Taskly は日直と課題を管理するサービスです。
 | [`taskly-nnct-corp-guidance`](https://github.com/asari194617/taskly-nnct-corp-guidance) | 長岡高専企業ガイダンスの Web アプリ、API、Taskly の課題完了と連携する MCP |
 | [`taskly-policy`](https://github.com/asari194617/taskly-policy) | 版管理されたポリシー本文とリリースマニフェスト |
 | [`taskly-policy-web`](https://github.com/asari194617/taskly-policy-web) | `taskly-policy` のリリースを掲載する公開ポリシーサイト |
-| [`taskly-environment-ribbon`](https://github.com/asari194617/taskly-environment-ribbon) | 本番環境とローカル開発環境の画面に印を表示する任意導入の Chrome 拡張機能 |
+| [`taskly-environment-ribbon`](https://github.com/asari194617/taskly-environment-ribbon) | 本番・ローカル開発の画面と認証 QA に環境名を表示する Chrome 拡張機能 |
+| [`taskly-pr-automation`](https://github.com/asari194617/taskly-pr-automation) | メンバーの PR の承認と認証サービスの昇格 PR を扱う GitHub App の Worker |
+| [`taskly-front`](https://github.com/asari194617/taskly-front) | Next.js 版 Web クライアントの移行計画と試作 |
 
 <a name="local-development"></a>
 

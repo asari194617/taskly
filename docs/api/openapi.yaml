@@ -1,8 +1,10 @@
 openapi: 3.0.3
 info:
-  title: Taskly API
+  title: Taskly REST API 過去の草案
   version: 0.1.0
-  description: Taskly REST API の初期草案です。
+  description: >-
+    初期設計の記録です。現行のクライアント向け契約は ../../apps/docs/openapi/openapi.yaml と
+    ../api-boundaries.md、動作は apps/server/handler.go と各ハンドラーを参照してください。
 servers:
   - url: https://api.taskly.iy0306.com
     description: 本番環境
