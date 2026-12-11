@@ -34,8 +34,8 @@ func TestDeclarativeSchema(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()`).Scan(&tables); err != nil {
 		t.Fatal(err)
 	}
-	if tables != 38 {
-		t.Fatalf("expected 38 application tables, got %d", tables)
+	if tables != 39 {
+		t.Fatalf("expected 39 application tables, got %d", tables)
 	}
 
 	tx, err := db.BeginTx(ctx, nil)
@@ -66,6 +66,28 @@ func TestDeclarativeSchema(t *testing.T) {
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO notification_deliveries(delivery_key, channel, user_id, status) VALUES ('schema-smoke', 'email', ?, 'sending')`, userID); err != nil {
 		t.Fatal(err)
+	}
+	electiveUser, err := tx.ExecContext(ctx, `INSERT INTO users(email) VALUES ('electives-schema@example.test')`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	electiveUserID, _ := electiveUser.LastInsertId()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO fifth_year_elective_plans(user_id, academic_year, revision, selection) VALUES (?,2027,1,?)`,
+		electiveUserID, `{"preferences":{},"electives":["14-0121"]}`); err != nil {
+		t.Fatal(err)
+	}
+	var course string
+	if err := tx.QueryRowContext(ctx, `SELECT JSON_UNQUOTE(JSON_EXTRACT(selection,'$.electives[0]')) FROM fifth_year_elective_plans WHERE user_id=? AND academic_year=2027`,
+		electiveUserID).Scan(&course); err != nil || course != "14-0121" {
+		t.Fatalf("stored elective = %q, %v", course, err)
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, electiveUserID); err != nil {
+		t.Fatal(err)
+	}
+	var remains int
+	if err := tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM fifth_year_elective_plans WHERE user_id = ?`,
+		electiveUserID).Scan(&remains); err != nil || remains != 0 {
+		t.Fatalf("plans after account erasure = %d, %v", remains, err)
 	}
 	if err := tx.Rollback(); err != nil {
 		t.Fatal(err)

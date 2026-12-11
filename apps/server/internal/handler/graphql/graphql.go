@@ -24,6 +24,7 @@ func (h *Handler) RegisterGraphQL(router fiber.Router) {
 	types := h.createGQLTypes()
 	rootQuery := gqlQuery.NewHandler(h.db, h.rdb, h.wAuth).BuildRootQuery(types)
 	rootMutation := gqlMutation.NewHandler(h.db, h.rdb, h.wAuth).BuildRootMutation(types)
+	h.registerElectivePlanFields(rootQuery, rootMutation)
 
 	// Build schema and mount endpoint
 	schema, err := graphql.NewSchema(graphql.SchemaConfig{

@@ -43,10 +43,6 @@ export function preferenceCount(group: GeneralGroup): number {
   return group === "general-3" ? 1 : 3;
 }
 
-export function storageKey(userId: number): string {
-  return `taskly:fifth-year-electives:2027:${userId}`;
-}
-
 export function parsePlan(raw: string | null): Plan {
   if (!raw) return EMPTY_PLAN;
 
