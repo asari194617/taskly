@@ -208,7 +208,12 @@ export default function ElectivesPage() {
           className="aria-disabled:cursor-not-allowed aria-disabled:text-muted-foreground"
           onClick={() => {
             if (conflictMessage) {
-              toast({ variant: "destructive", title: "追加できません", description: conflictMessage });
+              toast({
+                variant: "destructive",
+                className: "bg-popover",
+                title: "追加できません",
+                description: conflictMessage,
+              });
               return;
             }
             update({
