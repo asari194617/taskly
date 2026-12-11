@@ -96,6 +96,30 @@ test("絞り込み中も選択を保持し、開講枠が重なる科目の追�
   await expect(page.getByText(/水曜.*3・4限|火曜.*5・6限/)).toHaveCount(0);
 });
 
+test("選択した科目が多くても一覧の末尾と申請フォームにページのスクロールで届く", async ({ page }) => {
+  await mockSession(page, () => 1);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/fifth-year-electives");
+  await page.getByRole("tab", { name: "専門選択", exact: true }).click();
+  const courses = [
+    "線形制御", "制御工学Ⅱ", "センサー工学", "材料力学Ⅱ", "コンピュータネットワーク",
+    "ロボット工学", "ネットワークプログラミング", "物理学ⅡB", "プログラミング演習Ⅱ",
+  ];
+  for (const course of courses) {
+    await page.getByRole("button", { name: `${course}を追加`, exact: true }).click();
+  }
+
+  const summary = page.locator("#selected-credits");
+  const selectedList = summary.getByRole("list");
+  await expect(selectedList.getByRole("listitem")).toHaveCount(courses.length);
+  expect(await selectedList.evaluate((list) => list.scrollHeight - list.clientHeight)).toBeLessThanOrEqual(1);
+
+  const form = summary.getByRole("link", { name: /受講申請フォーム/ });
+  await form.scrollIntoViewIfNeeded();
+  await expect(form).toBeInViewport();
+  await expect(summary.getByRole("button", { name: "プログラミング演習Ⅱを選択から外す" })).toBeInViewport();
+});
+
 test("スマートフォンでシラバスの年度と授業の概要を表示する", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockSession(page, () => 1);
