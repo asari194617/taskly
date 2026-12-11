@@ -1,7 +1,6 @@
-import { BookOpen, ExternalLink } from "lucide-react";
+import { ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
 import type { Course } from "./plan";
 
 export const SLOT_LABELS = { front: "水曜 3・4限", back: "火曜 5・6限" };
@@ -22,62 +21,46 @@ export function CourseDetails({ course }: { course: Course }) {
   const { syllabus } = course;
   const note = enrollmentNotes[course.id];
   return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button variant="ghost" aria-label={`${course.name}の詳細`}>
-          <BookOpen aria-hidden="true" /> 詳細
-        </Button>
-      </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-4 overflow-y-auto sm:max-w-lg" lang="ja">
-        <DialogHeader className="pr-9">
-          <DialogTitle className="text-xl leading-snug">{course.name}</DialogTitle>
-          <DialogDescription>令和8年度（2026年度）シラバス</DialogDescription>
-        </DialogHeader>
-        <div className="flex flex-wrap gap-1.5">
-          <Badge variant="secondary">{course.term}</Badge>
-          <Badge variant="secondary">{course.credits}単位</Badge>
-          <Badge variant="secondary">{course.selfStudy ? "学修単位" : "履修単位"}</Badge>
-          {course.slot && <Badge variant="outline">{SLOT_LABELS[course.slot]}</Badge>}
-        </div>
-        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 rounded-xl bg-muted/60 p-4">
-          <dt className="text-muted-foreground">開講学科</dt><dd>{syllabus.department}</dd>
-          <dt className="text-muted-foreground">授業形式</dt><dd>{syllabus.format}</dd>
-          <dt className="text-muted-foreground">担当教員</dt><dd>{syllabus.instructors.join("、") || "記載なし"}</dd>
-          {course.capacity && <><dt className="text-muted-foreground">令和9年度定員</dt><dd>{course.capacity}人</dd></>}
-        </dl>
-        <section className="space-y-1.5">
-          <h3 className="font-semibold">授業の概要</h3>
-          <p className="leading-relaxed">{syllabus.summary ?? "提供されたシラバスには授業の概要が記載されていません。"}</p>
+    <div className="grid gap-4 border-t bg-muted/40 p-4 sm:p-5">
+      <div className="flex flex-wrap items-center gap-2">
+        <h4 className="text-sm font-semibold">令和8年度シラバス</h4>
+        <Badge variant="outline">{syllabus.format}</Badge>
+        <Badge variant="outline">{course.selfStudy ? "学修単位" : "履修単位"}</Badge>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        <section className="space-y-2">
+          <h5 className="text-sm font-medium">授業の概要</h5>
+          <p className="text-sm leading-relaxed">{syllabus.summary ?? "概要の記載なし"}</p>
+          <p className="text-xs text-muted-foreground">{syllabus.instructors.join("、") || "担当教員の記載なし"}</p>
+          {note && <p className="text-xs text-muted-foreground">{note}</p>}
+          {course.programs && (
+            <p className="text-xs text-muted-foreground">
+              {course.programs.map((program) => PROGRAMS[program]).join("・")}プログラムの対象科目
+            </p>
+          )}
         </section>
         {syllabus.evaluation && (
           <section className="space-y-2">
-            <h3 className="font-semibold">評価割合</h3>
-            <dl className="grid grid-cols-[1fr_auto] gap-x-4 gap-y-1">
+            <h5 className="text-sm font-medium">評価割合</h5>
+            <dl className="space-y-2">
               {Object.entries(syllabus.evaluation).map(([method, ratio]) => (
-                <div key={method} className="contents">
-                  <dt>{method}</dt><dd className="tabular-nums">{ratio}%</dd>
+                <div key={method} className="grid grid-cols-[minmax(0,1fr)_minmax(2rem,1fr)_3rem] items-center gap-2 text-xs">
+                  <dt>{method}</dt>
+                  <dd aria-hidden="true" className="h-2 overflow-hidden rounded-full bg-primary/10">
+                    <div className="h-full rounded-full bg-primary" style={{ width: `${ratio}%` }} />
+                  </dd>
+                  <dd className="text-right tabular-nums">{ratio}%</dd>
                 </div>
               ))}
             </dl>
           </section>
         )}
-        {(note || course.programs) && (
-          <section className="space-y-1.5">
-            <h3 className="font-semibold">履修上の注意</h3>
-            {note && <p className="text-muted-foreground">{note}</p>}
-            {course.programs && (
-              <p className="text-muted-foreground">
-                {course.programs.map((program) => PROGRAMS[program]).join("・")}プログラムの対象科目です。
-              </p>
-            )}
-          </section>
-        )}
-        <Button asChild variant="outline" className="justify-self-start">
-          <a href={syllabus.url} target="_blank" rel="noopener noreferrer">
-            公式シラバス（別タブ） <ExternalLink aria-hidden="true" />
-          </a>
-        </Button>
-      </DialogContent>
-    </Dialog>
+      </div>
+      <Button asChild variant="outline" className="justify-self-start">
+        <a href={syllabus.url} target="_blank" rel="noopener noreferrer">
+          公式シラバス <ExternalLink aria-hidden="true" /><span className="sr-only">（別タブ）</span>
+        </a>
+      </Button>
+    </div>
   );
 }

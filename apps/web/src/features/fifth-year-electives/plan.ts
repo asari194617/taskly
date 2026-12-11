@@ -26,7 +26,7 @@ export type Course = {
 
 export const COURSES = catalog as Course[];
 const byId = new Map(COURSES.map((course) => [course.id, course]));
-export const REQUIREMENTS = { general: 2, specialty: 6, total: 13, required: 17 };
+export const REQUIREMENTS = { general: 2, specialty: 6, total: 13 };
 export const FORM_URL = "https://forms.cloud.microsoft/r/RTYHD6zzyV";
 
 export type Plan = {
@@ -90,14 +90,32 @@ export function findConflict(electives: string[], course: Course): Course | unde
   );
 }
 
+export function selectPreference(plan: Plan, group: GeneralGroup, rank: number, id: string): Plan {
+  const ranks = Array.from({ length: preferenceCount(group) }, (_, index) => plan.preferences[group][index] ?? "");
+  const previousRank = ranks.indexOf(id);
+  const replaced = ranks[rank];
+  // Move a ranked course without losing the choice already in the new position.
+  for (let index = 0; index < ranks.length; index++) {
+    if (ranks[index] === id) ranks[index] = "";
+  }
+  if (previousRank !== rank && replaced !== id) {
+    if (previousRank >= 0) ranks[previousRank] = replaced;
+    ranks[rank] = id;
+  }
+  return { ...plan, preferences: { ...plan.preferences, [group]: ranks } };
+}
+
 export function summarizePlan(plan: Plan) {
-  const firstChoices = GROUPS.flatMap((group) => {
-    const course = byId.get(plan.preferences[group][0]);
-    return course?.group === group ? [course] : [];
+  const generalChoices = GROUPS.flatMap((group) => {
+    const choices = plan.preferences[group].flatMap((id, index) => {
+      const course = byId.get(id);
+      return course?.group === group ? [{ course, rank: index + 1 }] : [];
+    });
+    return choices.length ? [{ group, choices, credits: choices[0].course.credits }] : [];
   });
   const electives = COURSES.filter((course) => plan.electives.includes(course.id));
-  const general = firstChoices.reduce((total, course) => total + course.credits, 0);
+  const general = generalChoices.reduce((total, choice) => total + choice.credits, 0);
   const specialty = electives.reduce((total, course) => total + course.credits, 0);
   const deferred = electives.filter(isDeferred).reduce((total, course) => total + course.credits, 0);
-  return { firstChoices, electives, general, specialty, total: general + specialty, deferred };
+  return { generalChoices, electives, general, specialty, total: general + specialty, deferred };
 }
