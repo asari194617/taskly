@@ -3,6 +3,7 @@ export type Lang = "ja" | "en";
 export const t = (lang: Lang) => ({
   common: {
     home: lang === "ja" ? "ホーム" : "Home",
+    fifthYearElectives: lang === "ja" ? "5年次の選択科目" : "Fifth-year electives",
     settings: lang === "ja" ? "設定" : "Settings",
     admin: lang === "ja" ? "管理" : "Admin",
     guide: lang === "ja" ? "ガイド" : "Guide",

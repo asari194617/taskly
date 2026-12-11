@@ -9,6 +9,7 @@ import {
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import {
+  GraduationCap,
   Home as HomeIcon,
   User as UserIcon,
   LogIn,
@@ -120,6 +121,11 @@ export default function UserMenu() {
                 <HomeIcon className="mr-2 h-4 w-4" /> {dict.common.home}
               </DropdownMenuItem>
             </a>
+            <DropdownMenuItem asChild className="cursor-pointer">
+              <a href="/fifth-year-electives">
+                <GraduationCap className="mr-2 h-4 w-4" /> {dict.common.fifthYearElectives}
+              </a>
+            </DropdownMenuItem>
             <a href="/settings">
               <DropdownMenuItem className="cursor-pointer">
                 <Settings className="mr-2 h-4 w-4" /> {dict.common.settings}

@@ -1,0 +1,754 @@
+[
+  {
+    "id": "14-0098",
+    "name": "経済学",
+    "group": "general-1",
+    "term": "前期",
+    "credits": 1,
+    "selfStudy": false,
+    "capacity": 45,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "瀧波 慶信",
+        "鈴木 覚"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0098&year=2022&lang=ja",
+      "summary": "市場や経済政策の考え方を学び、社会の豊かさや人々の暮らしを経済学の視点で考える。",
+      "evaluation": {
+        "試験": 50,
+        "発表": 25,
+        "態度": 25
+      }
+    }
+  },
+  {
+    "id": "14-0099",
+    "name": "哲学",
+    "group": "general-1",
+    "term": "前期",
+    "credits": 1,
+    "selfStudy": false,
+    "capacity": 60,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "鈴木 覚"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0099&year=2022&lang=ja",
+      "summary": "哲学の基本的な問いを、文献の読解を通じて考える。",
+      "evaluation": {
+        "期末試験": 70,
+        "小テスト": 30
+      }
+    }
+  },
+  {
+    "id": "14-0100",
+    "name": "歴史学",
+    "group": "general-1",
+    "term": "前期",
+    "credits": 1,
+    "selfStudy": false,
+    "capacity": 60,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "田中 聡"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0100&year=2022&lang=ja",
+      "summary": "日本の近現代史を題材に、立場や時代によって同じ出来事の捉え方がどう変わるかを考える。",
+      "evaluation": {
+        "試験": 70,
+        "コメント提出状況": 30
+      }
+    }
+  },
+  {
+    "id": "14-0109",
+    "name": "独語Ⅱ",
+    "group": "general-2",
+    "term": "通年",
+    "credits": 2,
+    "selfStudy": false,
+    "capacity": 40,
+    "programs": [
+      "vanguard"
+    ],
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "大橋 春菜"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0109&year=2022&lang=ja",
+      "summary": "独語Ⅰの文法を土台に、読解・会話・簡単な作文を練習する。",
+      "evaluation": {
+        "試験": 40,
+        "課題": 30,
+        "授業態度": 30
+      }
+    }
+  },
+  {
+    "id": "14-0102",
+    "name": "中国語",
+    "group": "general-2",
+    "term": "通年",
+    "credits": 2,
+    "selfStudy": false,
+    "capacity": 40,
+    "programs": [
+      "vanguard"
+    ],
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "海 娜"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0102&year=2022&lang=ja",
+      "summary": "中国語の初歩的な文法と日常会話を学び、中国の文化や社会にも触れる。",
+      "evaluation": {
+        "試験": 85,
+        "受講状況・出席状況": 15
+      }
+    }
+  },
+  {
+    "id": "14-0103",
+    "name": "韓国語",
+    "group": "general-2",
+    "term": "通年",
+    "credits": 2,
+    "selfStudy": false,
+    "capacity": 40,
+    "programs": [
+      "vanguard"
+    ],
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "柳 昌雲"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0103&year=2022&lang=ja",
+      "summary": "ハングルの読み書きと発音を学び、日常会話に使う表現を練習する。",
+      "evaluation": {
+        "試験": 70,
+        "態度": 10,
+        "その他": 20
+      }
+    }
+  },
+  {
+    "id": "14-0104",
+    "name": "英語特講",
+    "group": "general-2",
+    "term": "通年",
+    "credits": 2,
+    "selfStudy": false,
+    "capacity": 40,
+    "programs": [
+      "vanguard"
+    ],
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "大湊 佳宏",
+        "ポール エドワーズ"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0104&year=2022&lang=ja",
+      "summary": "さまざまな場面で英語を使い、特に会話と聞き取りの力を伸ばす。",
+      "evaluation": {
+        "Presentation": 50,
+        "Peer Evaluation": 20,
+        "Attitude": 10,
+        "Others": 20
+      }
+    }
+  },
+  {
+    "id": "14-0101",
+    "name": "英語ⅤA",
+    "group": "general-3",
+    "term": "前期",
+    "credits": 2,
+    "selfStudy": true,
+    "capacity": 80,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "占部 昌蔵"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0101&year=2022&lang=ja",
+      "summary": "TOEIC形式の問題演習を通じて、場面に応じた表現や図表と英文を組み合わせた読解を学ぶ。",
+      "evaluation": {
+        "前期末テスト": 60,
+        "単語テスト": 20,
+        "課題": 10,
+        "出席点と態度": 10
+      }
+    }
+  },
+  {
+    "id": "14-0106",
+    "name": "英語ⅤC",
+    "group": "general-3",
+    "term": "前期",
+    "credits": 2,
+    "selfStudy": true,
+    "capacity": 50,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "市村 勝己"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0106&year=2022&lang=ja",
+      "summary": "ビジネスで使う英会話を練習し、相手や場面に合わせて改まった表現とくだけた表現を使い分ける。",
+      "evaluation": {
+        "試験": 60,
+        "発表": 20,
+        "課題": 20
+      }
+    }
+  },
+  {
+    "id": "14-0107",
+    "name": "英語ⅤD",
+    "group": "general-3",
+    "term": "前期",
+    "credits": 2,
+    "selfStudy": true,
+    "capacity": 50,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "治田 英樹"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0107&year=2022&lang=ja"
+    }
+  },
+  {
+    "id": "14-0121",
+    "name": "線形制御",
+    "group": "specialty",
+    "term": "前期",
+    "credits": 2,
+    "selfStudy": true,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "外山 茂浩"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0121&year=2022&lang=ja",
+      "summary": "状態方程式でシステムを表し、安定性・可制御性・可観測性や状態フィードバック設計を学ぶ。",
+      "evaluation": {
+        "試験": 70,
+        "態度": 5,
+        "確認小テスト（授業時間外の学修成果の確認）": 25
+      }
+    }
+  },
+  {
+    "id": "14-0120",
+    "name": "制御工学Ⅱ",
+    "group": "specialty",
+    "term": "前期",
+    "credits": 2,
+    "selfStudy": true,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "佐藤 拓史"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0120&year=2022&lang=ja",
+      "summary": "MaximaやScilabを使い、制御対象のモデル化から制御系の設計までを演習する。",
+      "evaluation": {
+        "課題": 95,
+        "その他": 5
+      }
+    }
+  },
+  {
+    "id": "14-0097",
+    "name": "センサー工学",
+    "group": "specialty",
+    "term": "前期",
+    "credits": 2,
+    "selfStudy": true,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "梅田 幹雄"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0097&year=2022&lang=ja",
+      "summary": "センサーの構造・動作原理・用途を学び、調査結果をレポートにまとめる。",
+      "evaluation": {
+        "試験": 60,
+        "発表": 20,
+        "レポート": 20
+      }
+    }
+  },
+  {
+    "id": "14-0116",
+    "name": "材料力学Ⅱ",
+    "group": "specialty",
+    "term": "前期",
+    "credits": 1,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "永井 睦"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0116&year=2022&lang=ja",
+      "summary": "外力を受けた材料の応力やひずみを計算し、機械や構造物の強度設計に応用する。",
+      "evaluation": {
+        "試験": 70,
+        "その他": 30
+      }
+    }
+  },
+  {
+    "id": "14-0113",
+    "name": "データ通信工学",
+    "group": "specialty",
+    "term": "前期",
+    "credits": 2,
+    "selfStudy": true,
+    "slot": "front",
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "酒井 一樹"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0113&year=2022&lang=ja",
+      "summary": "情報量とエントロピーを学び、情報源符号化や通信路での誤り訂正の基礎に進む。",
+      "evaluation": {
+        "期末試験": 70,
+        "レポート": 30
+      }
+    }
+  },
+  {
+    "id": "14-0111",
+    "name": "コンピュータネットワーク",
+    "group": "specialty",
+    "term": "前期",
+    "credits": 1,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "竹部 啓輔"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0111&year=2022&lang=ja",
+      "summary": "インターネットで離れたコンピューター同士がデータをやり取りする仕組みを学ぶ。",
+      "evaluation": {
+        "試験": 70,
+        "小テスト": 30
+      }
+    }
+  },
+  {
+    "id": "14-0122",
+    "name": "ロボット工学",
+    "group": "specialty",
+    "term": "後期",
+    "credits": 2,
+    "selfStudy": true,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "佐藤 拓史"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0122&year=2022&lang=ja",
+      "summary": "ロボットの運動や力学を学び、制御などの応用に必要な基礎を身につける。",
+      "evaluation": {
+        "試験": 75,
+        "レポート": 20,
+        "その他": 5
+      }
+    }
+  },
+  {
+    "id": "14-0112",
+    "name": "ネットワークプログラミング",
+    "group": "specialty",
+    "term": "後期",
+    "credits": 2,
+    "selfStudy": true,
+    "slot": "back",
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "竹部 啓輔"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0112&year=2022&lang=ja",
+      "summary": "UNIX系OSの基礎を学び、Javaなどでネットワークを利用するアプリケーションを作る。",
+      "evaluation": {
+        "試験": 70,
+        "レポート": 30
+      }
+    }
+  },
+  {
+    "id": "14-0118",
+    "name": "物理学ⅡB",
+    "group": "specialty",
+    "term": "後期",
+    "credits": 1,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "講義",
+      "instructors": [
+        "佐藤 秀一"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0118&year=2022&lang=ja",
+      "summary": "慣性力、弾性体の力学、波動など、初等物理の発展的なテーマを学ぶ。",
+      "evaluation": {
+        "授業内課題": 60,
+        "その他の課題": 40
+      }
+    }
+  },
+  {
+    "id": "14-0110",
+    "name": "プログラミング演習Ⅱ",
+    "group": "specialty",
+    "term": "夏季集中",
+    "credits": 1,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "電子制御工学科",
+      "format": "演習",
+      "instructors": [
+        "高橋 章"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=14&subject_id=0110&year=2022&lang=ja",
+      "summary": "2D・3Dコンピューターグラフィックスの基礎を学び、C言語で描画を実装する。",
+      "evaluation": {
+        "レポート": 90,
+        "その他": 10
+      }
+    }
+  },
+  {
+    "id": "17-0030",
+    "name": "プログラム研究基礎セミナー",
+    "group": "specialty",
+    "term": "通年",
+    "credits": 2,
+    "selfStudy": false,
+    "programs": [
+      "system",
+      "entrepreneur"
+    ],
+    "syllabus": {
+      "department": "専門共通選択科目",
+      "format": "講義",
+      "instructors": [
+        "村上 祐貴",
+        "陽田 修",
+        "小澤 広直"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=17&subject_id=0030&year=2022&lang=ja",
+      "summary": "地域企業の課題にチームで取り組み、日本語や英語で意見交換しながら解決策を考える。",
+      "evaluation": {
+        "発表": 60,
+        "相互評価": 40
+      }
+    }
+  },
+  {
+    "id": "17-0026",
+    "name": "アントレプレナーシップ論",
+    "group": "specialty",
+    "term": "前期",
+    "credits": 2,
+    "selfStudy": true,
+    "programs": [
+      "entrepreneur"
+    ],
+    "syllabus": {
+      "department": "専門共通選択科目",
+      "format": "講義",
+      "instructors": [
+        "地域創生教育研究推進室 室長",
+        "村上 祐貴",
+        "山﨑 俊輔"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=17&subject_id=0026&year=2022&lang=ja",
+      "summary": "事業のアイデアを発案し、ビジネスプランに落とし込むまでの流れを学ぶ。",
+      "evaluation": {
+        "レポート": 70,
+        "発表": 30
+      }
+    }
+  },
+  {
+    "id": "15-0100",
+    "name": "構造解析学Ⅰ",
+    "group": "open",
+    "term": "前期",
+    "credits": 1,
+    "selfStudy": false,
+    "slot": "front",
+    "syllabus": {
+      "department": "物質工学科",
+      "format": "講義",
+      "instructors": [
+        "桑原 理絵",
+        "田﨑 裕二"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=15&subject_id=0100&year=2022&lang=ja",
+      "summary": "紫外可視・赤外分光、NMR、質量分析のデータを読み、有機化合物の構造を特定する。",
+      "evaluation": {
+        "試験": 60,
+        "課題": 40
+      }
+    }
+  },
+  {
+    "id": "16-0105",
+    "name": "応用測量学",
+    "group": "open",
+    "term": "前期",
+    "credits": 1,
+    "selfStudy": false,
+    "capacity": 40,
+    "slot": "front",
+    "syllabus": {
+      "department": "環境都市工学科",
+      "format": "講義",
+      "instructors": [
+        "川上 周司",
+        "中澤 大樹",
+        "笠井 伸人",
+        "森山 直人",
+        "本村 圭太",
+        "村山 登哉",
+        "中澤 貴弘"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=16&subject_id=0105&year=2022&lang=ja",
+      "summary": "GNSSやトータルステーションを用いる測量と、測定誤差の扱いを学ぶ。",
+      "evaluation": {
+        "前期中間試験": 50,
+        "前期末試験": 50
+      }
+    }
+  },
+  {
+    "id": "12-0114",
+    "name": "メカトロニクス",
+    "group": "open",
+    "term": "後期",
+    "credits": 1,
+    "selfStudy": false,
+    "slot": "back",
+    "syllabus": {
+      "department": "機械工学科",
+      "format": "講義",
+      "instructors": [
+        "池田 富士雄"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=12&subject_id=0114&year=2022&lang=ja",
+      "summary": "移動型や腕型のロボットを例に、機構・センサー・アクチュエーターの使い方を学ぶ。",
+      "evaluation": {
+        "試験（期末）": 30,
+        "課題": 60,
+        "態度": 10
+      }
+    }
+  },
+  {
+    "id": "13-0093",
+    "name": "電子デバイス",
+    "group": "open",
+    "term": "後期",
+    "credits": 2,
+    "selfStudy": true,
+    "slot": "back",
+    "syllabus": {
+      "department": "電気電子システム工学科",
+      "format": "講義",
+      "instructors": [
+        "島宗 洋介"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=13&subject_id=0093&year=2022&lang=ja",
+      "summary": "シリコンなどの半導体を使う電子デバイスについて、特性と動作原理を学ぶ。",
+      "evaluation": {
+        "課題": 20,
+        "中間試験": 35,
+        "期末試験": 45
+      }
+    }
+  },
+  {
+    "id": "15-0102",
+    "name": "品質管理",
+    "group": "open",
+    "term": "後期",
+    "credits": 1,
+    "selfStudy": false,
+    "slot": "back",
+    "syllabus": {
+      "department": "物質工学科",
+      "format": "講義",
+      "instructors": [
+        "赤澤 真一"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=15&subject_id=0102&year=2022&lang=ja",
+      "summary": "品質管理の基本的な手法を演習し、チームで現場の問題を分析して解決策を考える。",
+      "evaluation": {
+        "試験（期末）": 70,
+        "その他（プレゼン）": 30
+      }
+    }
+  },
+  {
+    "id": "16-0102",
+    "name": "建築学概論",
+    "group": "open",
+    "term": "前期",
+    "credits": 1,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "環境都市工学科",
+      "format": "講義",
+      "instructors": [
+        "佐藤 淳哉",
+        "津村 泰範",
+        "北 雄介",
+        "小澤 広直"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=16&subject_id=0102&year=2022&lang=ja",
+      "summary": "構造・環境・デザインなど建築の基礎を学び、自分の生活空間を改善する案を考える。",
+      "evaluation": {
+        "発表": 20,
+        "提出物・レポート": 80
+      }
+    }
+  },
+  {
+    "id": "15-0094",
+    "name": "食品製造工学",
+    "group": "open",
+    "term": "後期",
+    "credits": 1,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "物質工学科",
+      "format": "講義",
+      "instructors": [
+        "大石 一樹"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=15&subject_id=0094&year=2022&lang=ja",
+      "summary": "食品加工での微生物や水の管理を学び、米の加工工程を例に素材の特性を考える。",
+      "evaluation": {
+        "ミニレポート": 10,
+        "中間試験": 25,
+        "期末試験": 65
+      }
+    }
+  },
+  {
+    "id": "17-0027",
+    "name": "長期インターンシップⅠ",
+    "group": "internship",
+    "term": "実習先による",
+    "credits": 2,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "専門共通選択科目",
+      "format": "実験・実習",
+      "instructors": [
+        "教務 主事",
+        "機械工学科 学科長",
+        "電気電子システム工学科 学科長",
+        "電子制御工学科 学科長",
+        "物質工学科 学科長",
+        "環境都市工学科 学科長"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=17&subject_id=0027&year=2022&lang=ja",
+      "summary": "企業で2週間以上4週間未満の実習を行い、成果を報告・発表する。",
+      "evaluation": {
+        "実習責任者の評価": 30,
+        "実習報告書": 40,
+        "発表": 30
+      }
+    }
+  },
+  {
+    "id": "17-0028",
+    "name": "長期インターンシップⅡ",
+    "group": "internship",
+    "term": "実習先による",
+    "credits": 4,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "専門共通選択科目",
+      "format": "実験・実習",
+      "instructors": [
+        "教務 主事",
+        "機械工学科 学科長",
+        "電気電子システム工学科 学科長",
+        "電子制御工学科 学科長",
+        "物質工学科 学科長",
+        "環境都市工学科 学科長"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=17&subject_id=0028&year=2022&lang=ja",
+      "summary": "企業で4週間以上6週間未満の実習を行い、成果を報告・発表する。",
+      "evaluation": {
+        "実習責任者の評価": 30,
+        "実習報告書": 40,
+        "発表": 30
+      }
+    }
+  },
+  {
+    "id": "17-0029",
+    "name": "長期インターンシップⅢ",
+    "group": "internship",
+    "term": "実習先による",
+    "credits": 6,
+    "selfStudy": false,
+    "syllabus": {
+      "department": "専門共通選択科目",
+      "format": "実験・実習",
+      "instructors": [
+        "教務 主事",
+        "機械工学科 学科長",
+        "電気電子システム工学科 学科長",
+        "電子制御工学科 学科長",
+        "物質工学科 学科長",
+        "環境都市工学科 学科長"
+      ],
+      "url": "https://syllabus.kosen-k.go.jp/Pages/PublicSyllabus?school_id=16&department_id=17&subject_id=0029&year=2022&lang=ja",
+      "summary": "企業で6週間以上の実習を行い、成果を報告・発表する。",
+      "evaluation": {
+        "実習責任者の評価": 30,
+        "実習報告書": 40,
+        "発表": 30
+      }
+    }
+  }
+]
