@@ -130,8 +130,14 @@ test("絞り込み中も選択を保持し、開講枠が重なる科目の追�
   await selectFilter("単位種別", "履修単位");
   const blocked = page.getByRole("button", { name: "構造解析学Ⅰを追加", exact: true });
   await expect(blocked).toBeDisabled();
-  await expect(page.getByRole("progressbar", { name: "選択合計" })).toHaveAttribute("value", "2");
   await filterButton.click();
+  await blocked.hover();
+  await expect(blocked).toHaveAccessibleDescription("「データ通信工学」と時間割が重なっています。");
+  await blocked.click({ force: true });
+  const notifications = page.getByRole("region", { name: /Notifications/ });
+  await expect(notifications.getByText("追加できません", { exact: true })).toBeVisible();
+  await expect(notifications.getByText("「データ通信工学」と時間割が重なっています。")).toBeVisible();
+  await expect(page.getByRole("progressbar", { name: "選択合計" })).toHaveAttribute("value", "2");
 
   await page.getByRole("button", { name: "データ通信工学を選択から外す", exact: true }).click();
   await expect(blocked).toBeEnabled();
@@ -140,7 +146,12 @@ test("絞り込み中も選択を保持し、開講枠が重なる科目の追�
   await filterButton.click();
   await expect(filters).toBeHidden();
   await page.getByRole("button", { name: "ネットワークプログラミングを追加", exact: true }).click();
-  await expect(page.getByRole("button", { name: "メカトロニクスを追加", exact: true })).toBeDisabled();
+  const blockedInSecondTerm = page.getByRole("button", { name: "メカトロニクスを追加", exact: true });
+  await expect(blockedInSecondTerm).toBeDisabled();
+  await blockedInSecondTerm.focus();
+  await expect(blockedInSecondTerm).toHaveAccessibleDescription("「ネットワークプログラミング」と時間割が重なっています。");
+  await blockedInSecondTerm.press("Enter");
+  await expect(notifications.getByText("「ネットワークプログラミング」と時間割が重なっています。")).toBeVisible();
   await expect(page.getByRole("button", { name: "ネットワークプログラミングを外す", exact: true })).toBeEnabled();
   await expect(page.getByText(/水曜.*3・4限|火曜.*5・6限/)).toHaveCount(0);
 });
