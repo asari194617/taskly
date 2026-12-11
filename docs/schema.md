@@ -697,6 +697,24 @@ UNIQUE KEY `idx_users_email` (`email`),
 KEY `idx_users_erasure_due` (`is_deleted`,`deleted_at`)
 ```
 
+### `fifth_year_elective_plans`: 5年次の選択科目プラン
+
+アカウントと年度ごとに希望科目と順位を保存します。更新時は `revision` を照合し、古い画面から別端末の変更を上書きすることを防ぎます。
+
+| カラム | SQL 型 | 属性・既定値 | 用途 |
+| --- | --- | --- | --- |
+| `user_id` | `bigint unsigned` | `NOT NULL` | ユーザー ID |
+| `academic_year` | `smallint unsigned` | `NOT NULL` | 西暦の年度 |
+| `revision` | `int unsigned` | `NOT NULL` | 保存ごとに進む版番号 |
+| `selection` | `json` | `NOT NULL` | 科目の選択と順位 |
+
+キー・制約:
+
+```sql
+PRIMARY KEY (`user_id`,`academic_year`),
+CONSTRAINT `fk_fifth_year_elective_plans_user` FOREIGN KEY (`user_id`) REFERENCES `users` (`id`) ON DELETE CASCADE
+```
+
 ### `web_push_subscriptions`: Web Push サブスクリプション
 
 | カラム | SQL 型 | 属性・既定値 | 用途 |

@@ -6,6 +6,8 @@ info:
 servers:
   - url: https://api.taskly.iy0306.com
     description: 本番環境
+  - url: https://local.api.taskly.iy0306.com
+    description: ローカル HTTPS 開発環境
   - url: http://localhost:3063
     description: ローカル開発環境
 security:
