@@ -162,7 +162,7 @@ jobs:
                 message = [
                   `Atlas plan for ${revision}`,
                   review,
-                  `After review, post \`atlas apply ${context.runId}\` to apply this plan.`,
+                  `After reviewing the latest plan for this PR, post \`atlas apply\`.`,
                 ].join('\n\n');
               } else {
                 message = `Atlas found no changes for ${revision}.`;
