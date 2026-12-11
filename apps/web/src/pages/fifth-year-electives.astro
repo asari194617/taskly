@@ -1,0 +1,11 @@
+---
+import Layout from "../layouts/AppLayout.astro";
+import ElectivesPage from "@/features/fifth-year-electives/ElectivesPage";
+---
+<Layout title="5年次の選択科目 | Taskly">
+  <ElectivesPage client:load />
+  <script>
+    import { requireAuth } from "@/lib/auth-guard";
+    requireAuth();
+  </script>
+</Layout>

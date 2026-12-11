@@ -23,14 +23,18 @@ export default function AppShell() {
   React.useEffect(() => {
     // Only run on protected routes to avoid redirect loops
     const path = location.pathname;
-    const isProtected = ["/home", "/tasks", "/settings", "/admin"].some(
+    const isElectivePlanner = path === "/fifth-year-electives" || path === "/fifth-year-electives/";
+    const isProtected = isElectivePlanner || ["/home", "/tasks", "/settings", "/admin"].some(
       (p) => path === p || path.startsWith(p + "/")
     );
     if (!isProtected) return;
     (async () => {
       try {
         const me = await gql<{ me: { is_agreed_policies: boolean; policy_notice_effective_at: string } }>(
-          "query{ me{ is_agreed_policies policy_notice_effective_at } }"
+          "query{ me{ is_agreed_policies policy_notice_effective_at } }",
+          undefined,
+          // The planner's page guard preserves the return path when signing in.
+          { redirectOnUnauthorized: !isElectivePlanner },
         );
         if (!me.me?.is_agreed_policies) {
           const next = encodeURIComponent(
