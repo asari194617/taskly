@@ -159,6 +159,30 @@ class VerifyNoDDLReleaseTest(unittest.TestCase):
                     "SYNTHETIC_PRIVATE_CHANGE_DO_NOT_LOG", result.stdout + result.stderr
                 )
 
+    def test_applied_atlas_receipt_must_match_exact_release_schema(self):
+        (self.repo / SOURCES[0]).write_bytes(b"CREATE TABLE reviewed (id bigint PRIMARY KEY);\n")
+        self.target = self.commit("reviewed schema")
+        self.baseline["target_sha"] = self.target
+        receipt = hashlib.sha256((self.repo / SOURCES[0]).read_bytes()).hexdigest()
+
+        for claimed_schema in ("0" * 64, None):
+            result = self.run_verify(dict(self.baseline, atlas_schema=claimed_schema))
+            self.blocked(result)
+            self.assertIn("Atlas schema", result.stderr)
+
+        result = self.run_verify(dict(self.baseline, atlas_schema=receipt))
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_atlas_receipt_cannot_authorize_configuration_changes(self):
+        (self.repo / SOURCES[0]).write_bytes(b"CREATE TABLE reviewed (id bigint PRIMARY KEY);\n")
+        (self.repo / SOURCES[1]).write_bytes(b"// a new Atlas configuration\n")
+        self.target = self.commit("change schema and Atlas configuration")
+        self.baseline["target_sha"] = self.target
+        receipt = hashlib.sha256((self.repo / SOURCES[0]).read_bytes()).hexdigest()
+        result = self.run_verify(dict(self.baseline, atlas_schema=receipt))
+        self.blocked(result)
+        self.assertIn("separately reviewed schema deployment", result.stderr)
+
     def test_mutated_working_copy_cannot_reuse_a_clean_commit_proof(self):
         (self.repo / SOURCES[0]).write_text("uncommitted synthetic source\n")
         result = self.run_verify()
