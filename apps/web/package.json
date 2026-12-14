@@ -46,7 +46,7 @@
     "@astrojs/check": "^0.9.12",
     "@playwright/test": "^1.65.2",
     "@storybook/addon-docs": "11.0.3",
-    "@storybook/addon-links": "11.0.3",
+    "@storybook/addon-links": "11.0.5",
     "@storybook/react-vite": "11.0.3",
     "@types/node": "^26.6.11",
     "@types/react": "19.3.3",
