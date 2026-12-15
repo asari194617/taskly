@@ -220,8 +220,10 @@ test("取り消し期間と送信待ちの完了状態を古い一覧取得で�
   expect(api.writes).toBe(0);
   api.holdNextRead = true;
   const beforeStale = api.reads;
-  await focus(page);
-  await expect.poll(() => api.reads).toBe(beforeStale + 1);
+  await expect.poll(async () => {
+    await focus(page);
+    return api.reads;
+  }).toBe(beforeStale + 1);
   api.holdWrite = true;
   await checkbox.click();
   await expect(checkbox).toBeChecked();
