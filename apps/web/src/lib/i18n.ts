@@ -221,7 +221,7 @@ export const t = (lang: Lang) => ({
     incomplete: lang === "ja" ? "未完了" : "Incomplete",
     completed: lang === "ja" ? "完了済み" : "Completed",
     all: lang === "ja" ? "すべて" : "All",
-    showingFilter: lang === "ja" ? "表示中" : "Showing",
+    showingFilter: lang === "ja" ? "完了状態" : "Completion status",
     today: lang === "ja" ? "今日" : "Today",
     tomorrow: lang === "ja" ? "あす" : "Tomorrow",
     dayAfterTomorrow: lang === "ja" ? "あさって" : "Day after tomorrow",
