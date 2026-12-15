@@ -293,9 +293,14 @@ CREATE TABLE `subjects` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `name_ja` varchar(255) NOT NULL,
   `name_en` varchar(255) DEFAULT NULL,
+  `starts_at` datetime(3) DEFAULT NULL,
   `expires_at` datetime(3) DEFAULT NULL,
   `created_at` datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `academic_year` smallint unsigned DEFAULT NULL,
+  `course_code` varchar(7) DEFAULT NULL,
+  `is_elective` tinyint(1) NOT NULL DEFAULT 0,
   PRIMARY KEY (`id`),
+  UNIQUE KEY `uniq_subjects_academic_year_course_code` (`academic_year`,`course_code`),
   KEY `idx_subjects_expires_at_id` (`expires_at`,`id`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 CREATE TABLE `tasks` (

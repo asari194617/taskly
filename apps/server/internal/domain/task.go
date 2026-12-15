@@ -6,6 +6,7 @@ type Subject struct {
 	ID        uint    `gorm:"primaryKey"`
 	NameJa    string  `gorm:"size:255;not null;default:''"`
 	NameEn    *string `gorm:"size:255"`
+	StartsAt  *time.Time
 	ExpiresAt *time.Time
 	CreatedAt time.Time `gorm:"type:datetime;not null;default:CURRENT_TIMESTAMP"`
 }

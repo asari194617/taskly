@@ -42,6 +42,9 @@ func (h *Handler) queryFieldsAdminSubjects(t *gqlShared.GqlTypes) graphql.Fields
 							"name_en":    s.NameEn,
 							"created_at": s.CreatedAt.Format(time.RFC3339),
 						}
+						if s.StartsAt != nil {
+							row["starts_at"] = s.StartsAt.Format(time.RFC3339)
+						}
 						if s.ExpiresAt != nil {
 							row["expires_at"] = s.ExpiresAt.Format(time.RFC3339)
 						}

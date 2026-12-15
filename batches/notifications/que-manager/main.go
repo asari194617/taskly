@@ -102,13 +102,30 @@ func main() {
 	if err != nil {
 		log.Fatal("load notification preferences: ", err)
 	}
+	taskIDs := make([]uint, 0, len(tasks))
+	for _, task := range tasks {
+		taskIDs = append(taskIDs, task.ID)
+	}
+	pushUsers := make([]uint, 0, len(userIDs))
+	for _, uid := range userIDs {
+		if devicePrefs[uid].WebPush {
+			pushUsers = append(pushUsers, uid)
+		}
+	}
+	excluded, err := dcCommon.LoadExcludedElectiveTasks(db, taskIDs, pushUsers)
+	if err != nil {
+		log.Fatal("load elective notification recipients: ", err)
+	}
 	// Determine delivery slot (morning vs evening) to respect per-time preferences
 	isMorning := now.Hour() < 12
 	// キューに投入（共通テーブル）: 各チャネルごとに投入（email, webpush）
 	for _, it := range items {
 		// tasks: expand to all users
 		if it.Kind == "task" && it.UserID == 0 {
-			for _, uid := range userIDs {
+			for _, uid := range pushUsers {
+				if excluded[dcCommon.UserTask{UserID: uid, TaskID: it.TaskID}] {
+					continue
+				}
 				// type preference: TASK default ON + per-time gating
 				if tp, ok := typePrefs[uid]; ok {
 					if !tp["TASK"] {
@@ -125,12 +142,8 @@ func main() {
 						}
 					}
 				}
-				pf := devicePrefs[uid]
-				// Do not enqueue email digests; they will be built live at delivery time
-				if pf.WebPush {
-					if err := enqueueNotification(db, queueSchema, it, uid, now); err != nil {
-						log.Fatal("enqueue webpush: ", err)
-					}
+				if err := enqueueNotification(db, queueSchema, it, uid, now); err != nil {
+					log.Fatal("enqueue webpush: ", err)
 				}
 			}
 			continue

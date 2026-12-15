@@ -1,7 +1,7 @@
 import { expect, test, type Page } from "@playwright/test";
 
 test.use({ serviceWorkers: "block" });
-async function mockCompletionAPI(page: Page) {
+async function mockCompletionAPI(page: Page, hasElectivePlan = false) {
   const state = {
     tasks: [
       {
@@ -28,6 +28,11 @@ async function mockCompletionAPI(page: Page) {
     releaseRead: undefined as (() => void) | undefined,
     releaseWrite: undefined as (() => void) | undefined,
   };
+  if (hasElectivePlan) {
+    state.tasks[0] = { ...state.tasks[0], title: "制御系の設計レポート", subject_id: 2 };
+    state.tasks[1] = { ...state.tasks[1], title: "ネットワーク演習の提出", subject_id: 3 };
+    state.tasks.push({ id: 3, title: "卒業研究の進捗報告", subject_id: 4, deadline: "2099-01-01", is_completed: true });
+  }
   await page.addInitScript(() => localStorage.setItem("display_lang", "ja"));
   await page.route("http://localhost:3063/**", async (route) => {
     const headers = {
@@ -61,7 +66,12 @@ async function mockCompletionAPI(page: Page) {
       });
     if (query.includes("subjects{"))
       return respond({
-        data: { subjects: [{ id: 1, name_ja: "検証科目", name_en: "Test" }] },
+        data: { subjects: [
+          { id: 1, name_ja: "検証科目", name_en: "Test" },
+          { id: 2, name_ja: "制御工学Ⅱ" },
+          { id: 3, name_ja: "ネットワークプログラミング" },
+          { id: 4, name_ja: "卒業研究" },
+        ] },
       });
     if (query.includes("taskCompletionDefaults"))
       return respond({ data: { taskCompletionDefaults: [] } });
@@ -74,7 +84,8 @@ async function mockCompletionAPI(page: Page) {
       }
       const snapshot = structuredClone(
         state.tasks.filter(
-          (task) => !variables.q || task.title.includes(variables.q),
+          (task) => (!variables.q || task.title.includes(variables.q))
+            && (!hasElectivePlan || !variables.enrolled_electives_only || task.subject_id !== 3),
         ),
       );
       if (state.holdNextRead) {
@@ -107,10 +118,13 @@ async function mockCompletionAPI(page: Page) {
     }
     throw new Error(`Unexpected mock operation ${query}`);
   });
-  await page.clock.install();
+  await page.clock.install(hasElectivePlan ? { time: new Date("2027-10-05T00:00:00Z") } : undefined);
+  if (hasElectivePlan) {
+    for (const task of state.tasks) task.deadline = "2027-10-05";
+  }
   await page.goto("/home");
   await expect(
-    page.getByRole("checkbox", { name: "橋渡し課題A: 完了", exact: true }),
+    page.getByRole("checkbox", { name: state.tasks[0].title + ": 完了", exact: true }),
   ).toBeVisible();
   return state;
 }
@@ -206,8 +220,10 @@ test("取り消し期間と送信待ちの完了状態を古い一覧取得で�
   expect(api.writes).toBe(0);
   api.holdNextRead = true;
   const beforeStale = api.reads;
-  await focus(page);
-  await expect.poll(() => api.reads).toBe(beforeStale + 1);
+  await expect.poll(async () => {
+    await focus(page);
+    return api.reads;
+  }).toBe(beforeStale + 1);
   api.holdWrite = true;
   await checkbox.click();
   await expect(checkbox).toBeChecked();
@@ -224,4 +240,23 @@ test("取り消し期間と送信待ちの完了状態を古い一覧取得で�
   api.releaseRead!();
   await page.clock.fastForward(1);
   await expect(checkbox).toBeChecked();
+});
+
+test("受講中の選択科目で初期表示を絞り込み、完了状態とは別に切り替えられる", async ({ page }) => {
+  await mockCompletionAPI(page, true);
+  const filter = page.getByRole("button", { name: "受講中の選択科目のみ" });
+  const unselected = page.getByText("ネットワーク演習の提出", { exact: true });
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("卒業研究の進捗報告", { exact: true })).toBeVisible();
+  await expect(unselected).toHaveCount(0);
+
+  await page.getByRole("button", { name: "完了済み", exact: true }).click();
+  await expect(filter).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByText("制御系の設計レポート", { exact: true })).toHaveCount(0);
+
+  await filter.click();
+  await expect(filter).toHaveAttribute("aria-pressed", "false");
+  await expect(page.getByRole("button", { name: "完了済み", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "完了済み", exact: true }).click();
+  await expect(unselected).toBeVisible();
 });

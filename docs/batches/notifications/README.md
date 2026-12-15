@@ -26,6 +26,9 @@
   `users.notification_lang` に従って email-compose の gRPC で本文を生成し、SMTP で送信します。
 - メール配信も上記の朝夕の対象範囲で通知します。SQL の境界値は JST の日付文字列で渡し、
   DB 接続のタイムゾーンによる前日へのずれを防ぎます。
+- メールと Web Push では、令和9年度以降の選択科目を同年度の履修プランに入力した科目に絞ります。
+  一般科目は入力済みの希望順位をすべて含めます。履修プランが未入力の場合は全科目が対象です。
+  Web Push はキュー投入時と送信前に履修プランを確認します。
 - Queue Manager・メール・Discord は `delivery-channels/common` の `FetchDueTasks` と
   `LoadEligibleUsersAndPrefs` を使います。Web Push はキュー内の単一ユーザーに対して
   同じ判定を行う `LoadEligibleUserAndPrefs` を使います。課題は期限の昇順で取得します。

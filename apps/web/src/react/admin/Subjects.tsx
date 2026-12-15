@@ -54,6 +54,7 @@ type Subject = {
   name_ja: string;
   name_en?: string | null;
   created_at: string;
+  starts_at?: string | null;
   expires_at?: string | null;
 };
 
@@ -74,6 +75,26 @@ function fromRFC3339(s?: string | null): string {
   )}:${pad(d.getMinutes())}`;
 }
 
+function SubjectPeriodFields({ starts, setStarts, expires, setExpires }: {
+  starts: string;
+  setStarts: (value: string) => void;
+  expires: string;
+  setExpires: (value: string) => void;
+}) {
+  return (
+    <>
+      <div role="group" aria-label="有効期間の開始日時">
+        <div className="text-sm mb-1">開始日時（任意）</div>
+        <DateTimePicker value={starts} onChange={setStarts} placeholder="開始日時を選択" />
+      </div>
+      <div role="group" aria-label="有効期限">
+        <div className="text-sm mb-1">有効期限（任意）</div>
+        <DateTimePicker value={expires} onChange={setExpires} placeholder="終了日時を選択" />
+      </div>
+    </>
+  );
+}
+
 export default function AdminSubjects() {
   const [items, setItems] = React.useState<Subject[]>([]);
   const [loading, setLoading] = React.useState(false);
@@ -82,7 +103,7 @@ export default function AdminSubjects() {
     try {
       setLoading(true);
       const data = await gql<{ adminSubjects: Subject[] }>(
-        `query($inc:Boolean){ adminSubjects(include_expired:$inc){ id name_ja name_en created_at expires_at } }`,
+        `query($inc:Boolean){ adminSubjects(include_expired:$inc){ id name_ja name_en created_at starts_at expires_at } }`,
         { inc: true }
       );
       setItems(data.adminSubjects || []);
@@ -106,6 +127,7 @@ export default function AdminSubjects() {
   const [openCreate, setOpenCreate] = React.useState(false);
   const [nameJa, setNameJa] = React.useState("");
   const [nameEn, setNameEn] = React.useState("");
+  const [starts, setStarts] = React.useState("");
   const [expires, setExpires] = React.useState<string>("");
   const nameJaRef = React.useRef<HTMLInputElement>(null);
 
@@ -119,16 +141,18 @@ export default function AdminSubjects() {
         return;
       }
       const data = await gql<{ adminSubjectCreate: Subject }>(
-        `mutation($ja:String!,$en:String,$e:String){ adminSubjectCreate(name_ja:$ja, name_en:$en, expires_at:$e){ id name_ja name_en created_at expires_at } }`,
+        `mutation($ja:String!,$en:String,$s:String,$e:String){ adminSubjectCreate(name_ja:$ja, name_en:$en, starts_at:$s, expires_at:$e){ id name_ja name_en created_at starts_at expires_at } }`,
         {
           ja: nameJa.trim(),
           en: nameEn.trim() || undefined,
+          s: toRFC3339(starts),
           e: toRFC3339(expires),
         }
       );
       setOpenCreate(false);
       setNameJa("");
       setNameEn("");
+      setStarts("");
       setExpires("");
       setItems((prev) => [data.adminSubjectCreate, ...prev]);
       toast({ title: "作成しました" });
@@ -165,12 +189,14 @@ export default function AdminSubjects() {
   const [editItem, setEditItem] = React.useState<Subject | null>(null);
   const [editNameJa, setEditNameJa] = React.useState("");
   const [editNameEn, setEditNameEn] = React.useState("");
+  const [editStarts, setEditStarts] = React.useState("");
   const [editExpires, setEditExpires] = React.useState<string>("");
 
   function openEdit(it: Subject) {
     setEditItem(it);
     setEditNameJa(it.name_ja || "");
     setEditNameEn(it.name_en || "");
+    setEditStarts(fromRFC3339(it.starts_at));
     setEditExpires(fromRFC3339(it.expires_at));
     setEditOpen(true);
   }
@@ -179,12 +205,13 @@ export default function AdminSubjects() {
     if (!editItem) return;
     try {
       const data = await gql<{ adminSubjectUpdate: Subject }>(
-        `mutation($id:Int!,$ja:String,$en:String,$e:String){ adminSubjectUpdate(id:$id, name_ja:$ja, name_en:$en, expires_at:$e){ id name_ja name_en created_at expires_at } }`,
+        `mutation($id:Int!,$ja:String,$en:String,$s:String,$e:String){ adminSubjectUpdate(id:$id, name_ja:$ja, name_en:$en, starts_at:$s, expires_at:$e){ id name_ja name_en created_at starts_at expires_at } }`,
         {
           id: editItem.id,
           ja: editNameJa.trim() || undefined,
           en: editNameEn.trim() || undefined,
-          e: editExpires ? toRFC3339(editExpires) : "",
+          s: editStarts === fromRFC3339(editItem.starts_at) ? undefined : toRFC3339(editStarts) ?? "",
+          e: editExpires === fromRFC3339(editItem.expires_at) ? undefined : toRFC3339(editExpires) ?? "",
         }
       );
       setItems((prev) =>
@@ -255,14 +282,12 @@ export default function AdminSubjects() {
                     placeholder="例: Mathematics"
                   />
                 </div>
-                <div>
-                  <div className="text-sm mb-1">有効期限(任意)</div>
-                  <DateTimePicker
-                    value={expires}
-                    onChange={setExpires}
-                    placeholder="日時を選択"
-                  />
-                </div>
+                <SubjectPeriodFields
+                  starts={starts}
+                  setStarts={setStarts}
+                  expires={expires}
+                  setExpires={setExpires}
+                />
               </div>
               <DrawerFooter>
                 <DrawerClose asChild>
@@ -298,14 +323,12 @@ export default function AdminSubjects() {
                     placeholder="例: Mathematics"
                   />
                 </div>
-                <div>
-                  <div className="text-sm mb-1">有効期限(任意)</div>
-                  <DateTimePicker
-                    value={expires}
-                    onChange={setExpires}
-                    placeholder="日時を選択"
-                  />
-                </div>
+                <SubjectPeriodFields
+                  starts={starts}
+                  setStarts={setStarts}
+                  expires={expires}
+                  setExpires={setExpires}
+                />
               </div>
               <DialogFooter>
                 <DialogClose asChild>
@@ -326,6 +349,7 @@ export default function AdminSubjects() {
               <TableHead>名前(日本語)</TableHead>
               <TableHead>名前(英語)</TableHead>
               <TableHead>作成日</TableHead>
+              <TableHead>開始日時</TableHead>
               <TableHead>期限</TableHead>
               <TableHead className="text-right">操作</TableHead>
             </TableRow>
@@ -341,6 +365,7 @@ export default function AdminSubjects() {
                   {it.name_en || "-"}
                 </TableCell>
                 <TableCell>{formatYmdHm(it.created_at)}</TableCell>
+                <TableCell>{it.starts_at ? formatYmdHm(it.starts_at) : "-"}</TableCell>
                 <TableCell>
                   {it.expires_at ? (
                     <div className="flex flex-wrap items-center gap-2">
@@ -392,7 +417,7 @@ export default function AdminSubjects() {
             <DrawerHeader className="text-left">
               <DrawerTitle>教科を編集</DrawerTitle>
               <DrawerDescription>
-                空欄で保存すると期限を解除します。
+                開始日時と期限は個別に設定・解除できます。
               </DrawerDescription>
             </DrawerHeader>
             <div className="px-4 pb-4 grid gap-3">
@@ -410,14 +435,12 @@ export default function AdminSubjects() {
                   onChange={(e) => setEditNameEn(e.target.value)}
                 />
               </div>
-              <div>
-                <div className="text-sm mb-1">有効期限(任意)</div>
-                <DateTimePicker
-                  value={editExpires}
-                  onChange={setEditExpires}
-                  placeholder="日時を選択"
-                />
-              </div>
+              <SubjectPeriodFields
+                starts={editStarts}
+                setStarts={setEditStarts}
+                expires={editExpires}
+                setExpires={setEditExpires}
+              />
             </div>
             <DrawerFooter>
               <DrawerClose asChild>
@@ -433,7 +456,7 @@ export default function AdminSubjects() {
             <DialogHeader>
               <DialogTitle>教科を編集</DialogTitle>
               <DialogDescription>
-                空欄で保存すると期限を解除します。
+                開始日時と期限は個別に設定・解除できます。
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-3">
@@ -451,14 +474,12 @@ export default function AdminSubjects() {
                   onChange={(e) => setEditNameEn(e.target.value)}
                 />
               </div>
-              <div>
-                <div className="text-sm mb-1">有効期限(任意)</div>
-                <DateTimePicker
-                  value={editExpires}
-                  onChange={setEditExpires}
-                  placeholder="日時を選択"
-                />
-              </div>
+              <SubjectPeriodFields
+                starts={editStarts}
+                setStarts={setEditStarts}
+                expires={editExpires}
+                setExpires={setEditExpires}
+              />
             </div>
             <DialogFooter>
               <DialogClose asChild>

@@ -323,11 +323,11 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   );
   await login(page);
 
-  const filters = page.getByRole("group", { name: "完了状態で絞り込み" });
+  const filters = page.getByRole("group", { name: "課題の絞り込み" });
   const incomplete = filters.getByRole("button", { name: "未完了", exact: true });
   const completed = filters.getByRole("button", { name: "完了済み", exact: true });
   await expect(filters).not.toContainText("選択中の条件をもう一度押すと、すべて表示します。");
-  await expect(filters.getByRole("status")).toHaveText("表示中: すべて");
+  await expect(filters.getByRole("status")).toHaveText("完了状態: すべて");
   await expect(incomplete).toHaveAttribute("aria-pressed", "false");
   await expect(completed).toHaveAttribute("aria-pressed", "false");
 
@@ -338,7 +338,7 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   await expect(incomplete).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(incomplete).toHaveAttribute("aria-pressed", "true");
-  await expect(filters.getByRole("status")).toHaveText("表示中: 未完了");
+  await expect(filters.getByRole("status")).toHaveText("完了状態: 未完了");
   await expect(page.getByText("未完了の課題")).toBeVisible();
   await expect(page.getByText("完了済みの課題")).toHaveCount(0);
 
@@ -347,13 +347,13 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   await page.keyboard.press("Space");
   await expect(incomplete).toHaveAttribute("aria-pressed", "false");
   await expect(completed).toHaveAttribute("aria-pressed", "true");
-  await expect(filters.getByRole("status")).toHaveText("表示中: 完了済み");
+  await expect(filters.getByRole("status")).toHaveText("完了状態: 完了済み");
   await expect(page.getByText("完了済みの課題")).toBeVisible();
   await expect(page.getByText("未完了の課題")).toHaveCount(0);
 
   await page.keyboard.press("Space");
   await expect(completed).toHaveAttribute("aria-pressed", "false");
-  await expect(filters.getByRole("status")).toHaveText("表示中: すべて");
+  await expect(filters.getByRole("status")).toHaveText("完了状態: すべて");
   await expect(page.getByText("未完了の課題")).toBeVisible();
   await expect(page.getByText("完了済みの課題")).toBeVisible();
 
@@ -361,15 +361,15 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
     localStorage.setItem("display_lang", "en");
     window.dispatchEvent(new Event("languagechange"));
   });
-  const englishFilters = page.getByRole("group", { name: "Filter by completion status" });
+  const englishFilters = page.getByRole("group", { name: "Task filters" });
   await expect(englishFilters.getByRole("button", { name: "Incomplete" })).toHaveAttribute("aria-pressed", "false");
   await expect(englishFilters.getByRole("button", { name: "Completed" })).toHaveAttribute("aria-pressed", "false");
-  await expect(englishFilters.getByRole("status")).toHaveText("Showing: All");
+  await expect(englishFilters.getByRole("status")).toHaveText("Completion status: All");
   await expect(englishFilters).not.toContainText("Press the selected filter again to show all tasks.");
   await englishFilters.getByRole("button", { name: "Completed" }).click();
-  await expect(englishFilters.getByRole("status")).toHaveText("Showing: Completed");
+  await expect(englishFilters.getByRole("status")).toHaveText("Completion status: Completed");
   await englishFilters.getByRole("button", { name: "Completed" }).click();
-  await expect(englishFilters.getByRole("status")).toHaveText("Showing: All");
+  await expect(englishFilters.getByRole("status")).toHaveText("Completion status: All");
 });
 
 test("モバイルの新規作成ボタンを名前で見つけて作成画面を開ける", async ({ page }) => {
@@ -530,6 +530,7 @@ test("管理者が教科を作成できる", async ({ page }) => {
   await page.getByRole("button", { name: "教科を追加" }).click();
   const dialog = page.getByRole("dialog");
   await dialog.getByPlaceholder("例: 数学").fill("理科");
+  await expect(dialog.getByRole("button", { name: "開始日時を選択" })).toBeVisible();
   await dialog.getByRole("button", { name: "作成" }).click();
   await expect(page.getByRole("cell", { name: "理科" })).toBeVisible();
   expect(api.subjects.at(-1)?.name_ja).toBe("理科");

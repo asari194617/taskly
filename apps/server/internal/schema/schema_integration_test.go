@@ -5,11 +5,19 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"fmt"
 	"os"
+	"slices"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/asari194617/taskly/apps/server/internal/legal"
+	"github.com/asari194617/taskly/apps/server/internal/tasklist"
+	"github.com/asari194617/taskly/apps/server/internal/utils"
 	"github.com/go-sql-driver/mysql"
+	gormMySQL "gorm.io/driver/mysql"
+	"gorm.io/gorm"
 )
 
 // CI runs this after Atlas applies schema.sql to a disposable MySQL 8.4 database.
@@ -19,6 +27,7 @@ func TestDeclarativeSchema(t *testing.T) {
 	}
 	ctx := context.Background()
 	config := mysql.NewConfig()
+	config.ParseTime = true
 	config.User = os.Getenv("MYSQL_USER")
 	config.Passwd = os.Getenv("MYSQL_PASSWORD")
 	config.Net = "tcp"
@@ -81,6 +90,7 @@ func TestDeclarativeSchema(t *testing.T) {
 		electiveUserID).Scan(&course); err != nil || course != "14-0121" {
 		t.Fatalf("stored elective = %q, %v", course, err)
 	}
+	t.Run("enrolled electives", func(t *testing.T) { checkEnrolledElectives(t, tx, uint(electiveUserID), uint(userID)) })
 	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, electiveUserID); err != nil {
 		t.Fatal(err)
 	}
@@ -111,4 +121,77 @@ func TestDeclarativeSchema(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
+}
+
+func checkEnrolledElectives(t *testing.T, tx *sql.Tx, enrolledID, otherID uint) {
+	t.Helper()
+	db, err := gorm.Open(gormMySQL.New(gormMySQL.Config{Conn: tx}), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	deadline := utils.DateOnly(time.Now()).AddDate(0, 0, 10)
+	for _, course := range []struct {
+		year     int
+		code     string
+		elective bool
+	}{
+		{2026, "14-0999", true},
+		{2027, "14-0095", false},
+		{2027, "14-0098", true},
+		{2027, "14-0099", true},
+		{2027, "14-0121", true},
+	} {
+		result, err := tx.Exec(`INSERT INTO subjects(name_ja, academic_year, course_code, is_elective)
+			VALUES (?, ?, ?, ?)`, course.code, course.year, course.code, course.elective)
+		if err != nil {
+			t.Fatal(err)
+		}
+		subjectID, err := result.LastInsertId()
+		if err != nil {
+			t.Fatal(err)
+		}
+		title := fmt.Sprintf("Elective fixture %d/%s", course.year, course.code)
+		if _, err := tx.Exec(`INSERT INTO tasks(added_user_id, title, subject_id, deadline) VALUES (?, ?, ?, ?)`,
+			enrolledID, title, subjectID, deadline); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := tx.Exec(`UPDATE fifth_year_elective_plans
+		SET selection = '{"preferences":{"general-1":["","14-0098"]},"electives":["14-0121"]}'
+		WHERE user_id = ?`, enrolledID); err != nil {
+		t.Fatal(err)
+	}
+
+	all := []string{"2026/14-0999", "2027/14-0095", "2027/14-0098", "2027/14-0099", "2027/14-0121"}
+	check := func(userID uint, enrolledOnly bool, want []string) {
+		t.Helper()
+		options := tasklist.Options{Limit: 2, Search: "Elective fixture", EnrolledElectivesOnly: enrolledOnly}
+		var got []string
+		for {
+			tasks, cursor, err := tasklist.List(db, userID, options)
+			if err != nil {
+				t.Fatal(err)
+			}
+			for _, task := range tasks {
+				got = append(got, strings.TrimPrefix(task.Title, "Elective fixture "))
+			}
+			if cursor == nil {
+				break
+			}
+			options.CursorDeadline, options.CursorID = cursor.CursorDeadline, cursor.CursorID
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("tasks = %v, want %v", got, want)
+		}
+	}
+
+	check(enrolledID, true, []string{"2026/14-0999", "2027/14-0095", "2027/14-0098", "2027/14-0121"})
+	check(enrolledID, false, all)
+	check(otherID, true, all)
+	if _, err := tx.Exec(`UPDATE fifth_year_elective_plans
+		SET selection = '{"preferences":{"general-1":["",""]},"electives":[]}'
+		WHERE user_id = ?`, enrolledID); err != nil {
+		t.Fatal(err)
+	}
+	check(enrolledID, true, all)
 }

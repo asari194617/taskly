@@ -14,14 +14,15 @@ import (
 const MaxLimit = 200
 
 type Options struct {
-	Limit          int
-	Overdue        bool
-	Search         string
-	CursorDeadline string
-	CursorID       string
-	OwnerID        *uint
-	MCP            bool
-	Offset         int
+	EnrolledElectivesOnly bool
+	Limit                 int
+	Overdue               bool
+	Search                string
+	CursorDeadline        string
+	CursorID              string
+	OwnerID               *uint
+	MCP                   bool
+	Offset                int
 }
 
 type Cursor struct {
@@ -68,6 +69,16 @@ func List(db *gorm.DB, userID uint, options Options) ([]domain.Task, *Cursor, er
 	}
 
 	query := db.Model(&domain.Task{})
+	if options.EnrolledElectivesOnly {
+		query = query.Where(`
+			NOT EXISTS (
+				SELECT 1 FROM subjects s
+				JOIN fifth_year_elective_plans p ON p.academic_year = s.academic_year AND p.user_id = ?
+				WHERE s.id = tasks.subject_id AND s.academic_year >= 2027 AND s.is_elective = 1
+				  AND JSON_SEARCH(p.selection, 'one', '_%', NULL, '$.electives[*]', '$.preferences.*[*]') IS NOT NULL
+				  AND JSON_SEARCH(p.selection, 'one', s.course_code, NULL, '$.electives[*]', '$.preferences.*[*]') IS NULL
+			)`, userID)
+	}
 	if options.OwnerID != nil {
 		query = query.Where("added_user_id = ? AND is_hidden = 0", *options.OwnerID)
 	}

@@ -525,13 +525,18 @@ KEY `idx_sessions_hashed_token` (`hashed_token`)
 | `id` | `bigint unsigned` | `NOT NULL AUTO_INCREMENT` | 科目 ID |
 | `name_ja` | `varchar(255)` | `NOT NULL` | 科目名（日本語） |
 | `name_en` | `varchar(255)` | `DEFAULT NULL` | 科目名（英語） |
-| `expires_at` | `datetime(3)` | `DEFAULT NULL` | 期限（任意） |
+| `starts_at` | `datetime(3)` | `DEFAULT NULL` | 科目選択欄への表示開始日時 |
+| `expires_at` | `datetime(3)` | `DEFAULT NULL` | 科目選択欄への表示終了日時（その日時を含まない） |
+| `academic_year` | `smallint unsigned` | `DEFAULT NULL` | シラバスの開講年度 |
+| `course_code` | `varchar(7)` | `DEFAULT NULL` | 学科番号と科目番号。履修プランと共通 |
+| `is_elective` | `tinyint(1)` | `NOT NULL DEFAULT 0` | 選択科目 |
 | `created_at` | `datetime` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | 作成日時 |
 
 キー・制約:
 
 ```sql
 PRIMARY KEY (`id`),
+UNIQUE KEY `uniq_subjects_academic_year_course_code` (`academic_year`,`course_code`),
 KEY `idx_subjects_expires_at_id` (`expires_at`,`id`)
 ```
 
