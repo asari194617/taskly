@@ -46,9 +46,9 @@ if (require.main === module) {
   const { GITHUB_REPOSITORY, PR_NUMBER, HEAD_SHA, BASE_SHA } = process.env;
   const [owner, repo] = GITHUB_REPOSITORY.split('/');
 
-  async function graphql(query, { owner, repo, number }) {
+  const graphql = (query, variables) => {
     const response = execFileSync('gh', ['api', 'graphql', '--input', '-'], {
-      input: JSON.stringify({ query, variables: { owner, repo, number } }),
+      input: JSON.stringify({ query, variables }),
       encoding: 'utf8',
       timeout: 15000,
       stdio: ['pipe', 'pipe', 'ignore'],
@@ -56,7 +56,7 @@ if (require.main === module) {
     const { data, errors } = JSON.parse(response);
     if (errors?.length || !data) throw new Error('Missing GitHub policy result.');
     return data;
-  }
+  };
 
   atlasApplyBlocker(graphql, { owner, repo, number: Number(PR_NUMBER), head: HEAD_SHA, base: BASE_SHA })
     .then((blocker) => {
