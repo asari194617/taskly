@@ -124,25 +124,35 @@ export async function loadViewerRole() {
 export type TaskCursor = { cursor_deadline: string; cursor_id: string };
 export type TaskPage = { items: Task[]; nextCursor: TaskCursor | null };
 
-export async function searchTasks(q: string, signal?: AbortSignal, cursor?: TaskCursor): Promise<TaskPage> {
+export async function searchTasks(
+  q: string,
+  signal?: AbortSignal,
+  cursor?: TaskCursor,
+  enrolledElectivesOnly?: boolean,
+): Promise<TaskPage> {
   const variables = { q: q || undefined, ...cursor };
+  const query = (fields: string, filter?: boolean) => gql<{ tasks: { items: Task[]; next_cursor: TaskCursor | null } }>(
+    `query($q:String,$cursor_deadline:String,$cursor_id:String${filter ? ",$enrolled_electives_only:Boolean!" : ""}){
+      tasks(limit:15, q:$q, cursor_deadline:$cursor_deadline, cursor_id:$cursor_id${filter ? ", enrolled_electives_only:$enrolled_electives_only" : ""}){
+        items{ ${fields} } next_cursor{ cursor_deadline cursor_id }
+      }
+    }`,
+    filter ? { ...variables, enrolled_electives_only: filter } : variables,
+    { signal },
+  );
   try {
-    const result = await gql<{ tasks: { items: Task[]; next_cursor: TaskCursor | null } }>(
-      `query($q:String,$cursor_deadline:String,$cursor_id:String){ tasks(limit:15, q:$q, cursor_deadline:$cursor_deadline, cursor_id:$cursor_id){ items{ ${taskFields} } next_cursor{ cursor_deadline cursor_id } } }`,
-      variables,
-      { signal },
-    );
+    const result = await query(taskFields, enrolledElectivesOnly);
     return { items: result.tasks.items ?? [], nextCursor: result.tasks.next_cursor ?? null };
   } catch (error) {
     const message = error instanceof Error ? error.message : "";
-    // Keep compatibility during rolling deployments with an older API schema.
+    // The Web build can reach users before the GraphQL schema is deployed.
+    if (enrolledElectivesOnly && /Unknown argument "enrolled_electives_only"/i.test(message)) {
+      return searchTasks(q, signal, cursor);
+    }
     if (!/Cannot query field "(is_completion_disabled|is_completed|image_url|image_keys|image_urls)"/i.test(message)) throw error;
-    const result = await gql<{
-      tasks: { items: Omit<Task, "is_completed">[]; next_cursor: TaskCursor | null };
-    }>(
-      `query($q:String,$cursor_deadline:String,$cursor_id:String){ tasks(limit:15, q:$q, cursor_deadline:$cursor_deadline, cursor_id:$cursor_id){ items{ id title subject_id deadline deadline_since deadline_until description type is_require_hand_in is_self_check_required is_hidden } next_cursor{ cursor_deadline cursor_id } } }`,
-      variables,
-      { signal },
+    const result = await query(
+      "id title subject_id deadline deadline_since deadline_until description type is_require_hand_in is_self_check_required is_hidden",
+      enrolledElectivesOnly,
     );
     return {
       items: (result.tasks.items ?? []).map((task) => ({ ...task, is_completed: false })),

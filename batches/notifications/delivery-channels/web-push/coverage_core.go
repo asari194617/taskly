@@ -3,6 +3,8 @@ package main
 import (
 	"database/sql"
 	"fmt"
+	"strconv"
+	"strings"
 
 	dcCommon "github.com/asari194617/taskly/batches/notifications/delivery-channels/common"
 )
@@ -32,7 +34,22 @@ func webPushEligible(db *sql.DB, it dcCommon.QueueItem) (bool, error) {
 		typeKey = "DAYSHIFT"
 		slotKey = "DAYSHIFT"
 	}
-	return prefs[typeKey] && prefs[slotKey], nil
+	if !prefs[typeKey] || !prefs[slotKey] {
+		return false, nil
+	}
+	// The queue key carries the task ID. Recheck it because the user's plan can
+	// change between enqueueing and delivery, especially on a retry.
+	key := strings.Split(it.EventKey.String, ":")
+	if it.Kind != "task" || !it.EventKey.Valid || len(key) != 6 || key[0] != "task" || key[4] != "webpush" {
+		return true, nil
+	}
+	taskID, err := strconv.ParseUint(key[3], 10, strconv.IntSize)
+	if err != nil || taskID == 0 {
+		return false, fmt.Errorf("invalid task ID in web push key %q", it.EventKey.String)
+	}
+	userID := uint(it.UserID.Int64)
+	excluded, err := dcCommon.LoadExcludedElectiveTasks(db, []uint{uint(taskID)}, []uint{userID})
+	return !excluded[dcCommon.UserTask{UserID: userID, TaskID: uint(taskID)}], err
 }
 
 func slotType(slot sql.NullString) string {

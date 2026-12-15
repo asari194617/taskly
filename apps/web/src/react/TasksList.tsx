@@ -58,6 +58,7 @@ function startOfDay(d: Date): Date {
 
 export default function TasksList() {
   const { dict } = useLang();
+  const [enrolledElectivesOnly, setEnrolledElectivesOnly] = React.useState(true);
 
   const formatHeadingForDate = React.useCallback(
     (d: Date): string => {
@@ -89,7 +90,7 @@ export default function TasksList() {
     setQInput,
     submitSearch,
     loadMore,
-  } = useTaskSearch(dict.tasks.loadFailed);
+  } = useTaskSearch(dict.tasks.loadFailed, enrolledElectivesOnly);
   const [isAdmin, setIsAdmin] = React.useState(false);
   const [isManager, setIsManager] = React.useState(false);
   const [completedFilter, setCompletedFilter] =
@@ -345,7 +346,7 @@ export default function TasksList() {
 
       <div
         role="group"
-        aria-label={dict.tasks.completionFilter}
+        aria-label={dict.tasks.listFilters}
         className="-mt-2"
       >
         <div className="flex flex-wrap items-center gap-2">
@@ -371,6 +372,15 @@ export default function TasksList() {
               </Button>
             );
           })}
+          <Button
+            type="button"
+            size="xs"
+            variant={enrolledElectivesOnly ? "default" : "secondary"}
+            aria-pressed={enrolledElectivesOnly}
+            onClick={() => setEnrolledElectivesOnly((current) => !current)}
+          >
+            {dict.tasks.enrolledElectivesOnly}
+          </Button>
           <span
             role="status"
             aria-live="polite"

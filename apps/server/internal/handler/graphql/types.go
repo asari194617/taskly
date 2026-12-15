@@ -70,6 +70,7 @@ func (h *Handler) createGQLTypes() *gqlShared.GqlTypes {
 	subjectType := graphql.NewObject(graphql.ObjectConfig{
 		Name: "Subject",
 		Fields: graphql.Fields{
+			"starts_at":  &graphql.Field{Type: graphql.String},
 			"id":         &graphql.Field{Type: graphql.Int},
 			"name_ja":    &graphql.Field{Type: graphql.String},
 			"name_en":    &graphql.Field{Type: graphql.String},

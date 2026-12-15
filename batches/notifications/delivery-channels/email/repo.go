@@ -45,6 +45,14 @@ func computeLiveDigestGroupsAt(db *sql.DB, now time.Time) (map[int64][]dcCommon.
 		}
 		recipientIDs = append(recipientIDs, uid)
 	}
+	taskIDs := make([]uint, 0, len(tasks))
+	for _, task := range tasks {
+		taskIDs = append(taskIDs, task.ID)
+	}
+	excluded, err := dcCommon.LoadExcludedElectiveTasks(db, taskIDs, recipientIDs)
+	if err != nil {
+		return nil, err
+	}
 	completedTasks, err := loadCompletedTasks(db, recipientIDs, tasks)
 	if err != nil {
 		return nil, err
@@ -53,6 +61,9 @@ func computeLiveDigestGroupsAt(db *sql.DB, now time.Time) (map[int64][]dcCommon.
 	for _, uid := range recipientIDs {
 		items := make([]dcCommon.QueueItem, 0, len(tasks))
 		for _, t := range tasks {
+			if excluded[dcCommon.UserTask{UserID: uid, TaskID: t.ID}] {
+				continue
+			}
 			items = append(items, dcCommon.QueueItem{
 				ID:        int64(t.ID),
 				WhenLabel: dcCommon.DeadlineLabel(t.DeadlineSince, t.DeadlineUntil, t.Deadline),

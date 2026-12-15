@@ -324,6 +324,7 @@ func newTestIcalDB(t testing.TB) *gorm.DB {
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			name_ja TEXT NOT NULL DEFAULT '',
 			name_en TEXT,
+			starts_at DATETIME,
 			expires_at DATETIME,
 			created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
 		)`,

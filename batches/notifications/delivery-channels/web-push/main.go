@@ -57,7 +57,7 @@ func main() {
 				continue
 			}
 			if !eligible {
-				if err := markQueueSkipped(db, it.ID, "notification setting disabled or user blocked"); err != nil {
+				if err := markQueueSkipped(db, it.ID, "recipient no longer eligible"); err != nil {
 					failed++
 				}
 				continue

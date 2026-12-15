@@ -21,6 +21,7 @@ func (h *Handler) mutationFieldsSubjects(t *gqlH.GqlTypes) graphql.Fields {
 		Args: graphql.FieldConfigArgument{
 			"name_ja":    &graphql.ArgumentConfig{Type: graphql.NewNonNull(graphql.String)},
 			"name_en":    &graphql.ArgumentConfig{Type: graphql.String},
+			"starts_at":  &graphql.ArgumentConfig{Type: graphql.String},
 			"expires_at": &graphql.ArgumentConfig{Type: graphql.String},
 		},
 		Resolve: func(p graphql.ResolveParams) (any, error) {
@@ -41,18 +42,10 @@ func (h *Handler) mutationFieldsSubjects(t *gqlH.GqlTypes) graphql.Fields {
 						nameEnPtr = &vv
 					}
 				}
-				var expPtr *time.Time
-				if v, ok := p.Args["expires_at"].(string); ok {
-					vv := strings.TrimSpace(v)
-					if vv != "" {
-						if t, err := time.Parse(time.RFC3339, vv); err == nil {
-							expPtr = &t
-						} else {
-							return nil, fmt.Errorf("invalid expires_at")
-						}
-					}
+				rec := domain.Subject{NameJa: nameJa, NameEn: nameEnPtr}
+				if err := setSubjectPeriod(&rec, p.Args); err != nil {
+					return nil, err
 				}
-				rec := domain.Subject{NameJa: nameJa, NameEn: nameEnPtr, ExpiresAt: expPtr}
 				if err := h.db.Create(&rec).Error; err != nil {
 					return nil, fmt.Errorf("db")
 				}
@@ -61,6 +54,9 @@ func (h *Handler) mutationFieldsSubjects(t *gqlH.GqlTypes) graphql.Fields {
 					"name_ja":    rec.NameJa,
 					"name_en":    rec.NameEn,
 					"created_at": rec.CreatedAt.Format(time.RFC3339),
+				}
+				if rec.StartsAt != nil {
+					out["starts_at"] = rec.StartsAt.Format(time.RFC3339)
 				}
 				if rec.ExpiresAt != nil {
 					out["expires_at"] = rec.ExpiresAt.Format(time.RFC3339)
@@ -77,6 +73,7 @@ func (h *Handler) mutationFieldsSubjects(t *gqlH.GqlTypes) graphql.Fields {
 			"id":         &graphql.ArgumentConfig{Type: graphql.NewNonNull(graphql.Int)},
 			"name_ja":    &graphql.ArgumentConfig{Type: graphql.String},
 			"name_en":    &graphql.ArgumentConfig{Type: graphql.String},
+			"starts_at":  &graphql.ArgumentConfig{Type: graphql.String},
 			"expires_at": &graphql.ArgumentConfig{Type: graphql.String},
 		},
 		Resolve: func(p graphql.ResolveParams) (any, error) {
@@ -106,17 +103,8 @@ func (h *Handler) mutationFieldsSubjects(t *gqlH.GqlTypes) graphql.Fields {
 						rec.NameEn = &vv
 					}
 				}
-				if v, ok := p.Args["expires_at"].(string); ok {
-					vv := strings.TrimSpace(v)
-					if vv == "" {
-						rec.ExpiresAt = nil
-					} else {
-						if t, err := time.Parse(time.RFC3339, vv); err == nil {
-							rec.ExpiresAt = &t
-						} else {
-							return nil, fmt.Errorf("invalid expires_at")
-						}
-					}
+				if err := setSubjectPeriod(&rec, p.Args); err != nil {
+					return nil, err
 				}
 				if err := h.db.Save(&rec).Error; err != nil {
 					return nil, fmt.Errorf("db")
@@ -126,6 +114,9 @@ func (h *Handler) mutationFieldsSubjects(t *gqlH.GqlTypes) graphql.Fields {
 					"name_ja":    rec.NameJa,
 					"name_en":    rec.NameEn,
 					"created_at": rec.CreatedAt.Format(time.RFC3339),
+				}
+				if rec.StartsAt != nil {
+					out["starts_at"] = rec.StartsAt.Format(time.RFC3339)
 				}
 				if rec.ExpiresAt != nil {
 					out["expires_at"] = rec.ExpiresAt.Format(time.RFC3339)
@@ -169,4 +160,37 @@ func (h *Handler) mutationFieldsSubjects(t *gqlH.GqlTypes) graphql.Fields {
 	}
 
 	return fields
+}
+
+func setSubjectPeriod(subject *domain.Subject, args map[string]any) error {
+	start, hasStart := args["starts_at"].(string)
+	end, hasEnd := args["expires_at"].(string)
+	if !hasStart && !hasEnd {
+		return nil
+	}
+	var err error
+	if hasStart {
+		subject.StartsAt, err = parseSubjectTime(start)
+		if err != nil {
+			return fmt.Errorf("invalid starts_at")
+		}
+	}
+	if hasEnd {
+		subject.ExpiresAt, err = parseSubjectTime(end)
+		if err != nil {
+			return fmt.Errorf("invalid expires_at")
+		}
+	}
+	if subject.StartsAt != nil && subject.ExpiresAt != nil && !subject.StartsAt.Before(*subject.ExpiresAt) {
+		return fmt.Errorf("starts_at must be before expires_at")
+	}
+	return nil
+}
+
+func parseSubjectTime(raw string) (*time.Time, error) {
+	if strings.TrimSpace(raw) == "" {
+		return nil, nil
+	}
+	value, err := time.Parse(time.RFC3339, strings.TrimSpace(raw))
+	return &value, err
 }

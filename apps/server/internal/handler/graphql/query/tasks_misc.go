@@ -54,11 +54,12 @@ func (h *Handler) QueryFieldsTasks(t *gqlH.GqlTypes) graphql.Fields {
 				},
 			}),
 			Args: graphql.FieldConfigArgument{
-				"limit":           &graphql.ArgumentConfig{Type: graphql.Int},
-				"overdue":         &graphql.ArgumentConfig{Type: graphql.Boolean},
-				"q":               &graphql.ArgumentConfig{Type: graphql.String},
-				"cursor_deadline": &graphql.ArgumentConfig{Type: graphql.String},
-				"cursor_id":       &graphql.ArgumentConfig{Type: graphql.String},
+				"limit":                   &graphql.ArgumentConfig{Type: graphql.Int},
+				"overdue":                 &graphql.ArgumentConfig{Type: graphql.Boolean},
+				"q":                       &graphql.ArgumentConfig{Type: graphql.String},
+				"enrolled_electives_only": &graphql.ArgumentConfig{Type: graphql.Boolean},
+				"cursor_deadline":         &graphql.ArgumentConfig{Type: graphql.String},
+				"cursor_id":               &graphql.ArgumentConfig{Type: graphql.String},
 			},
 			Resolve: func(p graphql.ResolveParams) (any, error) {
 				h := h.withContext(p.Context)
@@ -77,9 +78,11 @@ func (h *Handler) QueryFieldsTasks(t *gqlH.GqlTypes) graphql.Fields {
 					limit, _ := p.Args["limit"].(int)
 					cursorDeadline, _ := p.Args["cursor_deadline"].(string)
 					cursorID, _ := p.Args["cursor_id"].(string)
+					enrolledOnly, _ := p.Args["enrolled_electives_only"].(bool)
 					items, nextCursor, err := tasklist.List(h.db, u.ID, tasklist.Options{
 						Limit: limit, Overdue: overdue, Search: search,
 						CursorDeadline: cursorDeadline, CursorID: cursorID,
+						EnrolledElectivesOnly: enrolledOnly,
 					})
 					if err != nil {
 						return nil, err
@@ -183,12 +186,16 @@ func (h *Handler) QueryFieldsMisc(t *gqlH.GqlTypes) graphql.Fields {
 					}
 					var subs []domain.Subject
 					now := time.Now()
-					if err := h.db.Where("expires_at IS NULL OR expires_at > ?", now).Order("id ASC").Find(&subs).Error; err != nil {
+					if err := h.db.Where("starts_at IS NULL OR starts_at <= ?", now).
+						Where("expires_at IS NULL OR expires_at > ?", now).Order("id ASC").Find(&subs).Error; err != nil {
 						return nil, err
 					}
 					out := make([]map[string]any, 0, len(subs))
 					for _, s := range subs {
 						row := map[string]any{"id": s.ID, "name_ja": s.NameJa, "name_en": s.NameEn}
+						if s.StartsAt != nil {
+							row["starts_at"] = s.StartsAt.Format(time.RFC3339)
+						}
 						if s.ExpiresAt != nil {
 							row["expires_at"] = s.ExpiresAt.Format(time.RFC3339)
 						}

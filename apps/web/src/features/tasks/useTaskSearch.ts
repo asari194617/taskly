@@ -7,7 +7,7 @@ import {
   createTaskRevalidation,
 } from "./task-revalidation";
 
-export function useTaskSearch(loadFailed: string) {
+export function useTaskSearch(loadFailed: string, enrolledElectivesOnly: boolean) {
   const [items, updateItems] = React.useState<Task[] | null>(null);
   const [nextCursor, setNextCursor] = React.useState<TaskCursor | null>(null);
   const [loadingMore, setLoadingMore] = React.useState(false);
@@ -58,13 +58,13 @@ export function useTaskSearch(loadFailed: string) {
         !loadingMoreRef.current &&
         refreshGuard.current!.idle(),
       cursors: () => loadedCursors.current,
-      fetchPage: (signal, cursor) => searchTasks(q, signal, cursor),
+      fetchPage: (signal, cursor) => searchTasks(q, signal, cursor, enrolledElectivesOnly),
       publish: updateItems,
     });
     revalidation.current = refresh;
     void (async () => {
       try {
-        const page = await searchTasks(q, ac.signal);
+        const page = await searchTasks(q, ac.signal, undefined, enrolledElectivesOnly);
         if (ac.signal.aborted) return;
         loadedCursors.current = [undefined];
         updateItems(page.items);
@@ -79,7 +79,7 @@ export function useTaskSearch(loadFailed: string) {
       refresh.stop();
       if (revalidation.current === refresh) revalidation.current = null;
     };
-  }, [q, loadFailed]);
+  }, [q, loadFailed, enrolledElectivesOnly]);
 
   const loadMore = React.useCallback(async () => {
     const ac = requestController.current;
@@ -90,7 +90,7 @@ export function useTaskSearch(loadFailed: string) {
     setLoadingMore(true);
     setLoadMoreError(false);
     try {
-      const page = await searchTasks(q, ac.signal, nextCursor);
+      const page = await searchTasks(q, ac.signal, nextCursor, enrolledElectivesOnly);
       if (ac.signal.aborted || requestController.current !== ac) return;
       loadedCursors.current.push(nextCursor);
       updateItems((current) => appendTaskPage(current, page.items));
@@ -104,7 +104,7 @@ export function useTaskSearch(loadFailed: string) {
         setLoadingMore(false);
       }
     }
-  }, [nextCursor, q]);
+  }, [nextCursor, q, enrolledElectivesOnly]);
 
   React.useEffect(() => {
     const id = setTimeout(() => setQ(normalizeTaskSearch(qInput)), 500);
