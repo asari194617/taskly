@@ -1,4 +1,5 @@
 const isRepoWriter = require('./repo-writer.cjs');
+const atlasApplyBlocker = require('./atlas-apply-policy.cjs');
 
 module.exports = async function resolveRequest(github, context, core) {
   const { owner, repo } = context.repo;
@@ -54,6 +55,11 @@ module.exports = async function resolveRequest(github, context, core) {
 
   const artifactName = `atlas-pr-${issue.number}-${pr.base.sha}-${revision}`;
   if (operation === 'apply') {
+    const blocker = await atlasApplyBlocker(github.graphql, {
+      owner, repo, number: issue.number, head: revision, base: pr.base.sha,
+    });
+    if (blocker) return respond(blocker);
+
     const endpoint = argument
       ? 'GET /repos/{owner}/{repo}/actions/runs/{run_id}/artifacts'
       : 'GET /repos/{owner}/{repo}/actions/artifacts';

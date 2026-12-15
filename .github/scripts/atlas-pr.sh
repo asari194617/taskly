@@ -171,6 +171,7 @@ else
     fail 'The Atlas target or tested result differs from the saved plan.'
   cmp -s "$temp/approved.sql" "$temp/current.sql" ||
     fail 'The Atlas schema diff changed. Request and review a new plan.'
+  GH_TOKEN="$github_token" node "$GITHUB_WORKSPACE/workflow/.github/scripts/atlas-apply-policy.cjs"
   cat "$temp/approved-target" "$temp/approved.sql" | ssh_atlas apply ||
     fail 'Atlas apply did not finish. Inspect production and the receipt before requesting a new plan.'
 fi

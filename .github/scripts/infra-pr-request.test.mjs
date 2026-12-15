@@ -1,5 +1,10 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { delimiter, join } from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 import resolveRequest from './atlas-pr-request.cjs';
 
 const base = 'a'.repeat(40);
@@ -22,6 +27,16 @@ const workflow = {
   conclusion: 'success',
   head_sha: base,
   updated_at: savedAt,
+};
+const approved = {
+  state: 'OPEN',
+  isDraft: false,
+  headRepository: { nameWithOwner: 'owner/taskly' },
+  baseRefName: 'main',
+  baseRefOid: base,
+  headRefOid: revision,
+  reviewDecision: 'APPROVED',
+  mergeStateStatus: 'CLEAN',
 };
 
 async function resolve(body, options = {}) {
@@ -53,7 +68,17 @@ async function resolve(body, options = {}) {
         return { data: { ...workflow, id: run_id, ...options.run } };
       } },
     },
-    graphql: async (_query, { sha }) => {
+    graphql: async (_query, { sha, number }) => {
+      if (number !== undefined) {
+        assert.equal(number, 3);
+        calls.push('verify-policy');
+        if (options.policyUnavailable) throw new Error('GitHub is unavailable');
+        return { repository: {
+          nameWithOwner: 'owner/taskly',
+          defaultBranchRef: { name: 'main' },
+          pullRequest: { ...approved, ...options.policy },
+        } };
+      }
       assert.equal(sha, revision);
       calls.push('verify-signature');
       return { repository: { object: { signature: {
@@ -99,13 +124,13 @@ test('apply selects the latest matching saved result that precedes the comment',
   const { outputs, calls } = await resolve('atlas apply', { artifacts: [older, later, other, newest, savedPlan] });
   assert.equal(outputs.artifact_id, '102');
   assert.equal(outputs.plan_run, '202');
-  assert.deepEqual(calls, [['GET /repos/{owner}/{repo}/actions/artifacts', undefined], 202]);
+  assert.deepEqual(calls, ['verify-policy', ['GET /repos/{owner}/{repo}/actions/artifacts', undefined], 202]);
 });
 
 test('explicit run selection and workflow provenance remain mandatory', async () => {
   const { outputs, calls } = await resolve('/atlas apply 201');
   assert.equal(outputs.artifact_id, '101');
-  assert.deepEqual(calls, [['GET /repos/{owner}/{repo}/actions/runs/{run_id}/artifacts', '201'], 201]);
+  assert.deepEqual(calls, ['verify-policy', ['GET /repos/{owner}/{repo}/actions/runs/{run_id}/artifacts', '201'], 201]);
   for (const run of [{ run_attempt: 2 }, { conclusion: 'failure' }, { path: '.github/workflows/other.yml' },
     { updated_at: commentAt }]) {
     assert.match((await resolve('atlas apply', { run })).outputs.message, /successful command run/);
@@ -119,4 +144,68 @@ test('Atlas runs only for verified repository writers', async () => {
     assert.deepEqual((await resolve('atlas apply', options)).outputs, {});
   }
   assert.equal((await resolve('atlas plan', { permission: 'admin' })).outputs.command, 'plan');
+});
+
+test('apply requires GitHub approval and passing checks for the exact PR revision', async () => {
+  for (const [policy, message] of [
+    [{ reviewDecision: 'REVIEW_REQUIRED' }, /approved/],
+    [{ reviewDecision: 'CHANGES_REQUESTED' }, /approved/],
+    [{ reviewDecision: null }, /approved/],
+    [{ mergeStateStatus: 'BLOCKED' }, /passing checks/],
+    [{ mergeStateStatus: 'UNSTABLE' }, /passing checks/],
+    [{ mergeStateStatus: 'UNKNOWN' }, /passing checks/],
+    [{ mergeStateStatus: null }, /passing checks/],
+    [{ state: 'CLOSED' }, /branch changed/],
+    [{ isDraft: true }, /branch changed/],
+    [{ headRepository: { nameWithOwner: 'fork/taskly' } }, /branch changed/],
+    [{ baseRefName: 'dev' }, /branch changed/],
+    [{ headRefOid: base }, /branch changed/],
+    [{ baseRefOid: revision }, /branch changed/],
+  ]) {
+    const { outputs, calls } = await resolve('atlas apply', { policy });
+    assert.match(outputs.message, message);
+    assert.equal(outputs.command, undefined);
+    assert.deepEqual(calls, ['verify-policy']);
+  }
+});
+
+test('a GitHub policy API failure stops apply but does not block planning', async () => {
+  const { outputs, calls } = await resolve('atlas apply 201', { policyUnavailable: true });
+  assert.match(outputs.message, /Could not verify the GitHub PR policy/);
+  assert.equal(outputs.command, undefined);
+  assert.deepEqual(calls, ['verify-policy']);
+  assert.equal((await resolve('atlas plan', { policyUnavailable: true })).outputs.command, 'plan');
+});
+
+test('the policy check before production SSH exits unsuccessfully when approval or GitHub becomes unavailable', (t) => {
+  const directory = mkdtempSync(join(tmpdir(), 'taskly-atlas-policy-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  writeFileSync(join(directory, 'gh'), '#!/bin/sh\ncat >/dev/null\nprintf "%s\\n" "$MOCK_GITHUB_RESPONSE"\n', { mode: 0o755 });
+  const script = fileURLToPath(new URL('atlas-apply-policy.cjs', import.meta.url));
+  const data = { repository: {
+    nameWithOwner: 'owner/taskly',
+    defaultBranchRef: { name: 'main' },
+    pullRequest: approved,
+  } };
+  function run(response) {
+    return spawnSync(process.execPath, [script], { encoding: 'utf8', env: {
+      ...process.env,
+      PATH: [directory, process.env.PATH].join(delimiter),
+      GITHUB_REPOSITORY: 'owner/taskly',
+      PR_NUMBER: '3',
+      HEAD_SHA: revision,
+      BASE_SHA: base,
+      MOCK_GITHUB_RESPONSE: JSON.stringify(response),
+    } });
+  }
+
+  assert.equal(run({ data }).status, 0);
+  const unavailable = run({ data, errors: [{ message: 'unavailable' }] });
+  assert.equal(unavailable.status, 1);
+  assert.match(unavailable.stderr, /Could not verify the GitHub PR policy/);
+  const dismissed = run({ data: { repository: {
+    ...data.repository, pullRequest: { ...approved, reviewDecision: 'REVIEW_REQUIRED' },
+  } } });
+  assert.equal(dismissed.status, 1);
+  assert.match(dismissed.stderr, /must show the current PR as approved/);
 });
