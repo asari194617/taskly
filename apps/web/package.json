@@ -54,7 +54,7 @@
     "@vitest/coverage-v8": "^5.1.2",
     "autoprefixer": "10.7.1",
     "cf": "1.1.0",
-    "postcss": "8.5.34",
+    "postcss": "8.5.35",
     "storybook": "11.0.5",
     "tailwindcss": "^4.3.5",
     "tslib": "^2.9.1",
