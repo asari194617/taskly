@@ -15,7 +15,7 @@ assert_services() {
   fi
 }
 
-assert_services "mcp" apps/mcp/package.json
+assert_services "mcp" apps/mcp/go.mod
 assert_services "airflow" batches/go.mod
 assert_services "" infra/docker-compose.yml
 assert_services "api,email-compose" apps/server/main.go apps/email-compose/package.json apps/server/Dockerfile

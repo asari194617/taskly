@@ -13,8 +13,8 @@
 - `R2_ACCESS_KEY_ID`: R2 のアクセスキー ID
 - `R2_SECRET_ACCESS_KEY`: R2 のシークレットアクセスキー
 
-`v*` タグの push または手動実行で macOS、Linux、Windows 用バイナリを
-生成し、次のパスへアップロードします。
+`v*` タグの push で macOS、Linux、Windows 用の Go バイナリをビルド・検証し、次のパスへアップロードします。
+ブランチを指定して手動実行すると、バイナリのビルドと検証を実行できます。
 
 - ベース: `https://cdn.taskly.iy0306.com/docs/mcp/clients`
 - 最新タグ: `latest.json`

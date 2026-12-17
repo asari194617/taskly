@@ -50,24 +50,24 @@ TMP_DIR="$(mktemp -d)"
 trap 'rm -rf "$TMP_DIR"' EXIT
 
 echo "Downloading ${ASSET} (${VERSION}) ..."
-curl -fL "${BASE_URL}/${VERSION}/${ASSET}" -o "${TMP_DIR}/${APP}"
+curl -fL "${BASE_URL}/${VERSION}/${ASSET}" -o "${TMP_DIR}/${ASSET}"
 
 echo "Verifying checksum ..."
 curl -fL "${BASE_URL}/${VERSION}/checksums.txt" -o "${TMP_DIR}/checksums.txt"
 if command -v sha256sum >/dev/null 2>&1; then
-  grep " ${ASSET}$" "${TMP_DIR}/checksums.txt" | sha256sum -c -
+  (cd "$TMP_DIR" && grep " ${ASSET}$" checksums.txt | sha256sum -c -)
 else
   EXPECTED="$(grep " ${ASSET}$" "${TMP_DIR}/checksums.txt" | awk '{print $1}')"
-  ACTUAL="$(shasum -a 256 "${TMP_DIR}/${APP}" | awk '{print $1}')"
+  ACTUAL="$(shasum -a 256 "${TMP_DIR}/${ASSET}" | awk '{print $1}')"
   [ "$EXPECTED" = "$ACTUAL" ] || { echo "Checksum mismatch"; exit 1; }
 fi
 
-chmod +x "${TMP_DIR}/${APP}"
+chmod +x "${TMP_DIR}/${ASSET}"
 mkdir -p "${BIN_DIR}"
 if [ -w "${BIN_DIR}" ]; then
-  mv "${TMP_DIR}/${APP}" "${BIN_DIR}/${APP}"
+  mv "${TMP_DIR}/${ASSET}" "${BIN_DIR}/${APP}"
 else
-  sudo mv "${TMP_DIR}/${APP}" "${BIN_DIR}/${APP}"
+  sudo mv "${TMP_DIR}/${ASSET}" "${BIN_DIR}/${APP}"
 fi
 
 echo "Installed ${APP} to ${BIN_DIR}/${APP}"

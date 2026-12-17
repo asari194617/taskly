@@ -38,7 +38,17 @@ test('workflow jobs select only GitHub-hosted runners', () => {
     const jobs = source.split(/^jobs:\s*$/m)[1];
     assert.ok(jobs, name);
     for (const block of jobs.trimEnd().split(/(?=^  [a-z][\w-]*:\s*$)/m).filter(block => block.trim())) {
-      assert.match(block, /^    runs-on: (?:ubuntu|windows|macos)-latest$/m, `${name}/${block.trim().split(':')[0]}`);
+      const label = block.match(/^    runs-on: (.+)$/m)?.[1];
+      const context = `${name}/${block.trim().split(':')[0]}`;
+      if (name === 'release-mcp-client.yml' && label === '${{ matrix.runner }}') {
+        const runners = [...block.matchAll(/^ +(?:- )?runner: (.+)$/gm)].map(match => match[1]);
+        assert.ok(runners.length > 0, context);
+        for (const runner of runners) {
+          assert.match(runner, /^(?:ubuntu-latest|ubuntu-24\.04-arm|windows-latest|macos-latest|macos-15-intel)$/, context);
+        }
+      } else {
+        assert.match(label ?? '', /^(?:ubuntu|windows|macos)-latest$/, context);
+      }
     }
   }
 });

@@ -10,118 +10,53 @@ permissions:
   contents: read
 
 jobs:
-  build-linux:
-    runs-on: ubuntu-latest
+  build:
+    name: Build and test ${{ matrix.binary }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-latest
+            binary: taskly-mcp-linux-amd64
+          - runner: ubuntu-24.04-arm
+            binary: taskly-mcp-linux-arm64
+          - runner: windows-latest
+            binary: taskly-mcp-windows-amd64.exe
+          - runner: macos-15-intel
+            binary: taskly-mcp-darwin-amd64
+          - runner: macos-latest
+            binary: taskly-mcp-darwin-arm64
+    defaults:
+      run:
+        shell: bash
+        working-directory: apps/mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Use Node.js 26
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          node-version: "26.15.1"
-          cache: "npm"
-          cache-dependency-path: apps/mcp/package-lock.json
-
-      - name: Build stdio and package (linux)
+          go-version-file: apps/mcp/go.mod
+          cache-dependency-path: apps/mcp/go.sum
+      - name: Build and smoke-test the executable
+        env:
+          BINARY: ${{ matrix.binary }}
         run: |
-          set -eux
-          npm -C apps/mcp ci --legacy-peer-deps --no-audit --no-fund
-          npm -C apps/mcp run build
-          # pkg 6.24.0 embeds Node 22.23.4, which fixes CVE-2026-111497.
-          npm i -g esbuild@0.25.10 @yao-pkg/pkg@6.24.0
-          pkg --version
-          mkdir -p artifacts
-          mkdir -p .tmp/mcp-release
-          esbuild apps/mcp/src/stdio.ts --bundle --platform=node --format=cjs --target=node22 --outfile=.tmp/mcp-release/taskly-mcp.cjs
-          pkg .tmp/mcp-release/taskly-mcp.cjs --targets node22-linux-x64   --output artifacts/taskly-mcp-linux-amd64
-          pkg .tmp/mcp-release/taskly-mcp.cjs --targets node22-linux-arm64 --output artifacts/taskly-mcp-linux-arm64
-          case "$(uname -m)" in
-            x86_64|amd64) node apps/mcp/tests/verify-binary.mjs "$(pwd)/artifacts/taskly-mcp-linux-amd64" ;;
-            arm64|aarch64) node apps/mcp/tests/verify-binary.mjs "$(pwd)/artifacts/taskly-mcp-linux-arm64" ;;
-          esac
-          ls -la artifacts
-
-      - name: Upload build artifacts (linux)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+          set -eu
+          mkdir -p ../../artifacts
+          binary="../../artifacts/$BINARY"
+          platform=${BINARY#taskly-mcp-}
+          test "$(go env GOOS)-$(go env GOARCH)" = "${platform%.exe}"
+          CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o "$binary" ./cmd/taskly-mcp
+          TASKLY_MCP_TEST_BINARY="$binary" go test ./internal/bridge -run '^TestStdioBinary$' -count=1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
         with:
-          name: artifacts-linux
-          path: artifacts/*
-
-  build-windows:
-    runs-on: windows-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Use Node.js 26
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: "26.15.1"
-          cache: "npm"
-          cache-dependency-path: apps/mcp/package-lock.json
-
-      # pkg bytecode is V8- and OS-specific. Building this executable on Linux
-      # produces Linux bytecode that the embedded Windows V8 rejects at startup.
-      - name: Build and verify stdio package (windows)
-        shell: pwsh
-        run: |
-          $ErrorActionPreference = "Stop"
-          npm -C apps/mcp ci --legacy-peer-deps --no-audit --no-fund
-          npm -C apps/mcp run build
-          # pkg 6.24.0 embeds Node 22.23.4, which fixes CVE-2026-111497.
-          npm install --global esbuild@0.25.10 @yao-pkg/pkg@6.24.0
-          pkg --version
-          New-Item -ItemType Directory -Force artifacts, .tmp/mcp-release | Out-Null
-          esbuild apps/mcp/src/stdio.ts --bundle --platform=node --format=cjs --target=node22 --outfile=.tmp/mcp-release/taskly-mcp.cjs
-          pkg .tmp/mcp-release/taskly-mcp.cjs --targets node22-win-x64 --output artifacts/taskly-mcp-windows-amd64.exe
-          node apps/mcp/tests/verify-binary.mjs "$PWD/artifacts/taskly-mcp-windows-amd64.exe"
-          Get-ChildItem artifacts
-
-      - name: Upload build artifacts (windows)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: artifacts-windows
-          path: artifacts/*
-
-  build-macos:
-    runs-on: macos-latest
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-
-      - name: Use Node.js 26
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: "26.15.1"
-          cache: "npm"
-          cache-dependency-path: apps/mcp/package-lock.json
-
-      - name: Build stdio and package (macos)
-        run: |
-          set -eux
-          npm -C apps/mcp ci --legacy-peer-deps --no-audit --no-fund
-          npm -C apps/mcp run build
-          # pkg 6.24.0 embeds Node 22.23.4, which fixes CVE-2026-111497.
-          npm i -g esbuild@0.25.10 @yao-pkg/pkg@6.24.0
-          pkg --version
-          mkdir -p artifacts
-          mkdir -p .tmp/mcp-release
-          esbuild apps/mcp/src/stdio.ts --bundle --platform=node --format=cjs --target=node22 --outfile=.tmp/mcp-release/taskly-mcp.cjs
-          pkg .tmp/mcp-release/taskly-mcp.cjs --targets node22-macos-x64   --output artifacts/taskly-mcp-darwin-amd64
-          pkg .tmp/mcp-release/taskly-mcp.cjs --targets node22-macos-arm64 --output artifacts/taskly-mcp-darwin-arm64
-          case "$(uname -m)" in
-            x86_64|amd64) node apps/mcp/tests/verify-binary.mjs "$(pwd)/artifacts/taskly-mcp-darwin-amd64" ;;
-            arm64|aarch64) node apps/mcp/tests/verify-binary.mjs "$(pwd)/artifacts/taskly-mcp-darwin-arm64" ;;
-          esac
-          ls -la artifacts
-
-      - name: Upload build artifacts (macos)
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: artifacts-macos
-          path: artifacts/*
+          name: artifacts-${{ matrix.binary }}
+          path: artifacts/${{ matrix.binary }}
+          if-no-files-found: error
 
   publish:
     if: startsWith(github.ref, 'refs/tags/v')
-    needs: [build-linux, build-windows, build-macos]
+    needs: build
     runs-on: ubuntu-latest
     env:
       R2_BUCKET: ${{ secrets.R2_BUCKET }}
@@ -142,14 +77,14 @@ jobs:
         run: |
           set -eux
           cd artifacts
-          sha256sum * > checksums.txt
+          sha256sum -- taskly-mcp-* > checksums.txt
 
       - name: Prepare upload tree
         run: |
           set -eux
           TAG="${GITHUB_REF_NAME}"
-          mkdir -p upload/docs/mcp/clients/${TAG}
-          cp -v artifacts/* upload/docs/mcp/clients/${TAG}/
+          mkdir -p "upload/docs/mcp/clients/${TAG}"
+          cp -v artifacts/* "upload/docs/mcp/clients/${TAG}/"
           cp -v apps/mcp-client-files/install.sh upload/docs/mcp/clients/
           cp -v apps/mcp-client-files/install.ps1 upload/docs/mcp/clients/
           cp -v apps/mcp-client-files/README.md upload/docs/mcp/clients/
@@ -171,7 +106,9 @@ jobs:
         run: |
           set -eux
           ENDPOINT="https://${R2_ACCOUNT_ID}.r2.cloudflarestorage.com"
-          aws s3 cp --recursive upload/docs/mcp/clients s3://${R2_BUCKET}/docs/mcp/clients --endpoint-url "$ENDPOINT" --no-progress
+          destination="s3://${R2_BUCKET}/docs/mcp/clients"
+          aws s3 cp --recursive upload/docs/mcp/clients "$destination" --exclude latest.json --endpoint-url "$ENDPOINT" --no-progress
+          aws s3 cp upload/docs/mcp/clients/latest.json "$destination/latest.json" --endpoint-url "$ENDPOINT" --no-progress
 
       - name: Summary
         run: |
