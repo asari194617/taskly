@@ -31,7 +31,7 @@ export default function TaskCreatePage() {
     !!createValues.subjectId &&
     !!createValues.date;
   return (
-    <div className="mx-auto max-w-xl space-y-6 pb-[env(safe-area-inset-bottom)]">
+    <div className="mx-auto max-w-xl space-y-6">
       <a
         href="/home"
         className="inline-flex min-h-11 items-center text-sm underline underline-offset-4"
