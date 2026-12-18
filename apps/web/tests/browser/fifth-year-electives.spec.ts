@@ -52,7 +52,7 @@ test("希望順位と開講枠を反映し、履修プランをアカウント�
   });
   await page.goto("/fifth-year-electives?entry=menu-test");
   await expect(page.getByRole("heading", { name: "選択した単位" })).toBeVisible();
-  const menu = page.getByRole("button", { name: "Open user menu" });
+  const menu = page.getByRole("button", { name: /アカウントメニュー/ });
   const plannerLink = page.getByRole("menuitem", { name: "5年次の選択科目" });
   await expect(async () => {
     if (await menu.getAttribute("aria-expanded") === "false") await menu.click();
@@ -148,6 +148,7 @@ test("絞り込み中も選択を保持し、開講枠が重なる科目の追�
   await page.getByRole("button", { name: "ネットワークプログラミングを追加", exact: true }).click();
   const blockedInSecondTerm = page.getByRole("button", { name: "メカトロニクスを追加", exact: true });
   await expect(blockedInSecondTerm).toBeDisabled();
+  await expect(blockedInSecondTerm).toHaveAccessibleDescription("「ネットワークプログラミング」と時間割が重なっています。");
   await blockedInSecondTerm.focus();
   await expect(blockedInSecondTerm).toHaveAccessibleDescription("「ネットワークプログラミング」と時間割が重なっています。");
   await blockedInSecondTerm.press("Enter");

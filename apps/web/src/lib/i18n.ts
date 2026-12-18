@@ -8,6 +8,13 @@ export const t = (lang: Lang) => ({
     admin: lang === "ja" ? "管理" : "Admin",
     guide: lang === "ja" ? "ガイド" : "Guide",
     api: "API",
+    apiDocumentation: lang === "ja" ? "API リファレンス" : "API reference",
+    accountMenu: lang === "ja" ? "アカウントメニュー" : "Account menu",
+    termsAndPolicies: lang === "ja" ? "規約とポリシー" : "Terms and policies",
+    theme: lang === "ja" ? "テーマ" : "Theme",
+    themeLight: lang === "ja" ? "ライト" : "Light",
+    themeDark: lang === "ja" ? "ダーク" : "Dark",
+    themeSystem: lang === "ja" ? "システムに合わせる" : "System",
     support: lang === "ja" ? "サポート" : "Support",
     contact: lang === "ja" ? "お問い合わせ" : "Contact",
     releaseNotes: lang === "ja" ? "リリースノート" : "Release Notes",
@@ -270,6 +277,7 @@ export const t = (lang: Lang) => ({
       lang === "ja"
         ? "ユーザー情報の取得に失敗しました"
         : "Failed to fetch user information",
+    logoutFailed: lang === "ja" ? "ログアウトに失敗しました" : "Logout failed",
     loggedOut: lang === "ja" ? "ログアウトしました" : "Logged out",
     created: lang === "ja" ? "作成しました" : "Created",
     updated: lang === "ja" ? "更新しました" : "Updated",

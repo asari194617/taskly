@@ -1,6 +1,5 @@
 import * as React from "react";
 import { LanguageProvider, useLang } from "./LanguageProvider";
-import Footer from "./Footer";
 import { Toaster } from "@/components/ui/toaster";
 import { gql } from "@/lib/graphql";
 
@@ -53,7 +52,6 @@ export default function AppShell() {
     <LanguageProvider>
       {policyNotice && <PolicyNotice effectiveAt={policyNotice} />}
       <Toaster />
-      <Footer />
     </LanguageProvider>
   );
 }

@@ -1,68 +1,61 @@
 import * as React from "react";
-import { Avatar, AvatarFallback, AvatarImage } from "../components/ui/avatar";
+import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuPortal,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import {
+  BookOpen,
+  ChevronDown,
+  FileCode2,
+  GitBranch,
   GraduationCap,
-  Home as HomeIcon,
-  User as UserIcon,
+  Languages,
+  ListTodo,
   LogIn,
   LogOut,
+  Monitor,
+  Moon,
+  ScrollText,
   Settings,
   Shield,
+  Sun,
+  User as UserIcon,
 } from "lucide-react";
+import { cn } from "@/lib/utils";
 import { gql } from "@/lib/graphql";
 import { toast } from "@/hooks/use-toast";
-import { t, type Lang } from "@/lib/i18n";
+import { useLang } from "./LanguageProvider";
+import { useThemeMode } from "./hooks/useThemeMode";
 
 type Me = { id: number; email: string; display_name?: string | null; is_admin: boolean; is_manager: boolean };
 
-export default function UserMenu() {
-  const [me, setMe] = React.useState<Me | null>(null);
-  const [authed, setAuthed] = React.useState(false);
-  const [lang, setLang] = React.useState<Lang>("ja");
+const itemClass = "min-h-10 cursor-pointer";
 
-  // 言語状態を管理
-  React.useEffect(() => {
-    const updateLang = () => {
-      const stored = localStorage.getItem("display_lang") as Lang | null;
-      setLang(stored || "ja");
-    };
-
-    updateLang();
-
-    // 言語変更イベントを監視
-    window.addEventListener("languagechange", updateLang);
-    window.addEventListener("storage", (e) => {
-      if (e.key === "display_lang") {
-        updateLang();
-      }
-    });
-
-    return () => {
-      window.removeEventListener("languagechange", updateLang);
-    };
-  }, []);
-
-  const dict = React.useMemo(() => t(lang), [lang]);
+export default function UserMenu({ workspace = false }: { workspace?: boolean }) {
+  const [me, setMe] = React.useState<Me | null | undefined>(undefined);
+  const { lang, setLang, dict } = useLang();
+  const { theme, setTheme } = useThemeMode();
+  const d = dict.common;
 
   React.useEffect(() => {
+    let active = true;
     gql<{ me: Me }>(`query{ me{ id email display_name is_admin is_manager } }`, undefined, {
       redirectOnUnauthorized: false,
     })
-      .then((data) => {
-        setMe(data.me);
-        setAuthed(true);
-      })
-      .catch(() => {
-        setAuthed(false);
-      });
+      .then((data) => { if (active) setMe(data.me ?? null); })
+      .catch(() => { if (active) setMe(null); });
+    return () => { active = false; };
   }, []);
 
   const logout = async () => {
@@ -75,82 +68,141 @@ export default function UserMenu() {
     } catch {
       toast({
         variant: "destructive",
-        title: lang === "ja" ? "ログアウトに失敗しました" : "Logout failed",
+        title: dict.toast.logoutFailed,
       });
     }
   };
 
-  const rawName = me?.display_name || me?.email || "";
-  const name = lang === "ja" && rawName ? `${rawName} さん` : rawName;
-  const initials =
-    name
-      .split(/\s+|@/)
-      .filter(Boolean)
-      .slice(0, 2)
-      .map((s) => s[0]?.toUpperCase())
-      .join("") || "U";
+  const rawName = me?.display_name?.trim() || me?.email || "";
+  const name = rawName || (me ? d.user : d.menu);
+  const initials = rawName
+    .split(/\s+|@/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => Array.from(part)[0]?.toUpperCase())
+    .join("");
+  const themes = [
+    { value: "light", label: d.themeLight, icon: Sun },
+    { value: "dark", label: d.themeDark, icon: Moon },
+    { value: "system", label: d.themeSystem, icon: Monitor },
+  ] as const;
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <button
-          aria-label="Open user menu"
-          className="inline-flex items-center justify-center h-9 w-9 rounded-md border bg-background text-foreground hover:bg-accent hover:text-accent-foreground"
+          type="button"
+          aria-label={me ? `${d.accountMenu}: ${name}` : d.accountMenu}
+          className={cn(
+            "flex min-h-11 max-w-44 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:max-w-60",
+            workspace && "md:w-full md:max-w-none",
+          )}
         >
-          <Avatar className="h-6 w-6">
-            <AvatarImage alt="avatar" />
-            <AvatarFallback className="p-0">
-              <UserIcon className="h-4 w-4" />
+          <Avatar aria-hidden="true" className="size-8">
+            <AvatarFallback className="bg-primary/10 font-semibold text-foreground">
+              {initials || <UserIcon className="size-4" />}
             </AvatarFallback>
           </Avatar>
+          <span className="min-w-0 flex-1 truncate">{name}</span>
+          <ChevronDown className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
         </button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-56">
-        {authed ? (
+      <DropdownMenuContent
+        side={workspace ? "top" : "bottom"}
+        align="end"
+        collisionPadding={12}
+        className="w-64 max-w-[calc(100vw-1.5rem)]"
+      >
+        {me && (
           <>
-            <DropdownMenuLabel className="font-normal">
-              <div className="flex flex-col">
-                <span className="text-sm font-medium leading-none">
-                  {name || dict.common.user}
-                </span>
-              </div>
+            <DropdownMenuLabel className="space-y-1">
+              <span className="block break-words text-sm font-medium text-foreground">{name}</span>
+              {me.email && me.email !== name && <span className="block break-all">{me.email}</span>}
             </DropdownMenuLabel>
             <DropdownMenuSeparator />
-            <a href="/home">
-              <DropdownMenuItem className="cursor-pointer">
-                <HomeIcon className="mr-2 h-4 w-4" /> {dict.common.home}
-              </DropdownMenuItem>
-            </a>
-            <DropdownMenuItem asChild className="cursor-pointer">
-              <a href="/fifth-year-electives">
-                <GraduationCap className="mr-2 h-4 w-4" /> {dict.common.fifthYearElectives}
-              </a>
-            </DropdownMenuItem>
-            <a href="/settings">
-              <DropdownMenuItem className="cursor-pointer">
-                <Settings className="mr-2 h-4 w-4" /> {dict.common.settings}
-              </DropdownMenuItem>
-            </a>
-            {(me?.is_admin || me?.is_manager) && (
-              <a href="/admin">
-                <DropdownMenuItem className="cursor-pointer">
-                  <Shield className="mr-2 h-4 w-4" /> {dict.common.admin}
+            {!workspace && (
+              <>
+                <DropdownMenuItem asChild className={itemClass}>
+                  <a href="/home"><ListTodo aria-hidden="true" /> {dict.home.title}</a>
                 </DropdownMenuItem>
-              </a>
+                <DropdownMenuItem asChild className={itemClass}>
+                  <a href="/settings"><Settings aria-hidden="true" /> {d.settings}</a>
+                </DropdownMenuItem>
+              </>
             )}
-            <DropdownMenuItem
-              className="text-destructive focus:text-destructive cursor-pointer"
-              onClick={logout}
-            >
-              <LogOut className="mr-2 h-4 w-4" /> {dict.common.logout}
+            <DropdownMenuItem asChild className={itemClass}>
+              <a href="/fifth-year-electives"><GraduationCap aria-hidden="true" /> {d.fifthYearElectives}</a>
+            </DropdownMenuItem>
+            {(me.is_admin || me.is_manager) && (
+              <DropdownMenuItem asChild className={itemClass}>
+                <a href="/admin"><Shield aria-hidden="true" /> {d.admin}</a>
+              </DropdownMenuItem>
+            )}
+            <DropdownMenuSeparator />
+          </>
+        )}
+        {me === null && (
+          <>
+            <DropdownMenuItem asChild className={itemClass}>
+              <a href="/login"><LogIn aria-hidden="true" /> {d.login}</a>
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className={itemClass}>
+            <Languages aria-hidden="true" /> {d.language}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuSubContent collisionPadding={12} className="w-36">
+              <DropdownMenuRadioGroup value={lang} onValueChange={(value) => {
+                if (value === "ja" || value === "en") setLang(value);
+              }}>
+                <DropdownMenuRadioItem value="ja" className={itemClass}>{d.japanese}</DropdownMenuRadioItem>
+                <DropdownMenuRadioItem value="en" className={itemClass}>English</DropdownMenuRadioItem>
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuPortal>
+        </DropdownMenuSub>
+        <DropdownMenuSub>
+          <DropdownMenuSubTrigger className={itemClass}>
+            <Monitor aria-hidden="true" /> {d.theme}
+          </DropdownMenuSubTrigger>
+          <DropdownMenuPortal>
+            <DropdownMenuSubContent collisionPadding={12} className="w-36">
+              <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
+                {themes.map(({ value, label, icon: Icon }) => (
+                  <DropdownMenuRadioItem key={value} value={value} className={itemClass}>
+                    <Icon aria-hidden="true" /> {label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuPortal>
+        </DropdownMenuSub>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild className={itemClass}>
+          <a href="/guide"><BookOpen aria-hidden="true" /> {d.guide}</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={itemClass}>
+          <a href="https://cdn.taskly.iy0306.com/docs/api/index.html"><FileCode2 aria-hidden="true" /> {d.apiDocumentation}</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={itemClass}>
+          <a href="https://policies.taskly.iy0306.com/"><ScrollText aria-hidden="true" /> {d.termsAndPolicies}</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={itemClass}>
+          <a href="/account-data"><Shield aria-hidden="true" /> {dict.settingsBasic.erasureLink}</a>
+        </DropdownMenuItem>
+        <DropdownMenuItem asChild className={itemClass}>
+          <a href="https://github.com/asari194617/taskly"><GitBranch aria-hidden="true" /> GitHub</a>
+        </DropdownMenuItem>
+        {me && (
+          <>
+            <DropdownMenuSeparator />
+            <DropdownMenuItem variant="destructive" className={itemClass} onSelect={logout}>
+              <LogOut aria-hidden="true" /> {d.logout}
             </DropdownMenuItem>
           </>
-        ) : (
-          <a href="/login">
-            <DropdownMenuItem className="cursor-pointer">
-              <LogIn className="mr-2 h-4 w-4" /> {dict.common.login}
-            </DropdownMenuItem>
-          </a>
         )}
       </DropdownMenuContent>
     </DropdownMenu>
