@@ -42,13 +42,4 @@ import Layout from "../layouts/AppLayout.astro";
       </div>
     </section>
   </div>
-  <script>
-    import { redirectIfAuthed } from "@/lib/auth-guard";
-    redirectIfAuthed("/home");
-  </script>
-  <script>
-    import { updateI18nTexts, watchLanguageChange } from "@/lib/i18n-dom";
-    updateI18nTexts();
-    watchLanguageChange();
-  </script>
 </Layout>

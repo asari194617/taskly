@@ -1,3 +1,4 @@
+import { navigate } from "astro:transitions/client";
 import * as React from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -133,7 +134,7 @@ export default function TasksList() {
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const openCreate = React.useCallback(() => {
     if (window.matchMedia("(min-width: 768px)").matches) setCreateOpen(true);
-    else window.location.assign("/tasks/new");
+    else void navigate("/tasks/new");
   }, [setCreateOpen]);
   // One-time bootstrap: subjects and my role; avoid reloading on each search
   React.useEffect(() => {
@@ -358,17 +359,6 @@ export default function TasksList() {
           >
             {dict.tasks.enrolledElectivesOnly}
           </Button>
-          <span
-            role="status"
-            aria-live="polite"
-            className="text-xs text-muted-foreground"
-          >
-            {dict.tasks.showingFilter}: {completedFilter === "all"
-              ? dict.tasks.all
-              : completedFilter === "incomplete"
-                ? dict.tasks.incomplete
-                : dict.tasks.completed}
-          </span>
         </div>
       </div>
 

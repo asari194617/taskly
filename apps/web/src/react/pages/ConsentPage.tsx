@@ -1,4 +1,5 @@
 "use client";
+import { navigate } from "astro:transitions/client";
 import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -38,7 +39,7 @@ export default function ConsentPage() {
         { terms: policyVersion, privacy: policyVersion, security: policyVersion, language: lang }
       );
       const next = new URLSearchParams(location.search).get("next");
-      location.replace(localRedirectTarget(next) || "/home");
+      await navigate(localRedirectTarget(next) || "/home", { history: "replace" });
     } catch {
       setError(true);
     } finally {

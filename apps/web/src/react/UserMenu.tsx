@@ -44,18 +44,33 @@ const itemClass = "min-h-10 cursor-pointer";
 
 export default function UserMenu({ workspace = false }: { workspace?: boolean }) {
   const [me, setMe] = React.useState<Me | null | undefined>(undefined);
+  const [open, setOpen] = React.useState(false);
   const { lang, setLang, dict } = useLang();
   const { theme, setTheme } = useThemeMode();
   const d = dict.common;
 
   React.useEffect(() => {
-    let active = true;
-    gql<{ me: Me }>(`query{ me{ id email display_name is_admin is_manager } }`, undefined, {
-      redirectOnUnauthorized: false,
-    })
-      .then((data) => { if (active) setMe(data.me ?? null); })
-      .catch(() => { if (active) setMe(null); });
-    return () => { active = false; };
+    let controller: AbortController | undefined;
+    const refresh = () => {
+      controller?.abort();
+      const request = new AbortController();
+      controller = request;
+      gql<{ me: Me }>(`query{ me{ id email display_name is_admin is_manager } }`, undefined, {
+        redirectOnUnauthorized: false,
+        signal: request.signal,
+      })
+        .then((data) => { if (!request.signal.aborted) setMe(data.me ?? null); })
+        .catch(() => { if (!request.signal.aborted) setMe(null); });
+    };
+    const close = () => setOpen(false);
+    refresh();
+    document.addEventListener("astro:before-preparation", close);
+    document.addEventListener("astro:page-load", refresh);
+    return () => {
+      controller?.abort();
+      document.removeEventListener("astro:before-preparation", close);
+      document.removeEventListener("astro:page-load", refresh);
+    };
   }, []);
 
   const logout = async () => {
@@ -88,7 +103,7 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
   ] as const;
 
   return (
-    <DropdownMenu>
+    <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
         <button
           type="button"

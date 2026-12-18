@@ -23,7 +23,7 @@ type Task = {
   type?: string;
 };
 
-async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?: boolean; authenticated?: boolean; meDelayMs?: number; failRestore?: boolean } = {}) {
+async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?: boolean; authenticated?: boolean; agreedPolicies?: boolean; meDelayMs?: number; failRestore?: boolean } = {}) {
   await page.addInitScript(() => {
     if (!localStorage.getItem("display_lang")) localStorage.setItem("display_lang", "ja");
   });
@@ -68,7 +68,7 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
         await new Promise((resolve) => setTimeout(resolve, options.meDelayMs));
       }
       if (!authenticated) return respond({ errors: [{ message: "unauthorized" }] }, 401);
-      return respond({ data: { me: { id: 1, email: "browser@example.test", display_name: "Browser Tester", is_agreed_policies: true, is_admin: !!options.admin, is_manager: false } } });
+      return respond({ data: { me: { id: 1, email: "browser@example.test", display_name: "Browser Tester", is_agreed_policies: options.agreedPolicies ?? true, is_admin: !!options.admin, is_manager: false } } });
     }
     if (query.includes("adminUsersPaginated")) return respond({ data: { adminUsersPaginated: { items: users, total: users.length } } });
     if (query.includes("adminUserRestore")) {
@@ -327,7 +327,8 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   const incomplete = filters.getByRole("button", { name: "未完了", exact: true });
   const completed = filters.getByRole("button", { name: "完了済み", exact: true });
   await expect(filters).not.toContainText("選択中の条件をもう一度押すと、すべて表示します。");
-  await expect(filters.getByRole("status")).toHaveText("完了状態: すべて");
+  await expect(filters.getByRole("status")).toHaveCount(0);
+  await expect(filters).not.toContainText("完了状態:");
   await expect(incomplete).toHaveAttribute("aria-pressed", "false");
   await expect(completed).toHaveAttribute("aria-pressed", "false");
 
@@ -338,7 +339,6 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   await expect(incomplete).toBeFocused();
   await page.keyboard.press("Enter");
   await expect(incomplete).toHaveAttribute("aria-pressed", "true");
-  await expect(filters.getByRole("status")).toHaveText("完了状態: 未完了");
   await expect(page.getByText("未完了の課題")).toBeVisible();
   await expect(page.getByText("完了済みの課題")).toHaveCount(0);
 
@@ -347,13 +347,11 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   await page.keyboard.press("Space");
   await expect(incomplete).toHaveAttribute("aria-pressed", "false");
   await expect(completed).toHaveAttribute("aria-pressed", "true");
-  await expect(filters.getByRole("status")).toHaveText("完了状態: 完了済み");
   await expect(page.getByText("完了済みの課題")).toBeVisible();
   await expect(page.getByText("未完了の課題")).toHaveCount(0);
 
   await page.keyboard.press("Space");
   await expect(completed).toHaveAttribute("aria-pressed", "false");
-  await expect(filters.getByRole("status")).toHaveText("完了状態: すべて");
   await expect(page.getByText("未完了の課題")).toBeVisible();
   await expect(page.getByText("完了済みの課題")).toBeVisible();
 
@@ -364,12 +362,13 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   const englishFilters = page.getByRole("group", { name: "Task filters" });
   await expect(englishFilters.getByRole("button", { name: "Incomplete" })).toHaveAttribute("aria-pressed", "false");
   await expect(englishFilters.getByRole("button", { name: "Completed" })).toHaveAttribute("aria-pressed", "false");
-  await expect(englishFilters.getByRole("status")).toHaveText("Completion status: All");
   await expect(englishFilters).not.toContainText("Press the selected filter again to show all tasks.");
+  await expect(englishFilters.getByRole("status")).toHaveCount(0);
+  await expect(englishFilters).not.toContainText("Completion status:");
   await englishFilters.getByRole("button", { name: "Completed" }).click();
-  await expect(englishFilters.getByRole("status")).toHaveText("Completion status: Completed");
+  await expect(englishFilters.getByRole("button", { name: "Completed" })).toHaveAttribute("aria-pressed", "true");
   await englishFilters.getByRole("button", { name: "Completed" }).click();
-  await expect(englishFilters.getByRole("status")).toHaveText("Completion status: All");
+  await expect(englishFilters.getByRole("button", { name: "Completed" })).toHaveAttribute("aria-pressed", "false");
 });
 
 test("モバイルの新規作成ボタンを名前で見つけて作成画面を開ける", async ({ page }) => {
@@ -377,12 +376,14 @@ test("モバイルの新規作成ボタンを名前で見つけて作成画面�
   await mockApi(page);
   await login(page);
 
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
   const createButton = page.getByRole("button", { name: "新規作成", exact: true });
   await expect(createButton).toBeVisible();
   await createButton.click();
   await expect(page).toHaveURL(/\/tasks\/new$/);
   await expect(page.getByRole("heading", { name: "新規課題の作成" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
 });
 
 test("TOTP無効化とリカバリーコード再発行は確認後だけ実行する", async ({ page }) => {
@@ -440,6 +441,9 @@ test("TOTP無効化とリカバリーコード再発行は確認後だけ実行�
 for (const width of [320, 390, 767, 1440]) {
   test(`課題一覧と設定項目の間を移動できる (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
+    if (width === 320) {
+      await page.addInitScript(() => Object.defineProperty(document, "startViewTransition", { value: undefined }));
+    }
     const api = await mockApi(page, { authenticated: true });
     if (width < 768) {
       api.tasks.push(...Array.from({ length: 16 }, (_, index) => ({
@@ -452,6 +456,11 @@ for (const width of [320, 390, 767, 1440]) {
     }
     await page.goto("/home");
 
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    const documentRequests: string[] = [];
+    page.on("request", (request) => {
+      if (request.isNavigationRequest()) documentRequests.push(request.url());
+    });
     const mainNav = page.getByRole("navigation", { name: "メインナビゲーション" });
     await expect(mainNav.getByRole("link", { name: "課題一覧" })).toHaveAttribute("aria-current", "page");
 
@@ -502,8 +511,74 @@ for (const width of [320, 390, 767, 1440]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     await mainNav.getByRole("link", { name: "課題一覧" }).click();
     await expect(page).toHaveURL(/\/home$/);
+    await expect(mainNav.getByRole("link", { name: "課題一覧" })).toHaveAttribute("aria-current", "page");
+    await page.goBack();
+    await expect(page.getByRole("heading", { name: "通知設定" })).toBeVisible();
+    await page.goForward();
+    await expect(page.getByRole("heading", { name: "課題一覧" })).toBeVisible();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+    expect(documentRequests).toEqual([]);
   });
 }
+
+test("リロードなしの遷移でダークテーマと英語表示を維持する", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  await page.addInitScript(() => {
+    localStorage.setItem("theme", "dark");
+    localStorage.setItem("display_lang", "en");
+  });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/home");
+  await expect(page.getByRole("heading", { name: "Task List" })).toBeVisible();
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("link", { name: "Settings", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await page.getByRole("link", { name: "Task List", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Task List" })).toBeVisible();
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+  await expect(page.locator("html")).toHaveClass(/dark/);
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
+test("アカウントメニューからガイドに遷移し、履歴とメニューを操作できる", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  await page.goto("/settings");
+  const account = page.getByRole("button", { name: /アカウントメニュー: Browser Tester/ });
+  await expect(account).toBeVisible();
+  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await account.click();
+  await page.getByRole("menuitem", { name: "ガイド", exact: true }).click();
+  await expect(page).toHaveURL(/\/guide$/);
+  await expect(page.getByRole("menu")).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole("menuitem", { name: "課題一覧" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("heading", { name: "設定", exact: true })).toBeVisible();
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+  await account.click();
+  await expect(page.getByRole("menuitem", { name: "ガイド", exact: true })).toBeVisible();
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+});
+
+test("公開ページから保護ページへの遷移でもログインを要求する", async ({ page }) => {
+  await mockApi(page);
+  const oauthStart = new URL(process.env.PUBLIC_AUTH_OAUTH_START_URL!);
+  await page.route(`${oauthStart.origin}${oauthStart.pathname}**`, (route) =>
+    route.fulfill({ status: 200, contentType: "text/html", body: "OAuth start reached" }),
+  );
+  await page.goto("/guide");
+  await page.getByRole("link", { name: "設定へ →" }).click();
+  await expect(page).toHaveURL((url) => url.origin === oauthStart.origin && url.pathname === oauthStart.pathname);
+});
+
+test("公開ページから保護ページへの遷移でも規約同意を要求する", async ({ page }) => {
+  await mockApi(page, { authenticated: true, agreedPolicies: false });
+  await page.goto("/guide");
+  await page.getByRole("link", { name: "設定へ →" }).click();
+  await expect(page).toHaveURL(/\/consent\?next=%2Fsettings$/);
+});
 
 test("ヘッダーロゴは認証確認中も有効で、ログイン確認後にホームを指す", async ({ page }) => {
   await mockApi(page, { authenticated: true, meDelayMs: 700 });
@@ -788,6 +863,7 @@ for (const width of [320, 390]) {
     await page.setViewportSize({ width, height: 640 });
     const api = await mockApi(page, { authenticated: true });
     await page.goto("/tasks/new");
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
     await page.getByLabel("タイトル", { exact: true }).fill("Teamsで知らされた課題");
     await expect(page.getByRole("button", { name: "新規作成", exact: true })).toBeDisabled();
     await page.getByLabel("サブジェクト").click();
@@ -822,6 +898,7 @@ for (const width of [320, 390]) {
     await submit.click();
     await expect(page).toHaveURL(/\/home$/);
     await expect(page.getByText("Teamsで知らされた課題", { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
     expect(api.tasks).toHaveLength(1);
     expect(api.tasks[0].description).toContain("長い説明\n");
     expect(api.uploadedKeys).toHaveLength(1);
