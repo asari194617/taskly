@@ -5,7 +5,8 @@
   "scripts": {
     "dev": "cf dev --mode local",
     "build": "cf build --mode production",
-    "test": "node --test worker.test.js"
+    "test": "node --test worker.test.js",
+    "backfill": "node backfill.mjs"
   },
   "devDependencies": {
     "cf": "1.0.0-rc.2",
