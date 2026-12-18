@@ -64,6 +64,21 @@ class PrepareProdEnvTest(unittest.TestCase):
         self.assertNotIn("public-cdn", merged)
         self.assertNotIn("=old", merged)
 
+    def test_image_optimization_settings_merge_without_replacing_other_secrets(self):
+        self.env["DEPLOY_TASK_IMAGE_OPTIMIZATION_ENABLED"] = "1"
+        self.env["DEPLOY_TASK_IMAGE_CDN_URL"] = "https://cdn.taskly.iy0306.com/task-image-cdn"
+        self.env["DEPLOY_TASK_IMAGE_CDN_SECRET"] = "ab" * 32
+        self.run_prepare()
+        merged = self.merged()
+        self.assertIn("TASK_IMAGE_OPTIMIZATION_ENABLED=1", merged)
+        self.assertIn("TASK_IMAGE_CDN_SECRET=" + "ab" * 32, merged)
+        self.assertIn("EXISTING=unchanged", merged)
+
+    def test_image_cdn_requires_both_settings(self):
+        self.env["DEPLOY_TASK_IMAGE_CDN_URL"] = "https://cdn.taskly.iy0306.com/task-image-cdn"
+        with self.assertRaisesRegex(SystemExit, "DEPLOY_TASK_IMAGE_CDN_SECRET"):
+            self.run_prepare()
+
     def test_no_dedicated_secrets_leaves_existing_environment_alone(self):
         self.env = {k: v for k, v in self.env.items() if not k.startswith("TASK_IMAGES_")}
         self.run_prepare()

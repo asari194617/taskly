@@ -58,3 +58,31 @@ func TestPresignUploadUsesUUIDKeyAndRequiredHeaders(t *testing.T) {
 		t.Fatalf("unexpected browser upload headers: %+v", upload.Headers)
 	}
 }
+
+func TestPresignOptimizedUploadUsesStagingObject(t *testing.T) {
+	t.Setenv("R2_ENDPOINT", "https://account.r2.cloudflarestorage.com")
+	t.Setenv("R2_BUCKET", "taskly-test")
+	t.Setenv("R2_ACCESS_KEY_ID", "access")
+	t.Setenv("R2_SECRET_ACCESS_KEY", "secret")
+	t.Setenv("TASK_IMAGE_OPTIMIZATION_ENABLED", "1")
+	service, err := NewFromEnv()
+	if err != nil {
+		t.Fatal(err)
+	}
+	upload, err := service.PresignUpload(context.Background(), 42, "image/png", 123)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !upload.OptimizationRequired || !OwnedKey(42, upload.Key) || !strings.Contains(upload.URL, "/"+stagingKey(upload.Key)+"?") || strings.Contains(upload.URL, "/"+upload.Key+"?") {
+		t.Fatalf("unexpected upload: %+v", upload)
+	}
+	if upload.Headers["If-None-Match"] != "*" {
+		t.Fatalf("missing conditional upload header: %+v", upload.Headers)
+	}
+	if OwnedKey(42, stagingKey(upload.Key)) {
+		t.Fatal("staging object must never be attachable")
+	}
+	if _, err := service.UploadStatus(context.Background(), 43, upload.Key); err == nil {
+		t.Fatal("status must reject other owners")
+	}
+}

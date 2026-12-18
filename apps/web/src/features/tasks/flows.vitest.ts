@@ -18,7 +18,7 @@ afterEach(() => {
 });
 
 describe("task search and update", () => {
-  function mockImageUpload() {
+  function mockImageUpload(optimization = false) {
     const request = {
       upload: { onprogress: null as any, onload: null as any },
       onload: null as any, onerror: null as any, onabort: null as any, ontimeout: null as any,
@@ -30,6 +30,7 @@ describe("task search and update", () => {
     vi.spyOn(globalThis, "fetch").mockResolvedValueOnce(new Response(JSON.stringify({
       key: "task-images/1/550e8400-e29b-41d4-a716-446655440000",
       upload_url: "https://r2.example.test/signed",
+      optimization_required: optimization,
       headers: { "Content-Type": "image/png", "x-amz-meta-owner-id": "1" },
     }), { status: 200 }));
     return request;
@@ -53,6 +54,35 @@ describe("task search and update", () => {
     request.onload();
     await expect(result).resolves.toContain("550e8400");
     expect(progress).toHaveBeenLastCalledWith({ state: "done", progress: 100 });
+  });
+
+  it("waits for optimization before returning the image key", async () => {
+    const request = mockImageUpload(true);
+    const fetch = vi.mocked(globalThis.fetch);
+    let finish!: (response: Response) => void;
+    fetch.mockImplementationOnce(() => new Promise((resolve) => { finish = resolve; }));
+    const progress = vi.fn();
+    const result = uploadTaskImage(new File(["image"], "proof.png", { type: "image/png" }), progress);
+    await vi.waitFor(() => expect(request.send).toHaveBeenCalled());
+    request.onload();
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledTimes(2));
+    expect(progress).toHaveBeenLastCalledWith({ state: "optimizing" });
+    expect(fetch.mock.calls[1][0]).toContain("/task-images/status?key=");
+    finish(new Response(JSON.stringify({ status: "ready" })));
+    await expect(result).resolves.toContain("550e8400");
+    expect(progress).toHaveBeenLastCalledWith({ state: "done", progress: 100 });
+  });
+
+  it("rejects a failed optimization without returning the temporary key", async () => {
+    const request = mockImageUpload(true);
+    vi.mocked(globalThis.fetch).mockResolvedValueOnce(new Response(JSON.stringify({ status: "failed" })));
+    const progress = vi.fn();
+    const result = uploadTaskImage(new File(["image"], "proof.png", { type: "image/png" }), progress);
+    const rejected = expect(result).rejects.toThrow("image_optimization_failed");
+    await vi.waitFor(() => expect(request.send).toHaveBeenCalled());
+    request.onload();
+    await rejected;
+    expect(progress).not.toHaveBeenCalledWith(expect.objectContaining({ state: "done" }));
   });
 
   it.each(["http", "network", "abort", "timeout"])("rejects a failed %s upload without reporting done", async (failure) => {

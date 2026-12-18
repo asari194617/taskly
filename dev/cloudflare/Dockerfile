@@ -8,4 +8,4 @@ WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci --no-audit --no-fund
 COPY cloudflare.config.ts worker.js ./
-CMD ["npm", "run", "dev:r2", "--", "--ip", "0.0.0.0", "--port", "8788"]
+CMD ["npm", "run", "dev", "--", "--ip", "0.0.0.0", "--port", "8788"]

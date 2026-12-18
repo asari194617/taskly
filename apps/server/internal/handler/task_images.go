@@ -11,6 +11,24 @@ import (
 )
 
 func (h *Handler) RegisterTaskImageRoutes(router fiber.Router) {
+	router.Get("/status", func(c *fiber.Ctx) error {
+		user := c.Locals("user").(*domain.User)
+		key := c.Query("key")
+		if !taskimage.OwnedKey(user.ID, key) {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": "invalid image key"})
+		}
+		service, err := taskimage.NewFromEnv()
+		if err != nil {
+			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "image upload unavailable"})
+		}
+		status, err := service.UploadStatus(c.UserContext(), user.ID, key)
+		if err != nil {
+			utils.CaptureError(err)
+			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "image status unavailable"})
+		}
+		c.Set("Cache-Control", "no-store")
+		return c.JSON(fiber.Map{"status": status})
+	})
 	router.Post("/presign", func(c *fiber.Ctx) error {
 		user := c.Locals("user").(*domain.User)
 		var body struct {

@@ -16,7 +16,7 @@
 ## データと非同期処理
 
 - 永続データは MySQL、API のセッションストアには Redis を使用します。アプリケーション DB の宣言的な定義は [schema.sql](../apps/server/schema.sql) にあり、Atlas で適用します。認証データの管理主体と同期は[プロフィールの管理主体](account-profile-ownership.md)と[ユーザープロジェクション](auth-user-projection-sync.md)を参照してください。
-- 課題画像は Cloudflare R2 に保存します。アップロードと保存期限は[課題の画像](features/task-images.md)を参照してください。
+- 課題画像はブラウザーからCloudflare R2へ直接アップロードし、QueuesとImages Bindingを持つWorkerが非同期最適化します。最終画像は非公開R2から署名付きCDN URLで配信します。アップロードと保存期限は[課題の画像](features/task-images.md)を参照してください。
 - 課題変更に伴う外部通知は、課題と同じ DB トランザクションでジョブを記録し、コミット後に配信します。定期通知の対象選定・配信は Airflow の DAG が実行します。[連携ジョブと再試行](integration-jobs.md)、[定期通知バッチ](batches/notifications/README.md)
 - 日直の担当は有効なサイクル、登録グループの順序、現在のインデックスで求めます。学校カレンダーは `SCHOOL_CAL_URL` で設定し、対象日に重なる予定の `DAY_SHIFT_OFF` を参照します。受信した日直メールはキーワードで判定し、それで該当せず Gemini が設定済みの場合は Gemini でも判定します。[日直バッチ](../infra/airflow/dags/day_shift_index_increment.py)、[日直メールの判定](../apps/server/internal/utils/support_ai.go)
 

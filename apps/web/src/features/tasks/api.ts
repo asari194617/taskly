@@ -49,7 +49,7 @@ export const TASK_IMAGE_MAX_COUNT = 5;
 export const TASK_IMAGE_TYPES = ["image/jpeg", "image/png", "image/webp", "image/gif"];
 
 export type TaskImageUpload = {
-  state: "idle" | "uploading" | "processing" | "error" | "done";
+  state: "idle" | "uploading" | "processing" | "optimizing" | "error" | "done";
   progress?: number;
 };
 
@@ -87,7 +87,6 @@ export async function uploadTaskImage(
     request.upload.onload = () => onProgress?.({ state: "processing", progress: 100 });
     request.onload = () => {
       if (request.status >= 200 && request.status < 300) {
-        onProgress?.({ state: "done", progress: 100 });
         resolve();
       } else {
         reject(new Error("image_upload_failed"));
@@ -101,7 +100,35 @@ export async function uploadTaskImage(
     onProgress?.({ state: "uploading", progress: 0 });
     request.send(file);
   });
+  if (presign.optimization_required) {
+    onProgress?.({ state: "optimizing" });
+    await waitForOptimizedImage(presign.key);
+  }
+  onProgress?.({ state: "done", progress: 100 });
   return presign.key;
+}
+
+async function waitForOptimizedImage(key: string) {
+  const deadline = Date.now() + 120_000;
+  const url = `${getApiBase()}/task-images/status?${new URLSearchParams({ key })}`;
+  let delay = 1000;
+  while (Date.now() < deadline) {
+    // Queue processing and transient storage failures can take multiple polls.
+    const response = await webFetch(url, {
+      cache: "no-store",
+      signal: AbortSignal.timeout(Math.max(1, Math.min(5000, deadline - Date.now()))),
+    }).catch(() => null);
+    if (response?.ok) {
+      const { status } = await response.json();
+      if (status === "ready") return;
+      if (status !== "processing") throw new Error("image_optimization_failed");
+    } else if (response && response.status < 500 && response.status !== 429) {
+      throw new Error("image_optimization_failed");
+    }
+    await new Promise((resolve) => setTimeout(resolve, Math.min(delay, Math.max(0, deadline - Date.now()))));
+    delay = Math.min(delay * 2, 5000);
+  }
+  throw new Error("image_optimization_failed");
 }
 
 export async function loadSubjects() {

@@ -4,13 +4,16 @@ services:
     ports:
       - "127.0.0.1:8788:8788"
     environment:
+      TASK_IMAGE_OPTIMIZATION_ENABLED: "1"
+      TASK_IMAGE_CDN_URL: http://127.0.0.1:8788/task-image-cdn
+      TASK_IMAGE_CDN_SECRET: taskly-local-image-cdn-secret-only
       R2_ENDPOINT: http://127.0.0.1:8788/cdn-cgi/local/r2/s3
       R2_BUCKET: taskly-task-images-local
       R2_ACCESS_KEY_ID: taskly-local-access-key
       R2_SECRET_ACCESS_KEY: taskly-local-secret-key
   r2:
     build:
-      context: ../cloudflare-email-workers
+      context: ../cloudflare-task-images
       dockerfile: ../dev/cloudflare/Dockerfile
     # The S3 emulator only accepts loopback Host and Origin headers. Sharing
     # the API's network namespace gives the API and browser the same S3 URL.

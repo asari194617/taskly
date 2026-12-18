@@ -176,6 +176,7 @@ export const t = (lang: Lang) => ({
     imageReady: lang === "ja" ? "アップロード待ち" : "Ready to upload",
     imageUploading: lang === "ja" ? "アップロード中" : "Uploading",
     imageProcessing: lang === "ja" ? "処理中" : "Processing",
+    imageOptimizing: lang === "ja" ? "画像を最適化中" : "Optimizing image",
     imageUploaded: lang === "ja" ? "アップロード完了" : "Uploaded",
     imageUploadFailed: lang === "ja"
       ? "アップロードに失敗しました。保存し直して再試行してください。"

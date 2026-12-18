@@ -41,7 +41,7 @@ for (const directive of requiredCspDirectives) {
   }
 }
 
-// Task images use signed URLs on the private bucket for both PUT and GET.
+// Private R2 uploads and signed CDN image downloads must both work.
 const taskImageOrigin = "https://taskly-task-images.5a245d21c227e6c29395ad786899eb1e.r2.cloudflarestorage.com";
 const csp = headers.match(/^  Content-Security-Policy: (.+)$/m)?.[1] ?? "";
 const sources = new Map(csp.split(";").map((directive) => {
@@ -49,8 +49,10 @@ const sources = new Map(csp.split(";").map((directive) => {
   return [name, values];
 }));
 for (const directive of ["connect-src", "img-src"]) {
-  if (!sources.get(directive)?.includes(taskImageOrigin)) {
-    throw new Error(`Task image bucket must be allowed by ${directive}`);
+  for (const origin of [taskImageOrigin, "https://cdn.taskly.iy0306.com"]) {
+    if (!sources.get(directive)?.includes(origin)) {
+      throw new Error(`Task image origin ${origin} must be allowed by ${directive}`);
+    }
   }
 }
 

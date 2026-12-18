@@ -79,15 +79,15 @@ def erase_task_images(user_id):
         aws_secret_access_key=config["R2_SECRET_ACCESS_KEY"],
         region_name="auto",
     )
-    prefix = f"task-images/{user_id}/"
     paginator = client.get_paginator("list_objects_v2")
-    for page in paginator.paginate(Bucket=config["R2_BUCKET"], Prefix=prefix):
-        objects = [{"Key": item["Key"]} for item in page.get("Contents", [])]
-        if objects:
-            client.delete_objects(
-                Bucket=config["R2_BUCKET"],
-                Delete={"Objects": objects, "Quiet": True},
-            )
+    for prefix in ("task-image-uploads", "task-image-failures", "task-images"):
+        for page in paginator.paginate(Bucket=config["R2_BUCKET"], Prefix=f"{prefix}/{user_id}/"):
+            objects = [{"Key": item["Key"]} for item in page.get("Contents", [])]
+            if objects:
+                client.delete_objects(
+                    Bucket=config["R2_BUCKET"],
+                    Delete={"Objects": objects, "Quiet": True},
+                )
 
 
 def erase_due_accounts(connection, now=None):

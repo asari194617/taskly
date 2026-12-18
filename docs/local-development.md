@@ -195,7 +195,7 @@ docker compose -f infra/docker-compose.yml -f dev/cloudflare/compose.yaml \
   up -d --build --wait server mcp r2
 ```
 
-R2 サービスは `cf dev` で開発用バケット `taskly-task-images-local` を起動します。Compose が API にローカルの接続先と開発用の認証情報を渡すため、`.env` の `R2_*` は空欄で構いません。API が返す署名付き URL と API 自身の S3 リクエストは、ともに `http://127.0.0.1:8788/cdn-cgi/local/r2/s3` を使います。
+R2 サービスは `cf dev --mode local` で開発用バケット `taskly-task-images-local`、Queue、Images Bindingのローカルシミュレーターおよび署名付きCDN配信Workerを起動します。ローカルS3エミュレーターではR2イベント通知が発行されないため、APIがアップロード状態を確認するときにローカルWorkerへイベントを渡し、同じQueueコンシューマーを実行します。最適化のためのCloudflare認証や外部通信は不要です。ローカルImages Bindingは低精細シミュレーターであり、本番と画質・アニメーション対応が異なる可能性があります。Compose が API にローカルの接続先と開発用の認証情報を渡すため、`.env` の `R2_*` は空欄で構いません。API が返す署名付き URL と API 自身の S3 リクエストは、ともに `http://127.0.0.1:8788/cdn-cgi/local/r2/s3` を使います。
 
 [ローカル S3 API](https://developers.cloudflare.com/r2/local-development/#serve-buckets-over-the-s3-api)は実験機能で、ループバックの `Host` と `Origin` を受け付けます。ブラウザーで `http://localhost:4321` を開いて課題画像を試してください。Airflow のアカウント消去ジョブで R2 連携を検証する場合は、別途、開発用の非公開バケットと認証情報を設定してください。
 
@@ -204,8 +204,10 @@ R2 サービスは `cf dev` で開発用バケット `taskly-task-images-local` 
 ```bash
 docker compose -f infra/docker-compose.yml -f dev/cloudflare/compose.yaml \
   exec -T r2 ./node_modules/.bin/cf r2 objects get '<object-key>' \
-  --bucket-name taskly-task-images-local --mode r2 --local > downloaded-image
+  --bucket-name taskly-task-images-local --mode local --local > downloaded-image
 ```
+
+単体のローカルWorkerに対して署名付きPUT・Queues・最適化・CDN・削除を検証するテストも実行できます。`cloudflare-task-images` で `npm ci && npm run dev -- --ip 127.0.0.1 --port 8788` を起動し、別のターミナルで `cd apps/server && TASK_IMAGE_TEST_LOCAL=1 go test -v ./internal/taskimage -run TestLocalImageOptimization` を実行してください。
 
 停止時も同じ Compose ファイルを指定します。画像は開発用の名前付きボリューム `r2-data` に残ります。
 

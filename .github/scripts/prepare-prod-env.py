@@ -10,6 +10,8 @@ from urllib.parse import urlsplit
 
 
 STORAGE_KEYS = ("R2_ENDPOINT", "R2_BUCKET", "R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY")
+IMAGE_OPTIMIZATION_KEY = "TASK_IMAGE_OPTIMIZATION_ENABLED"
+IMAGE_CDN_KEYS = ("TASK_IMAGE_CDN_URL", "TASK_IMAGE_CDN_SECRET")
 GUIDANCE_KEYS = ("NNCT_GUIDANCE_EVENT_ID", "NNCT_GUIDANCE_TASK_BINDINGS")
 GUIDANCE_PREFIX = "DEPLOY_"
 MCP_PARENT_KEY = "NNCT_GUIDANCE_MCP_PARENT_RESOURCE"
@@ -39,6 +41,21 @@ def unique_object(pairs):
             raise ValueError("duplicate object key")
         result[key] = value
     return result
+
+
+def image_optimization_values():
+    values = dedicated_values(IMAGE_CDN_KEYS, "DEPLOY_")
+    if values:
+        if values["TASK_IMAGE_CDN_URL"] != "https://cdn.taskly.iy0306.com/task-image-cdn":
+            raise SystemExit("DEPLOY_TASK_IMAGE_CDN_URL must be the configured image Worker route")
+        if not re.fullmatch(r"[0-9a-f]{64}", values["TASK_IMAGE_CDN_SECRET"]):
+            raise SystemExit("DEPLOY_TASK_IMAGE_CDN_SECRET must be 32 bytes encoded as hex")
+    flag = os.environ.get("DEPLOY_" + IMAGE_OPTIMIZATION_KEY, "")
+    if flag:
+        if flag not in ("0", "1"):
+            raise SystemExit("DEPLOY_" + IMAGE_OPTIMIZATION_KEY + " must be 0 or 1")
+        values[IMAGE_OPTIMIZATION_KEY] = flag
+    return values
 
 
 def guidance_values():
@@ -119,6 +136,7 @@ def mcp_parent_values():
 
 def main():
     values = dedicated_values(STORAGE_KEYS, "TASK_IMAGES_")
+    values.update(image_optimization_values())
     values.update(guidance_values())
     values.update(mcp_parent_values())
     if not values:
