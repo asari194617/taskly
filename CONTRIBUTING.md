@@ -29,7 +29,7 @@ python3 -m venv /tmp/taskly-lint-venv
 /tmp/taskly-lint-venv/bin/ruff check .
 ```
 
-`lint` ワークフローはすべてのプルリクエストと `main` で 3 種類のチェックを実行します。Biome のバージョンはルートのロックファイルで固定し、Web アプリ、MCP、メールサービス、メール Worker、リポジトリ内のスクリプトにある JavaScript、TypeScript、JSX、JSON、CSS、HTML を検査します。生成済みの protobuf とビルド出力は対象外です。`npm run lint:fix` は Biome の安全な修正を適用します。フォーマットは強制しません。Astro 固有の検査は引き続き `apps/web` の `npm run check` が行います。
+`lint` ワークフローはすべてのプルリクエストと `main` で 3 種類のチェックを実行します。Biome のバージョンはルートのロックファイルで固定し、Web アプリ、メールサービス、メール Worker、リポジトリ内のスクリプトにある JavaScript、TypeScript、JSX、JSON、CSS、HTML を検査します。生成済みの protobuf とビルド出力は対象外です。`npm run lint:fix` は Biome の安全な修正を適用します。フォーマットは強制しません。Astro 固有の検査は引き続き `apps/web` の `npm run check` が行います。
 
 Biome では推奨される正しさのルールと、不審なコードを検出する一部のルールを有効にしています。未使用の import・変数・引数と React フックのルールは既存コードの整理後に導入します。スタイルとアクセシビリティのルールは現在無効です。適用するルールは `biome.json` を確認してください。
 

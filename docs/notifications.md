@@ -23,7 +23,7 @@
 
 - `notification_type_prefs`: `id`, `user_id`, `notification_type`, `is_enabled`, `created_at`, `updated_at`
 - `notification_devices`: `id`, `user_id`, `platform`（`EMAIL`/`WEBPUSH` など）, `name`, `payload`, `is_enabled`, `created_at`, `updated_at`
-- `web_push_subscriptions`: ブラウザ Push 購読（`is_revoked` で無効化管理）。
+- `web_push_subscriptions`: ブラウザーの Push 購読。購読解除時に該当行を削除し、対応する通知端末を無効にします。
 - `notifications_queue`: Web Push 配信用のキュー。`event_key` で同じ対象・日付・時間帯の再投入を防ぐ。
 - `notification_deliveries`: 宛先単位の配信結果。`sending`、`sent`、`error` と試行回数・エラーを保持する。
 
@@ -86,7 +86,7 @@ mutation UpdatePrefs($id: Int!) {
 課題の対象範囲は JST 基準で共通です。朝（07:00）は今日・明日、夕方（17:00）は
 今日の放課後まで（`deadline_until=AFTER_SCHOOL`）の課題と、明日・明後日の課題です。
 `deadline_until=NONE`（時間指定なし）の課題は朝夕とも通知しません。
-Queue Manager、Email、Discord に同じ範囲を適用します。
+Queue Manager、Email、Discord に同じ期限の範囲を適用します。メールと Web Push はさらに令和9年度以降の選択科目を、本人の同年度履修プランで希望した科目に絞ります。未入力の年度は全科目を対象とし、Web Push はキュー投入時と送信前に確認します。
 
 - キュー管理（`batches/notifications/que-manager`）:
   - 対象課題を Web Push キューに投入。`TASK` と時間帯に応じた `TASK_MORNING`/`TASK_EVENING` を適用。
