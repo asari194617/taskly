@@ -1,0 +1,14 @@
+{
+  "name": "taskly-image-worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "cf dev --mode local",
+    "build": "cf build --mode production",
+    "test": "node --test worker.test.js"
+  },
+  "devDependencies": {
+    "cf": "1.0.0-rc.2",
+    "wrangler": "4.166.0"
+  }
+}

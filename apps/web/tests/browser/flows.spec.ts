@@ -39,6 +39,7 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
   const completionDefaults = Object.fromEntries(["ONLINE", "FACE_TO_FACE", "QUIZ", "PRESENTATION", "SELF_STUDY", "OTHER"].map((type) => [type, type === "QUIZ"]));
   const uploadedKeys: string[] = [];
   let presignCount = 0;
+  let imageStatus: "ready" | "processing" = "ready";
   const subjects = [{ id: 1, name_ja: "数学", name_en: "Math", created_at: "2026-01-01T00:00:00Z", expires_at: null }];
   await page.route("https://r2.example.test/**", async (route) => {
     if (route.request().method() === "PUT") uploadedKeys.push(route.request().url());
@@ -58,9 +59,11 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
       return respond({
         key: `task-images/1/550e8400-e29b-41d4-a716-${suffix}`,
         upload_url: `https://r2.example.test/signed-upload-${presignCount}`,
+        optimization_required: true,
         headers: { "Content-Type": "image/png", "X-Amz-Meta-Owner-Id": "1" },
       });
     }
+    if (url.pathname === "/task-images/status") return respond({ status: imageStatus });
     if (url.pathname !== "/graphql") return respond({ error: "unexpected API path" }, 404);
     const { query, variables = {} } = route.request().postDataJSON();
     if (query.includes("me{")) {
@@ -115,7 +118,7 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
     }
     throw new Error(`Unmocked GraphQL operation: ${query}`);
   });
-  return { tasks, subjects, uploadedKeys, users, restoredIds };
+  return { tasks, subjects, uploadedKeys, users, restoredIds, setImageStatus: (status: "ready" | "processing") => { imageStatus = status; } };
 }
 
 async function login(page: Page) {
@@ -1061,7 +1064,16 @@ test("画像ごとの進捗と失敗を表示し、全転送後に失敗画像�
   expect(api.tasks).toHaveLength(0);
   await page.evaluate(() => (window as any).taskImageRequests[1].upload.dispatchEvent(new ProgressEvent("load")));
   await expect(attachments.last()).toHaveAttribute("data-state", "processing");
+  api.setImageStatus("processing");
   release();
+  await expect(attachments.last()).toHaveAttribute("data-state", "optimizing");
+  await expect(attachments.last().getByRole("status")).toHaveText("Optimizing image");
+  expect(api.tasks).toHaveLength(0);
+  await expect(submit).toBeDisabled();
+  await page.evaluate(() => { localStorage.setItem("display_lang", "ja"); window.dispatchEvent(new Event("languagechange")); });
+  await expect(attachments.last().getByRole("status")).toHaveText("画像を最適化中");
+  await page.screenshot({ path: "test-results/image-optimization-mobile.png", fullPage: true });
+  api.setImageStatus("ready");
   await expect(attachments.last()).toHaveAttribute("data-state", "done");
   await expect(submit).toBeEnabled();
   await submit.click();

@@ -328,13 +328,15 @@ export function TaskFormFields({
                       >
                         {image.upload?.state === "uploading"
                           ? `${dict.tasks.imageUploading}${image.upload.progress === undefined ? "" : ` · ${image.upload.progress}%`}`
-                          : image.upload?.state === "processing"
-                            ? dict.tasks.imageProcessing
-                            : image.upload?.state === "error"
-                              ? dict.tasks.imageUploadFailed
-                              : image.key
-                                ? dict.tasks.imageUploaded
-                                : dict.tasks.imageReady}
+                          : image.upload?.state === "optimizing"
+                            ? dict.tasks.imageOptimizing
+                            : image.upload?.state === "processing"
+                              ? dict.tasks.imageProcessing
+                              : image.upload?.state === "error"
+                                ? dict.tasks.imageUploadFailed
+                                : image.key
+                                  ? dict.tasks.imageUploaded
+                                  : dict.tasks.imageReady}
                       </AttachmentDescription>
                       {image.upload?.state === "uploading" && (
                         <progress
