@@ -2,17 +2,10 @@
 import { AlertCircleIcon } from "lucide-react";
 import * as React from "react";
 import SettingsShell from "@/react/SettingsShell";
-import { Card } from "@/components/ui/card";
 import { Switch } from "@/components/ui/switch";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/react/LanguageProvider";
 import { toast } from "@/hooks/use-toast";
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from "@/components/ui/accordion";
 import {
   Dialog,
   DialogClose,
@@ -29,6 +22,20 @@ import { applyNotificationSetting, saveNotificationSetting } from "@/features/no
 
 const apiBase =
   (import.meta as any).env.PUBLIC_API_URL || "http://localhost:3063";
+
+function NotificationSwitch({
+  label,
+  ...props
+}: React.ComponentProps<typeof Switch> & { label: string }) {
+  return (
+    <div className="flex items-center gap-4 px-3 sm:px-4">
+      <label htmlFor={props.id} className="flex min-h-12 flex-1 cursor-pointer items-center py-2 text-sm font-medium">
+        {label}
+      </label>
+      <Switch {...props} />
+    </div>
+  );
+}
 
 function urlB64ToUint8Array(base64String: string) {
   const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
@@ -364,179 +371,116 @@ export default function SettingsNotifications() {
     }
   };
 
-  // Removed "check subscriptions" from UI for simplicity.
+  const d = dict.settingsNotifications;
 
   return (
-    <SettingsShell>
-      <div className="space-y-6">
-        <h1 className="scroll-m-20 text-2xl font-bold tracking-tight text-balance">
-          {dict.settingsNotifications.heading}
-        </h1>
-        <Accordion type="multiple" className="w-full">
-          <AccordionItem value="item-1">
-            <AccordionTrigger>{dict.settingsNotifications.methods}</AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-4 text-balance">
-              <Card className="p-4 space-y-3">
-                <div className="font-bold flex items-center justify-between">
-                  <label htmlFor="notification-email">{dict.settingsNotifications.email}</label>
-                  <Switch id="notification-email" checked={emailOn} onCheckedChange={toggleEmail} disabled={saving} />
-                </div>
-              </Card>
-              <Card className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="notification-web-push" className="font-bold leading-7 [&:not(:first-child)]:mt-6">
-                    {dict.settingsNotifications.webPushLabel}
-                  </label>
-                  <Switch
-                    id="notification-web-push"
-                    checked={pushOn}
-                    onCheckedChange={togglePush}
-                    disabled={loading || (perm === "denied" && !pushOn)}
-                  />
-                </div>
-                <div className="flex items-center justify-end">
-                  <Dialog
-                    open={isOpenWebPushModal}
-                    onOpenChange={setIsOpenWebPushModal}
-                  >
-                    <DialogTrigger asChild>
-                      <Button
-                        variant="outline"
-                        disabled={!pushOn || perm === "denied"}
-                      >
-                        {dict.settingsNotifications.deviceSettings}
-                      </Button>
-                    </DialogTrigger>
-                    <DialogContent className="sm:max-w-md">
-                      <DialogHeader>
-                        <DialogTitle>{dict.settingsNotifications.deviceSettings}</DialogTitle>
-                        <DialogDescription>
-                          {dict.settingsNotifications.devicesDescription}
-                        </DialogDescription>
-                      </DialogHeader>
-                      <div className="flex flex-col gap-4">
-                        {devices.map((d) => (
-                          <Card key={d.id} className="p-4 space-y-3">
-                            <div className="flex items-center justify-between">
-                              <label htmlFor={`notification-device-${d.id}`} className="text-sm leading-none font-medium">
-                                {d.name || dict.settingsNotifications.defaultDevice}
-                              </label>
-                              <Switch
-                                id={`notification-device-${d.id}`}
-                                checked={!!d.is_enabled}
-                                onCheckedChange={(v) => toggleDevice(d.id, v)}
-                              />
-                            </div>
-                          </Card>
+    <SettingsShell title={d.heading} description={dict.settings.notificationsDesc} path="/settings/notifications">
+      <div className="max-w-3xl space-y-7">
+        <section aria-labelledby="notification-methods">
+          <h2 id="notification-methods" className="mb-3 text-sm font-semibold text-balance">{d.methods}</h2>
+          <div className="divide-y rounded-lg border">
+            <NotificationSwitch
+              id="notification-email"
+              label={d.email}
+              checked={emailOn}
+              onCheckedChange={toggleEmail}
+              disabled={saving}
+            />
+            <div>
+              <NotificationSwitch
+                id="notification-web-push"
+                label={d.webPushLabel}
+                checked={pushOn}
+                onCheckedChange={togglePush}
+                disabled={loading || (perm === "denied" && !pushOn)}
+              />
+              <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 sm:px-4">
+                {perm === "denied" && <p className="text-sm text-destructive">{d.blocked}</p>}
+                <Dialog open={isOpenWebPushModal} onOpenChange={setIsOpenWebPushModal}>
+                  <DialogTrigger asChild>
+                    <Button variant="outline" className="min-h-11" disabled={!pushOn || perm === "denied"}>
+                      {d.deviceSettings}
+                    </Button>
+                  </DialogTrigger>
+                  <DialogContent className="sm:max-w-md">
+                    <DialogHeader>
+                      <DialogTitle>{d.deviceSettings}</DialogTitle>
+                      <DialogDescription>{d.devicesDescription}</DialogDescription>
+                    </DialogHeader>
+                    {devices.length > 0 ? (
+                      <div className="divide-y rounded-lg border">
+                        {devices.map((device) => (
+                          <NotificationSwitch
+                            key={device.id}
+                            id={`notification-device-${device.id}`}
+                            label={device.name || d.defaultDevice}
+                            checked={!!device.is_enabled}
+                            onCheckedChange={(value) => toggleDevice(device.id, value)}
+                          />
                         ))}
-                        {devices.length === 0 && (
-                          <div className="text-xs text-muted-foreground">
-                            {dict.settingsNotifications.noDevices}
-                          </div>
-                        )}
                       </div>
-                      <DialogFooter className="sm:justify-start">
-                        <DialogClose asChild>
-                          <Button type="button" variant="secondary">
-                            {dict.common.close}
-                          </Button>
-                        </DialogClose>
-                      </DialogFooter>
-                    </DialogContent>
-                  </Dialog>
-                </div>
-              </Card>
-            </AccordionContent>
-          </AccordionItem>
-          <AccordionItem value="item-2">
-            <AccordionTrigger>{dict.settingsNotifications.types}</AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-4 text-balance">
-              <Card className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="notification-task" className="font-bold leading-7 [&:not(:first-child)]:mt-6">
-                    {dict.settingsNotifications.taskDue}
-                  </label>
-                  <Switch
-                    id="notification-task"
-                    checked={typeTask}
-                    disabled={saving}
-                    onCheckedChange={(v) => toggleType("TASK", typeTask, v, setTypeTask)}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="notification-morning" className="ml-1 leading-7 [&:not(:first-child)]:mt-6">
-                    {dict.settingsNotifications.morning}
-                  </label>
-                  <Switch
-                    id="notification-morning"
-                    checked={typeMorning}
-                    disabled={saving || !typeTask}
-                    onCheckedChange={(v) => toggleType("TASK_MORNING", typeMorning, v, setTypeMorning)}
-                  />
-                </div>
-                <div className="flex items-center justify-between">
-                  <label htmlFor="notification-evening" className="ml-1 leading-7 [&:not(:first-child)]:mt-6">
-                    {dict.settingsNotifications.evening}
-                  </label>
-                  <Switch
-                    id="notification-evening"
-                    checked={typeEvening}
-                    disabled={saving || !typeTask}
-                    onCheckedChange={(v) => toggleType("TASK_EVENING", typeEvening, v, setTypeEvening)}
-                  />
-                </div>
-              </Card>
-              <Card className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <label htmlFor="notification-day-shift" className="font-bold leading-7 [&:not(:first-child)]:mt-6">
-                    {dict.settingsNotifications.dayShift}
-                  </label>
-                  <Switch
-                    id="notification-day-shift"
-                    checked={typeDayShift}
-                    disabled={saving}
-                    onCheckedChange={(v) => toggleType("DAYSHIFT", typeDayShift, v, setTypeDayShift)}
-                  />
-                </div>
-              </Card>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-        <Alert>
-          <AlertCircleIcon />
-          <AlertTitle>
-            {dict.settingsNotifications.requirements}
-          </AlertTitle>
-          <AlertDescription>
-            {dict.settingsNotifications.requirementsDescription}
-          </AlertDescription>
-        </Alert>
-        <Accordion type="multiple" className="w-full">
-          <AccordionItem value="item-3">
-            <AccordionTrigger>{dict.settingsNotifications.other}</AccordionTrigger>
-            <AccordionContent className="flex flex-col gap-4 text-balance">
-              <Card className="p-4 space-y-3">
-                <div className="flex items-center justify-between">
-                  <p className="font-bold leading-7 [&:not(:first-child)]:mt-6">
-                    {dict.settingsNotifications.testLabel}
-                  </p>
-                  <Button
-                    variant="outline"
-                    onClick={() => testPush()}
-                    disabled={!pushOn || loading}
-                  >
-                    {dict.settingsNotifications.sendTest}
-                  </Button>
-                </div>
-              </Card>
-            </AccordionContent>
-          </AccordionItem>
-        </Accordion>
-        {perm === "denied" && (
-          <div className="text-xs text-red-500 mt-1">
-            {dict.settingsNotifications.blocked}
+                    ) : <p className="text-sm text-muted-foreground">{d.noDevices}</p>}
+                    <DialogFooter>
+                      <DialogClose asChild>
+                        <Button type="button" variant="secondary">{dict.common.close}</Button>
+                      </DialogClose>
+                    </DialogFooter>
+                  </DialogContent>
+                </Dialog>
+              </div>
+            </div>
           </div>
-        )}
+        </section>
+
+        <section aria-labelledby="notification-types">
+          <h2 id="notification-types" className="mb-3 text-sm font-semibold text-balance">{d.types}</h2>
+          <div className="divide-y rounded-lg border">
+            <div>
+              <NotificationSwitch
+                id="notification-task"
+                label={d.taskDue}
+                checked={typeTask}
+                disabled={saving}
+                onCheckedChange={(value) => toggleType("TASK", typeTask, value, setTypeTask)}
+              />
+              <div className="mx-3 divide-y border-l bg-muted/50 sm:mx-4">
+                <NotificationSwitch
+                  id="notification-morning"
+                  label={d.morning}
+                  checked={typeMorning}
+                  disabled={saving || !typeTask}
+                  onCheckedChange={(value) => toggleType("TASK_MORNING", typeMorning, value, setTypeMorning)}
+                />
+                <NotificationSwitch
+                  id="notification-evening"
+                  label={d.evening}
+                  checked={typeEvening}
+                  disabled={saving || !typeTask}
+                  onCheckedChange={(value) => toggleType("TASK_EVENING", typeEvening, value, setTypeEvening)}
+                />
+              </div>
+            </div>
+            <NotificationSwitch
+              id="notification-day-shift"
+              label={d.dayShift}
+              checked={typeDayShift}
+              disabled={saving}
+              onCheckedChange={(value) => toggleType("DAYSHIFT", typeDayShift, value, setTypeDayShift)}
+            />
+          </div>
+          <Alert className="mt-3">
+            <AlertCircleIcon aria-hidden="true" />
+            <AlertTitle>{d.requirements}</AlertTitle>
+            <AlertDescription>{d.requirementsDescription}</AlertDescription>
+          </Alert>
+        </section>
+
+        <section aria-labelledby="notification-test">
+          <h2 id="notification-test" className="mb-3 text-sm font-semibold text-balance">{d.testLabel}</h2>
+          <Button variant="outline" className="min-h-11" onClick={testPush} disabled={!pushOn || loading}>
+            {d.sendTest}
+          </Button>
+        </section>
       </div>
     </SettingsShell>
   );

@@ -25,12 +25,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
-} from "@/components/ui/tooltip";
-import {
   Dialog,
   DialogContent,
   DialogDescription,
@@ -297,12 +291,13 @@ export default function TasksList() {
   return (
     <div className="space-y-6">
       {/* Toolbar */}
-      <div className="flex items-center justify-end gap-2">
-        <div className="flex-1">
-          <InputGroup>
+      <div className="flex items-center justify-between gap-2">
+        <div className="min-w-0 flex-1 sm:max-w-xl">
+          <InputGroup className="min-h-11 rounded-md border-input bg-background">
             <InputGroupInput
               aria-label={dict.tasks.searchLabel}
-              placeholder={dict.tasks.searchPlaceholder}
+              className="min-h-11"
+              placeholder={dict.tasks.searchLabel}
               value={qInput}
               onChange={(e) => setQInput(e.target.value)}
               onKeyDown={(e) => {
@@ -314,33 +309,13 @@ export default function TasksList() {
             <InputGroupAddon>
               <Search className="h-4 w-4" />
             </InputGroupAddon>
-            <InputGroupAddon align="inline-end">
+            <InputGroupAddon align="inline-end" className="hidden tabular-nums sm:flex">
               {shownItems.length} {dict.tasks.itemsCount}
             </InputGroupAddon>
           </InputGroup>
         </div>
-        <TooltipProvider>
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                size="sm"
-                onClick={openCreate}
-                className="sm:inline-flex hidden"
-              >
-                <Plus className="h-4 w-4 mr-1" /> {dict.tasks.newTask}
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{dict.tasks.createNewTask}</TooltipContent>
-          </Tooltip>
-        </TooltipProvider>
-        {/* Mobile icon button */}
-        <Button
-          size="icon"
-          className="sm:hidden inline-flex"
-          aria-label={dict.tasks.newTask}
-          onClick={openCreate}
-        >
-          <Plus className="h-4 w-4" />
+        <Button className="min-h-11 shrink-0" onClick={openCreate}>
+          <Plus aria-hidden="true" /> {dict.tasks.newTask}
         </Button>
       </div>
 
@@ -361,7 +336,8 @@ export default function TasksList() {
               <Button
                 key={f.key}
                 type="button"
-                size="xs"
+                size="sm"
+                className="min-h-9"
                 variant={active ? "default" : "secondary"}
                 aria-pressed={active}
                 onClick={() =>
@@ -374,7 +350,8 @@ export default function TasksList() {
           })}
           <Button
             type="button"
-            size="xs"
+            size="sm"
+            className="min-h-9"
             variant={enrolledElectivesOnly ? "default" : "secondary"}
             aria-pressed={enrolledElectivesOnly}
             onClick={() => setEnrolledElectivesOnly((current) => !current)}

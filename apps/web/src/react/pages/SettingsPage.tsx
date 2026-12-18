@@ -1,107 +1,40 @@
-"use client";
-import * as React from "react";
+import { ArrowUpRight, ChevronRight } from "lucide-react";
 import SettingsShell from "@/react/SettingsShell";
-import { Card } from "@/components/ui/card";
-import { User, SlidersHorizontal, Shield, Bell, Key, Calendar, Boxes } from "lucide-react";
 import { useLang } from "@/react/LanguageProvider";
+import { settingsNavigation } from "@/react/settings/navigation";
 
 export default function SettingsPage() {
   const { dict } = useLang();
-  const authProfileURL = import.meta.env.PUBLIC_AUTH_PROFILE_URL?.trim();
-  const authSecurityURL = import.meta.env.PUBLIC_AUTH_SECURITY_URL?.trim();
 
   return (
-    <SettingsShell>
-      <div className="space-y-6">
-        <div className="space-y-2">
-          <h1 className="text-2xl font-semibold">{dict.settings.title}</h1>
-          <p className="text-sm text-muted-foreground">
-            {dict.settings.description}
-          </p>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
-          {authProfileURL && (
-            <a href={authProfileURL}>
-              <Card className="p-4 flex items-start gap-3">
-                <User className="h-5 w-5 mt-0.5" />
-                <div>
-                  <div className="font-medium">{dict.settings.profile}</div>
-                  <div className="text-sm text-muted-foreground">
-                    {dict.settings.profileDesc}
-                  </div>
-                </div>
-              </Card>
-            </a>
-          )}
-          <a href="/settings/basic">
-            <Card className="p-4 flex items-start gap-3">
-              <SlidersHorizontal className="h-5 w-5 mt-0.5" />
-              <div>
-                <div className="font-medium">{dict.settings.basic}</div>
-                <div className="text-sm text-muted-foreground">
-                  {authProfileURL
-                    ? dict.settings.basicDesc
-                    : dict.settings.basicLegacyDesc}
-                </div>
-              </div>
-            </Card>
-          </a>
-          <a href={authSecurityURL || "/settings/security"}>
-            <Card className="p-4 flex items-start gap-3">
-              <Shield className="h-5 w-5 mt-0.5" />
-              <div>
-                <div className="font-medium">{dict.settings.security}</div>
-                <div className="text-sm text-muted-foreground">
-                  {dict.settings.securityDesc}
-                </div>
-              </div>
-            </Card>
-          </a>
-          <a href="/settings/notifications">
-            <Card className="p-4 flex items-start gap-3">
-              <Bell className="h-5 w-5 mt-0.5" />
-              <div>
-                <div className="font-medium">{dict.settings.notifications}</div>
-                <div className="text-sm text-muted-foreground">
-                  {dict.settings.notificationsDesc}
-                </div>
-              </div>
-            </Card>
-          </a>
-          <a href="/settings/api-keys">
-            <Card className="p-4 flex items-start gap-3">
-              <Key className="h-5 w-5 mt-0.5" />
-              <div>
-                <div className="font-medium">{dict.settings.apiKeys}</div>
-                <div className="text-sm text-muted-foreground">
-                  {dict.settings.apiKeysDesc}
-                </div>
-              </div>
-            </Card>
-          </a>
-          <a href="/settings/ical">
-            <Card className="p-4 flex items-start gap-3">
-              <Calendar className="h-5 w-5 mt-0.5" />
-              <div>
-                <div className="font-medium">{dict.settings.ical}</div>
-                <div className="text-sm text-muted-foreground">
-                  {dict.settings.icalDesc}
-                </div>
-              </div>
-            </Card>
-          </a>
-          <a href="/settings/mcp">
-            <Card className="p-4 flex items-start gap-3">
-              <Boxes className="h-5 w-5 mt-0.5" />
-              <div>
-                <div className="font-medium">{dict.settings.mcp}</div>
-                <div className="text-sm text-muted-foreground">
-                  {dict.settings.mcpDesc}
-                </div>
-              </div>
-            </Card>
-          </a>
-        </div>
+    <SettingsShell title={dict.settings.title} description={dict.settings.description}>
+      <div className="space-y-7">
+        {settingsNavigation(dict).map(({ label, items }) => (
+          <section key={label}>
+            <h2 className="mb-3 text-sm font-semibold text-balance">{label}</h2>
+            <ul className="divide-y rounded-lg border">
+              {items.map(({ href, label, description, icon: Icon, path }) => (
+                <li key={href} className="first:rounded-t-lg last:rounded-b-lg">
+                  <a
+                    href={href}
+                    className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3 rounded-[inherit] px-3 py-3.5 hover:bg-muted/60 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring sm:px-4"
+                  >
+                    <span className="grid size-9 shrink-0 place-items-center rounded-md bg-primary/10 text-primary">
+                      <Icon className="size-4" aria-hidden="true" />
+                    </span>
+                    <span className="min-w-0">
+                      <span className="block text-sm font-medium">{label}</span>
+                      <span className="mt-0.5 block text-sm leading-relaxed text-pretty text-muted-foreground">{description}</span>
+                    </span>
+                    {path === href
+                      ? <ChevronRight className="size-4 text-muted-foreground" aria-hidden="true" />
+                      : <ArrowUpRight className="size-4 text-muted-foreground" aria-hidden="true" />}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </section>
+        ))}
       </div>
     </SettingsShell>
   );

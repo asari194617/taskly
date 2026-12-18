@@ -124,25 +124,24 @@ export default function SettingsIcal() {
   const [deleteOpen, setDeleteOpen] = React.useState(false);
   const [deleteId, setDeleteId] = React.useState<number | null>(null);
   return (
-    <SettingsShell>
+    <SettingsShell
+      title={dict.settingsIcal.heading}
+      description={dict.settings.icalDesc}
+      path="/settings/ical"
+      action={HELP_URL && (
+        <TooltipProvider>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button asChild variant="outline" size="icon" aria-label={dict.settingsDetail.help}>
+                <a href={HELP_URL} target="_blank" rel="noreferrer"><CircleQuestionMark aria-hidden="true" /></a>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>{dict.settingsDetail.help}</TooltipContent>
+          </Tooltip>
+        </TooltipProvider>
+      )}
+    >
       <div className="space-y-6">
-        <div className="flex items-center justify-between">
-          <h1 className="scroll-m-20 text-2xl font-bold tracking-tight text-balance">{dict.settingsIcal.heading}</h1>
-          {HELP_URL && (
-            <TooltipProvider>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <a href={HELP_URL} target="_blank" rel="noreferrer">
-                    <Button variant="ghost" size="icon" aria-label={dict.settingsDetail.help}>
-                      <CircleQuestionMark />
-                    </Button>
-                  </a>
-                </TooltipTrigger>
-                <TooltipContent>{dict.settingsDetail.help}</TooltipContent>
-              </Tooltip>
-            </TooltipProvider>
-          )}
-        </div>
         <Alert>
           <AlertTitle>{dict.common.warning}</AlertTitle>
           <AlertDescription>{dict.settingsIcal.shareWarning}</AlertDescription>

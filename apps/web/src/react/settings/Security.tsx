@@ -113,7 +113,7 @@ export default function SettingsSecurity() {
       );
   }, [authSecurityURL]);
 
-  if (authSecurityURL) return <SettingsShell><p>認証設定へ移動しています…</p></SettingsShell>;
+  if (authSecurityURL) return <SettingsShell title={dict.settingsSecurity.heading}><p>認証設定へ移動しています…</p></SettingsShell>;
 
   async function toggleEmailLogin(v: boolean) {
     const prev = auth;
@@ -237,11 +237,12 @@ export default function SettingsSecurity() {
   }
 
   return (
-    <SettingsShell>
+    <SettingsShell
+      title={dict.settingsSecurity.heading}
+      description={dict.settings.securityDesc}
+      path="/settings/security"
+    >
       <div className="space-y-6">
-        <h1 className="scroll-m-20 text-2xl font-bold tracking-tight text-balance">
-          {dict.settingsSecurity.heading}
-        </h1>
         <Card className="p-4 space-y-3">
           <div className="flex items-center justify-between gap-4">
             <div>
