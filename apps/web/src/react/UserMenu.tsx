@@ -191,9 +191,6 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
           <a href="https://policies.taskly.iy0306.com/"><ScrollText aria-hidden="true" /> {d.termsAndPolicies}</a>
         </DropdownMenuItem>
         <DropdownMenuItem asChild className={itemClass}>
-          <a href="/account-data"><Shield aria-hidden="true" /> {dict.settingsBasic.erasureLink}</a>
-        </DropdownMenuItem>
-        <DropdownMenuItem asChild className={itemClass}>
           <a href="https://github.com/asari194617/taskly"><GitBranch aria-hidden="true" /> GitHub</a>
         </DropdownMenuItem>
         {me && (

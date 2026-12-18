@@ -28,6 +28,8 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 
+const ACCOUNT_DATA_URL = "https://policies.taskly.iy0306.com/account-data/";
+
 export default function SettingsBasic() {
   const authProfileURL = import.meta.env.PUBLIC_AUTH_PROFILE_URL?.trim();
   const [displayName, setDisplayName] = React.useState("");
@@ -188,7 +190,7 @@ export default function SettingsBasic() {
               {dict.settingsBasic.closureSummary}
             </p>
             <p className="text-sm">
-              <a className="text-muted-foreground underline underline-offset-4 hover:text-foreground" href="/account-data">
+              <a className="text-muted-foreground underline underline-offset-4 hover:text-foreground" href={ACCOUNT_DATA_URL}>
                 {dict.settingsBasic.erasureLink}
               </a>
             </p>
@@ -209,7 +211,7 @@ export default function SettingsBasic() {
                 <AlertDialogDescription className="text-left">
                   <span className="block">{dict.settingsBasic.closureAccess}</span>
                   <span className="mt-2 block">{dict.settingsBasic.closureData}</span>
-                  <a className="mt-2 inline-block" href="/account-data">{dict.settingsBasic.erasureLink}</a>
+                  <a className="mt-2 inline-block" href={ACCOUNT_DATA_URL}>{dict.settingsBasic.erasureLink}</a>
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

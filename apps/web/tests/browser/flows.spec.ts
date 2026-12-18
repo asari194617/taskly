@@ -628,6 +628,7 @@ for (const width of [320, 390, 1440]) {
 
     await account.click();
     await expect(page.getByRole("menuitem", { name: "規約とポリシー" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/");
+    await expect(page.getByRole("menuitem", { name: "退会後のデータ取扱い" })).toHaveCount(0);
     await expect(page.getByRole("menuitem", { name: "ガイド" })).toHaveAttribute("href", "/guide");
     await expect(page.getByRole("menuitem", { name: "API リファレンス" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "5年次の選択科目" })).toBeVisible();
@@ -665,7 +666,7 @@ test("未ログインの公開ページでも規約と言語にアクセスで�
   await page.getByRole("button", { name: "アカウントメニュー" }).click();
   await expect(page.getByRole("menuitem", { name: "ログイン" })).toHaveAttribute("href", "/login");
   await expect(page.getByRole("menuitem", { name: "規約とポリシー" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/");
-  await expect(page.getByRole("menuitem", { name: "退会後のデータ取扱い" })).toHaveAttribute("href", "/account-data");
+  await expect(page.getByRole("menuitem", { name: "退会後のデータ取扱い" })).toHaveCount(0);
   await page.getByRole("menuitem", { name: "表示言語" }).click();
   await page.getByRole("menuitemradio", { name: "English" }).click();
   await expect(page.locator("html")).toHaveAttribute("lang", "en");
@@ -708,6 +709,7 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
     return route.fallback();
   });
   await page.goto("/settings/basic");
+  await expect(page.getByRole("link", { name: "退会後のデータ取扱い" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/account-data/");
   await expect(page.locator('astro-island[component-url*="AppShell"]')).not.toHaveAttribute("ssr", "");
   await selectLanguage(page, "表示言語", "English");
   await expect(page.getByRole("heading", { name: "Basic Settings" }).first()).toBeVisible();
