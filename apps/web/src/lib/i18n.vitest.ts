@@ -25,7 +25,7 @@ describe("translated web screens", () => {
 
   it("keeps fixed Japanese text out of translated screen components", () => {
     for (const path of [
-      "../react/settings/Notifications.tsx", "../react/pages/ConsentPage.tsx", "../react/Footer.tsx",
+      "../react/settings/Notifications.tsx", "../react/pages/ConsentPage.tsx", "../react/UserMenu.tsx",
       "../react/settings/Basic.tsx", "../react/settings/ApiKeys.tsx",
       "../react/settings/Ical.tsx", "../react/settings/Mcp.tsx",
       "../components/ui/date-time-picker.tsx",

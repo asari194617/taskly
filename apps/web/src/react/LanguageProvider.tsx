@@ -29,8 +29,21 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     const initial = readInitialLang();
     setLangState(initial);
     try {
-      localStorage.setItem("display_lang", initial);
+      if (localStorage.getItem("display_lang") !== initial) {
+        localStorage.setItem("display_lang", initial);
+        window.dispatchEvent(new Event("languagechange"));
+      }
     } catch {}
+    const update = () => setLangState(readInitialLang());
+    const onStorage = (event: StorageEvent) => {
+      if (event.key === "display_lang" || event.key === null) update();
+    };
+    window.addEventListener("languagechange", update);
+    window.addEventListener("storage", onStorage);
+    return () => {
+      window.removeEventListener("languagechange", update);
+      window.removeEventListener("storage", onStorage);
+    };
   }, []);
 
   const setLang = React.useCallback((l: Lang) => {

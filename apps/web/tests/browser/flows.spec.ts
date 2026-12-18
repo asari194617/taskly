@@ -600,14 +600,84 @@ test("通知スイッチの名前・状態が日本語と英語で読み取れ�
   await expect(page.getByRole("switch", { name: "Email", exact: true })).toHaveAttribute("aria-checked", "false");
 });
 
+async function selectLanguage(page: Page, label: string, language: string) {
+  await expect(page.locator('astro-island[component-url*="UserMenu"]')).not.toHaveAttribute("ssr", "");
+  await page.getByRole("button", { name: /アカウントメニュー|Account menu/ }).click();
+  await page.getByRole("menuitem", { name: label, exact: true }).click();
+  await page.getByRole("menuitemradio", { name: language }).click();
+}
+
+for (const width of [320, 390, 1440]) {
+  test(`ユーザー情報とメニューをフッターなしで操作できる (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockApi(page, { authenticated: true, admin: true });
+    await page.goto("/settings");
+
+    const account = page.getByRole("button", { name: /アカウントメニュー: Browser Tester/ });
+    await expect(account).toBeVisible();
+    await expect(account).toContainText("Browser Tester");
+    await expect(page.locator("footer")).toHaveCount(0);
+    const box = await account.boundingBox();
+    expect(box?.y).toBeDefined();
+    if (width < 768) {
+      expect(box!.y).toBeLessThan(80);
+    } else {
+      expect(box!.y + box!.height).toBeGreaterThan(800);
+      expect(box!.x).toBeLessThan(30);
+    }
+
+    await account.click();
+    await expect(page.getByRole("menuitem", { name: "規約とポリシー" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/");
+    await expect(page.getByRole("menuitem", { name: "ガイド" })).toHaveAttribute("href", "/guide");
+    await expect(page.getByRole("menuitem", { name: "API リファレンス" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "5年次の選択科目" })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "管理", exact: true })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "ログアウト" })).toBeVisible();
+    await page.getByRole("menuitem", { name: "テーマ" }).click();
+    await page.getByRole("menuitemradio", { name: "ダーク" }).click();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
+
+    await selectLanguage(page, "表示言語", "English");
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.reload();
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await expect(page.getByRole("button", { name: /Account menu: Browser Tester/ })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await page.getByRole("button", { name: /Account menu: Browser Tester/ }).click();
+    await page.getByRole("menuitem", { name: "Theme" }).click();
+    await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
+    await page.getByRole("menuitemradio", { name: "System" }).click();
+    await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBeNull();
+    await page.emulateMedia({ colorScheme: "dark" });
+    await expect(page.locator("html")).toHaveClass(/dark/);
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).not.toHaveClass(/dark/);
+  });
+}
+
+test("未ログインの公開ページでも規約と言語にアクセスできる", async ({ page }) => {
+  await mockApi(page);
+  await page.goto("/");
+  await expect(page.locator("footer")).toHaveCount(0);
+  await expect(page.locator('astro-island[component-url*="UserMenu"]')).not.toHaveAttribute("ssr", "");
+  await page.getByRole("button", { name: "アカウントメニュー" }).click();
+  await expect(page.getByRole("menuitem", { name: "ログイン" })).toHaveAttribute("href", "/login");
+  await expect(page.getByRole("menuitem", { name: "規約とポリシー" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/");
+  await expect(page.getByRole("menuitem", { name: "退会後のデータ取扱い" })).toHaveAttribute("href", "/account-data");
+  await page.getByRole("menuitem", { name: "表示言語" }).click();
+  await page.getByRole("menuitemradio", { name: "English" }).click();
+  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+});
+
 test("通知設定と同意画面が表示言語の切替に追従する", async ({ page }) => {
   await mockApi(page);
   await login(page);
   await page.goto("/settings/notifications");
   await expect(page.getByRole("heading", { name: "通知設定" }).first()).toBeVisible();
   await expect(page.locator('astro-island[component-url*="AppShell"]:not([ssr])')).toHaveCount(1);
-  await page.getByRole("combobox", { name: "表示言語" }).click();
-  await page.getByRole("option", { name: "English" }).click();
+  await selectLanguage(page, "表示言語", "English");
   await expect(page.getByRole("heading", { name: "Notification Settings" }).first()).toBeVisible();
   await expect(page.getByText("Web push notifications", { exact: true })).toBeVisible();
   await expect(page.getByText("Tasks due soon", { exact: true })).toBeVisible();
@@ -617,8 +687,7 @@ test("通知設定と同意画面が表示言語の切替に追従する", async
   await expect(page.getByRole("heading", { name: "Before you continue" })).toBeVisible();
   await expect(page.getByText("I agree to the Terms")).toBeVisible();
   await expect(page.locator('astro-island[component-url*="AppShell"]:not([ssr])')).toHaveCount(1);
-  await page.getByRole("combobox", { name: "Language" }).click();
-  await page.getByRole("option", { name: "Japanese" }).click();
+  await selectLanguage(page, "Language", "Japanese");
   await expect(page.getByRole("heading", { name: "ご利用にあたって" })).toBeVisible();
 });
 
@@ -640,8 +709,7 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   });
   await page.goto("/settings/basic");
   await expect(page.locator('astro-island[component-url*="AppShell"]')).not.toHaveAttribute("ssr", "");
-  await page.getByRole("combobox", { name: "表示言語" }).click();
-  await page.getByRole("option", { name: "English" }).click();
+  await selectLanguage(page, "表示言語", "English");
   await expect(page.getByRole("heading", { name: "Basic Settings" }).first()).toBeVisible();
   await expect(page.getByText("Email language")).toBeVisible();
 

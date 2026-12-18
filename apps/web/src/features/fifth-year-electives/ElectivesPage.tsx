@@ -222,6 +222,7 @@ export default function ElectivesPage() {
             });
           }}
           aria-disabled={conflict ? true : undefined}
+          aria-description={conflictMessage || undefined}
           aria-pressed={selected}
           aria-label={`${course.name}${selected ? "を外す" : "を追加"}`}
         >
