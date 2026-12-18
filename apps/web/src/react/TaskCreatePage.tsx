@@ -1,3 +1,4 @@
+import { navigate } from "astro:transitions/client";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { TaskFormFields } from "@/features/tasks/TaskFormFields";
@@ -54,7 +55,7 @@ export default function TaskCreatePage() {
         onSubmit={async (event) => {
           event.preventDefault();
           if (ready && !creating && (await createTask()))
-            window.location.assign("/home");
+            await navigate("/home");
         }}
       >
         <fieldset disabled={creating || loading} className="min-w-0">

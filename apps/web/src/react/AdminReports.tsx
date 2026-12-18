@@ -1,3 +1,4 @@
+import { navigate } from "astro:transitions/client";
 import * as React from "react";
 import { gql } from "@/lib/graphql";
 import { Button } from "@/components/ui/button";
@@ -100,7 +101,7 @@ export default function AdminReports() {
               onClick={() => {
                 const url = new URL(window.location.href);
                 url.searchParams.delete("id");
-                window.location.href = url.toString();
+                void navigate(url.toString());
               }}
             >
               Back to list
@@ -140,7 +141,7 @@ export default function AdminReports() {
                     onClick={() => {
                       const url = new URL(window.location.href);
                       url.searchParams.set("id", String(r.id));
-                      window.location.href = url.toString();
+                      void navigate(url.toString());
                     }}
                   >
                     Open

@@ -35,8 +35,10 @@ export function postLoginRedirect(authenticated: boolean | null, search: string,
 
 export function requireAuth(): void {
   try {
+    const path = currentPathWithQueryAndHash();
     checkSession().then((authenticated) => {
-      const target = loginRedirect(authenticated, currentPathWithQueryAndHash());
+      if (path !== currentPathWithQueryAndHash()) return;
+      const target = loginRedirect(authenticated, path);
       if (target) location.replace(target);
     });
   } catch {
@@ -46,8 +48,10 @@ export function requireAuth(): void {
 
 export function redirectIfAuthed(defaultTarget: string = "/home"): void {
   try {
+    const path = currentPathWithQueryAndHash();
     checkSession()
       .then((authenticated) => {
+        if (path !== currentPathWithQueryAndHash()) return;
         const target = postLoginRedirect(authenticated, location.search, defaultTarget);
         if (target) location.replace(target);
       })

@@ -4,7 +4,11 @@ import { t, type Lang } from "./i18n";
 export function updateI18nTexts() {
   if (typeof window === "undefined") return;
 
-  const lang = (localStorage.getItem("display_lang") as Lang | null) || "ja";
+  let lang: Lang = "ja";
+  try {
+    if (localStorage.getItem("display_lang") === "en") lang = "en";
+  } catch {}
+  document.documentElement.lang = lang;
   const dict = t(lang);
 
   // data-i18n-key属性を持つ要素を探して更新
@@ -29,7 +33,7 @@ export function watchLanguageChange() {
   if (typeof window === "undefined") return;
 
   window.addEventListener("storage", (e) => {
-    if (e.key === "display_lang") {
+    if (e.key === "display_lang" || e.key === null) {
       updateI18nTexts();
     }
   });

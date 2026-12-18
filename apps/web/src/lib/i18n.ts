@@ -224,8 +224,6 @@ export const t = (lang: Lang) => ({
     enrolledElectivesOnly: lang === "ja" ? "受講中の選択科目のみ" : "Enrolled electives only",
     incomplete: lang === "ja" ? "未完了" : "Incomplete",
     completed: lang === "ja" ? "完了済み" : "Completed",
-    all: lang === "ja" ? "すべて" : "All",
-    showingFilter: lang === "ja" ? "完了状態" : "Completion status",
     today: lang === "ja" ? "今日" : "Today",
     tomorrow: lang === "ja" ? "あす" : "Tomorrow",
     dayAfterTomorrow: lang === "ja" ? "あさって" : "Day after tomorrow",
