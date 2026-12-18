@@ -437,16 +437,50 @@ test("TOTP無効化とリカバリーコード再発行は確認後だけ実行�
   await expect(page.getByText("code-one")).toBeVisible();
 });
 
-for (const width of [320, 390, 1440]) {
+for (const width of [320, 390, 767, 1440]) {
   test(`課題一覧と設定項目の間を移動できる (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
-    await mockApi(page, { authenticated: true });
+    const api = await mockApi(page, { authenticated: true });
+    if (width < 768) {
+      api.tasks.push(...Array.from({ length: 16 }, (_, index) => ({
+        id: index + 100,
+        title: `スクロール確認 ${index + 1}`,
+        subject_id: 1,
+        deadline: `2099-10-${String(index + 1).padStart(2, "0")}T15:00:00Z`,
+        is_completed: false,
+      })));
+    }
     await page.goto("/home");
 
     const mainNav = page.getByRole("navigation", { name: "メインナビゲーション" });
     await expect(mainNav.getByRole("link", { name: "課題一覧" })).toHaveAttribute("aria-current", "page");
+
+    if (width < 768) {
+      await expect(page.getByText("スクロール確認 1", { exact: true })).toBeVisible();
+      const before = await mainNav.boundingBox();
+      expect(before!.y).toBeGreaterThan(760);
+      expect(before!.y + before!.height).toBeLessThanOrEqual(844);
+
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(300);
+      const endTask = page.getByText("スクロール確認 16", { exact: true });
+      await expect(endTask).toBeInViewport();
+      const after = await mainNav.boundingBox();
+      expect(after!.y).toBeCloseTo(before!.y, 0);
+      const endTaskBox = await endTask.boundingBox();
+      expect(endTaskBox!.y + endTaskBox!.height).toBeLessThan(after!.y);
+    } else {
+      const desktopNav = await mainNav.boundingBox();
+      expect(desktopNav!.y).toBeLessThan(120);
+      expect(desktopNav!.x).toBeLessThan(30);
+    }
     await mainNav.getByRole("link", { name: "設定" }).click();
     await expect(page.getByRole("main").getByRole("heading", { name: "設定", exact: true })).toBeVisible();
+    await expect(mainNav.getByRole("link", { name: "設定" })).toHaveAttribute("aria-current", "page");
+    if (width < 768) {
+      const navBox = await mainNav.boundingBox();
+      expect(navBox!.y).toBeGreaterThan(760);
+    }
     await page.getByRole("main").getByRole("link", { name: /基本設定/ }).click();
     await expect(page.getByRole("heading", { name: "基本設定", exact: true })).toBeVisible();
 
@@ -780,6 +814,9 @@ for (const width of [320, 390]) {
     const submit = page.getByRole("button", { name: "新規作成", exact: true });
     await submit.scrollIntoViewIfNeeded();
     await expect(submit).toBeInViewport();
+    const submitBox = await submit.boundingBox();
+    const navBox = await page.getByRole("navigation", { name: "メインナビゲーション" }).boundingBox();
+    expect(submitBox!.y + submitBox!.height).toBeLessThan(navBox!.y);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await page.screenshot({ path: `test-results/mobile-task-${width}.png`, fullPage: true });
     await submit.click();

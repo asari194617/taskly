@@ -14,7 +14,7 @@ export default function WorkspaceNavigation({ path }: { path: string }) {
   ];
 
   return (
-    <div className="px-3 py-2 md:px-4 md:py-3">
+    <div className="px-3 py-1 md:px-4 md:py-3">
       <nav aria-label={dict.common.mainNavigation} className="grid grid-cols-2 gap-1 md:grid-cols-1">
         {links.map(({ href, label, icon: Icon, selected }) => (
           <a
@@ -23,11 +23,11 @@ export default function WorkspaceNavigation({ path }: { path: string }) {
             aria-current={path === href ? "page" : selected ? "location" : undefined}
             className={cn(
               linkClass,
-              "justify-center px-1 md:justify-start md:px-3",
+              "min-h-14 flex-col justify-center gap-1 px-1 text-xs md:min-h-9 md:flex-row md:justify-start md:gap-2 md:px-3 md:text-sm",
               selected && "bg-primary/10 font-semibold text-foreground hover:bg-primary/10 hover:text-foreground",
             )}
           >
-            <Icon className={cn("size-4 shrink-0", selected && "text-primary")} aria-hidden="true" />
+            <Icon className={cn("size-5 shrink-0 md:size-4", selected && "text-primary")} aria-hidden="true" />
             {label}
           </a>
         ))}

@@ -138,3 +138,22 @@
     -moz-osx-font-smoothing: grayscale;
   }
 }
+
+/* The mobile navigation is 56px high with 8px of padding and a 1px border. */
+@media (width < 48rem) {
+  .workspace-page {
+    --workspace-navigation-height: calc(4rem + 1px + env(safe-area-inset-bottom, 0px));
+    scroll-padding-bottom: var(--workspace-navigation-height);
+  }
+
+  .workspace-navigation {
+    min-height: var(--workspace-navigation-height);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    padding-left: env(safe-area-inset-left, 0px);
+    padding-right: env(safe-area-inset-right, 0px);
+  }
+
+  .workspace-content {
+    padding-bottom: calc(var(--workspace-navigation-height) + 1.5rem);
+  }
+}
