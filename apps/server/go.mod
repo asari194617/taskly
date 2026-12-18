@@ -5,10 +5,10 @@ go 1.27.5
 require (
 	github.com/SherClockHolmes/webpush-go v1.4.0
 	github.com/alicebob/miniredis/v2 v2.41.0
-	github.com/aws/aws-sdk-go-v2 v1.49.1
+	github.com/aws/aws-sdk-go-v2 v1.50.0
 	github.com/aws/aws-sdk-go-v2/credentials v1.21.11
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.118.1
-	github.com/aws/smithy-go v1.29.0
+	github.com/aws/smithy-go v1.30.1
 	github.com/getsentry/sentry-go v0.50.1
 	github.com/getsentry/sentry-go/fiber v0.50.1
 	github.com/go-sql-driver/mysql v1.11.0
