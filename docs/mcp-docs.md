@@ -29,11 +29,10 @@ docker compose -f infra/docker-compose.yml up -d --build --wait server mcp
 curl -fsS http://localhost:3066/readyz
 ```
 
-stdio ブリッジをソースから実行する場合:
+stdio ブリッジをソースからビルドします。
 
 ```bash
-npm --prefix apps/mcp ci --legacy-peer-deps --no-audit --no-fund
-npm --prefix apps/mcp run build
+(cd apps/mcp && go build -o ./bin/taskly-mcp ./cmd/taskly-mcp)
 ```
 
 MCP クライアントの設定例:
@@ -42,8 +41,7 @@ MCP クライアントの設定例:
 {
   "mcpServers": {
     "Taskly-server": {
-      "command": "node",
-      "args": ["/absolute/path/to/taskly/apps/mcp/dist/stdio.js"],
+      "command": "/absolute/path/to/taskly/apps/mcp/bin/taskly-mcp",
       "env": {
         "TASKLY_MCP_BASE_URL": "http://localhost:3066",
         "TASKLY_MCP_TOKEN": "<YOUR_PLAIN_TOKEN>"
@@ -82,19 +80,19 @@ TLS 終端やインターネット向けリバースプロキシは含みませ�
 
 ## トラブルシュート
 
-`getaddrinfo ENOTFOUND db`:
+`DB_HOST=db` に接続できない場合
 
 - MCP をホスト上で直接実行する場合も、MySQL をホストへ公開せず Compose 内で実行するか、必要な期間だけ SSH port forwarding を使用します。
 - Compose 内では `DB_HOST=db` と `DB_PORT=3306` を使用します。
 - `mcp` と `db` が同じ Compose project の `default` network にあることを確認します。
 
-`dist/stdio.js` が見つからない:
+実行ファイルが見つからない場合
 
-- `npm --prefix apps/mcp ci --legacy-peer-deps --no-audit --no-fund && npm --prefix apps/mcp run build` を実行します。
+- 上のビルドコマンドを実行し、設定の `command` に実行ファイルの絶対パスを指定します。Windows では出力名と `command` の末尾に `.exe` を付けます。
 
-クライアントが disconnected のまま:
+クライアントが disconnected のままの場合
 
-- `node` または `taskly-mcp` が PATH から実行できるか確認します。
+- `taskly-mcp` が PATH または設定した絶対パスから実行できるか確認します。
 - `TASKLY_MCP_BASE_URL` に `/readyz` を付けた URL が到達可能か確認します。
 - Web UI でトークンを再発行し、`TASKLY_MCP_TOKEN` を更新します。
 

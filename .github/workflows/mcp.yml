@@ -14,19 +14,18 @@ jobs:
   build:
     name: mcp-build
     runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/mcp
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7
         with:
-          node-version: "26.15.1"
-          cache: "npm"
-          cache-dependency-path: apps/mcp/package-lock.json
-      - name: Install
-        working-directory: apps/mcp
-        run: npm ci --legacy-peer-deps --no-audit --no-fund
-      - name: Build
-        working-directory: apps/mcp
-        run: npm run build
-      - name: Test
-        working-directory: apps/mcp
-        run: npm test
+          go-version-file: apps/mcp/go.mod
+          cache-dependency-path: apps/mcp/go.sum
+      - name: Build HTTP server and stdio bridge
+        run: |
+          go build ./...
+          CGO_ENABLED=0 go build -trimpath -o "$RUNNER_TEMP/taskly-mcp" ./cmd/taskly-mcp
+      - name: Test HTTP contracts and the stdio executable
+        run: TASKLY_MCP_TEST_BINARY="$RUNNER_TEMP/taskly-mcp" go test -race ./...

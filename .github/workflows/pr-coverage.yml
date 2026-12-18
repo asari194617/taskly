@@ -48,6 +48,10 @@ jobs:
             packages: ./internal/guidancebridge
             include: ""
             threshold: 80
+          - id: mcp
+            directory: apps/mcp
+            packages: ./internal/...
+            include: ""
           - id: batches
             directory: batches/notifications/delivery-channels/common
             packages: ./...
@@ -171,37 +175,8 @@ jobs:
           path: web.json
           if-no-files-found: ignore
 
-  mcp:
-    permissions:
-      contents: read
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: apps/mcp
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-        with:
-          ref: ${{ github.event.pull_request.head.sha }}
-          persist-credentials: false
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
-        with:
-          node-version: "26.15.1"
-          cache: npm
-          cache-dependency-path: apps/mcp/package-lock.json
-      - run: npm ci --legacy-peer-deps --no-audit --no-fund
-      - name: Test with coverage
-        run: |
-          npx c8 --all --reporter=json-summary --include='dist-test/**/*.js' --include='dist/stdio.js' --exclude='**/__tests__/**' npm test
-          node "$GITHUB_WORKSPACE/.github/scripts/coverage-summary.mjs" istanbul coverage/coverage-summary.json "$GITHUB_WORKSPACE/mcp.json" 75
-      - if: always()
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
-        with:
-          name: coverage-mcp
-          path: mcp.json
-          if-no-files-found: ignore
-
   comment:
-    needs: [go, guidance-bridge-mysql, web, mcp]
+    needs: [go, guidance-bridge-mysql, web]
     if: always() && github.event.pull_request.head.repo.full_name == github.repository
     permissions:
       actions: read
@@ -236,7 +211,7 @@ jobs:
               ['メールの中核（Go ステートメント）', 'batch-email'],
               ['Web Push の中核（Go ステートメント）', 'batch-web-push'],
               ['Web のロジック（Vitest の行カバレッジ）', 'web'],
-              ['MCP ランタイム（Node の行カバレッジ）', 'mcp'],
+              ['MCP ランタイム（Go ステートメント）', 'mcp'],
             ].map(([label, id]) => {
               let value = '計測結果なし（テストまたはセットアップに失敗）';
               try {
@@ -252,7 +227,7 @@ jobs:
             });
             const body = [marker, '### テストカバレッジ', '',
               '| テストグループ | カバレッジ |', '| --- | ---: |', ...rows, '',
-              `コミット ${process.env.EXPECTED_SHA.slice(0, 7)} の計測結果です。\`docs/testing/coverage.md\` に記載の中核ロジックには最低 75% のカバレッジが必要です。Go はステートメントカバレッジ、Web と MCP は行カバレッジを表示しています。`,
+              `コミット ${process.env.EXPECTED_SHA.slice(0, 7)} の計測結果です。\`docs/testing/coverage.md\` に記載の中核ロジックには最低 75% のカバレッジが必要です。Go はステートメントカバレッジ、Web は行カバレッジを表示しています。`,
               `[ワークフローの実行結果](${context.serverUrl}/${owner}/${repo}/actions/runs/${context.runId})`,
             ].join('\n');
             const comments = await github.paginate(github.rest.issues.listComments, {

@@ -2,7 +2,7 @@
 
 このパッケージには 2 つのプロセスがあります。
 
-- MySQL で MCP トークンを認証し、課題の操作を Go API に渡す Fastify HTTP API
+- MySQL で MCP トークンを認証し、課題の操作を Go API に渡す Go HTTP API
 - HTTP の各操作を MCP ツールとして公開する MCP stdio ブリッジ
 
 ## HTTP API
@@ -34,16 +34,13 @@ curl -fsS -H "X-MCP-Token: $TASKLY_MCP_TOKEN" \
 
 ## ローカル開発
 
-CI と同じ検証には Node.js 26 を使います。コンテナのランタイムは Node.js 26.15.1 です。依存サービス全体の起動とスキーマの初期化は[ローカル開発ガイド](../../docs/local-development.md)に従ってください。以下のコマンドは HTTP プロセスをホストで直接起動します。必要な環境変数を事前にエクスポートしてください。
+CI と同じ検証には `go.mod` に記載の Go を使います。依存サービス全体の起動とスキーマの初期化は[ローカル開発ガイド](../../docs/local-development.md)に従ってください。以下は `apps/mcp` で実行します。
 
 ```bash
-npm ci --legacy-peer-deps --no-audit --no-fund
-npm run build
-npm test
-npm start
+go test ./...
+go build ./...
+go run ./cmd/taskly-mcp-server
 ```
-
-`npm run dev` はビルド済みの `dist/index.js` を監視します。事前にビルドし、TypeScript を変更したら再ビルドしてください。
 
 HTTP サーバーが参照する環境変数は以下のとおりです。
 
@@ -57,8 +54,7 @@ Compose 内では `DB_HOST=db` と `DB_PORT=3306` を使います。標準の Co
 ## stdio ブリッジ
 
 ```bash
-npm run build
-npm run start:stdio
+go build -o ./bin/taskly-mcp ./cmd/taskly-mcp
 ```
 
 ブリッジが参照する環境変数は以下のとおりです。
@@ -66,4 +62,4 @@ npm run start:stdio
 - `TASKLY_MCP_BASE_URL`（既定値 `http://localhost:3066`）
 - `TASKLY_MCP_TOKEN`（推奨）または `MCP_TOKEN`
 
-クライアントの設定例は `gemini.settings.example.json` を参照してください。ビルド済みクライアントのインストール方法と本番 URL は [MCP ガイド](../../docs/mcp-docs.md)を参照してください。
+MCP クライアントの `command` にビルドした実行ファイルの絶対パスを指定します。Windows では出力名の末尾に `.exe` を付けます。クライアントの設定例は `gemini.settings.example.json` を参照してください。ビルド済みクライアントのインストール方法と本番 URL は [MCP ガイド](../../docs/mcp-docs.md)を参照してください。

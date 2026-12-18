@@ -10,7 +10,7 @@ Taskly は日直と課題を管理するサービスです。
 | --- | --- |
 | [`apps/web/`](apps/web/) | Astro と React による Web クライアント。Cloudflare Pages に配信 |
 | [`apps/server/`](apps/server/) | Go と Fiber による GraphQL・REST API。MySQL と Redis を使用 |
-| [`apps/mcp/`](apps/mcp/) と [`apps/mcp-client-files/`](apps/mcp-client-files/) | TypeScript 製の MCP HTTP サービス、stdio ブリッジ、クライアント配布用ファイル |
+| [`apps/mcp/`](apps/mcp/) と [`apps/mcp-client-files/`](apps/mcp-client-files/) | Go 製の MCP HTTP サービス、stdio ブリッジ、クライアント配布用ファイル |
 | [`apps/email-compose/`](apps/email-compose/) | 通知や認証メールを生成する Node.js 製の gRPC サービス |
 | [`apps/docs/openapi/`](apps/docs/openapi/) | OpenAPI 定義と API リファレンス |
 | [`batches/`](batches/) | 通知、日直、モデレーション、DB バックアップを行う Go ジョブ |
@@ -104,13 +104,12 @@ infra/ops/apply-schema.sh
 
 ## 検証
 
-最初に各 Node.js パッケージの依存関係を `npm --prefix apps/<component> ci` でインストールします（MCP は `ci --legacy-peer-deps`）。変更したコンポーネントに応じて確認を実行してください。
+最初に各 Node.js パッケージの依存関係を `npm --prefix apps/<component> ci` でインストールします。変更したコンポーネントに応じて確認を実行してください。
 
 ```bash
 (cd apps/server && go test ./...)
 (cd batches && go test ./...)
-npm --prefix apps/mcp test
-npm --prefix apps/mcp run build
+(cd apps/mcp && go test ./... && go build ./...)
 npm --prefix apps/email-compose run build
 npm --prefix apps/web run check
 npm --prefix apps/web run test:unit

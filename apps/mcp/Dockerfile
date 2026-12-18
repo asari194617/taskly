@@ -1,23 +1,20 @@
-FROM node:26.15.1-trixie AS deps
-WORKDIR /app
-COPY package.json package-lock.json* pnpm-lock.yaml* yarn.lock* ./
-RUN npm ci --legacy-peer-deps --no-audit --no-fund
+# syntax=docker/dockerfile:1.7
+FROM --platform=$BUILDPLATFORM golang:1.27.5-alpine AS build
+ARG TARGETOS
+ARG TARGETARCH
+WORKDIR /src
+COPY go.mod go.sum ./
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+COPY cmd ./cmd
+COPY internal ./internal
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=$TARGETOS GOARCH=$TARGETARCH \
+    go build -buildvcs=false -trimpath -tags timetzdata -ldflags "-s -w" -o /out/taskly-mcp-server ./cmd/taskly-mcp-server
 
-FROM deps AS build
-WORKDIR /app
-COPY tsconfig.json ./
-COPY src ./src
-RUN npx tsc -p .
-
-# The slim runtime omits the vulnerable distro libbrotli/curl stack.
-FROM node:26.15.1-trixie-slim AS runner
-WORKDIR /app
-ENV NODE_ENV=production
-RUN test "$(node --version)" = "v26.15.1" \
-	&& ! command -v curl \
-	&& ! dpkg-query -W libbrotli1 >/dev/null 2>&1
-COPY --from=deps /app/node_modules ./node_modules
-COPY package.json ./package.json
-COPY --from=build /app/dist ./dist
+FROM alpine:3.25
+COPY --from=build /etc/ssl/certs/ca-certificates.crt /etc/ssl/certs/ca-certificates.crt
+COPY --from=build /out/taskly-mcp-server /usr/local/bin/taskly-mcp-server
+USER 65534:65534
 EXPOSE 3066
-CMD ["node", "dist/index.js"]
+ENTRYPOINT ["taskly-mcp-server"]

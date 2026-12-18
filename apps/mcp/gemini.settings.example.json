@@ -1,10 +1,7 @@
 {
   "mcpServers": {
     "Taskly-server": {
-      "command": "node",
-      "args": [
-        "/absolute/path/to/taskly/apps/mcp/dist/stdio.js"
-      ],
+      "command": "/absolute/path/to/taskly/apps/mcp/bin/taskly-mcp",
       "env": {
         "TASKLY_MCP_BASE_URL": "http://localhost:3066",
         "TASKLY_MCP_TOKEN": "<put-your-plain-token-here>"

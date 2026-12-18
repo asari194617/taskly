@@ -9,7 +9,7 @@
 | [Web](../apps/web/README.md) | Astro と React による Web クライアント。静的ビルドを Cloudflare Pages に配信し、通常の課題操作や設定に GraphQL を使います。 |
 | [API](../apps/server/) | Go と Fiber による GraphQL・REST サーバー。アプリケーションの権限、課題処理、外部連携、認証後のセッションを扱います。 |
 | [taskly-auth](https://github.com/asari194617/taskly-auth) | 別リポジトリで管理する OAuth、認証方法、プロフィールのサービスです。Taskly は認証結果から自サービスのセッションを作り、ユーザープロジェクションを同期します。 |
-| [MCP](../apps/mcp/README.md) | TypeScript の MCP サービス。課題操作をアプリケーション API へ渡し、スコープの判定と課題の検証は API が行います。 |
+| [MCP](../apps/mcp/README.md) | Go の MCP サービス。課題操作をアプリケーション API へ渡し、スコープの判定と課題の検証は API が行います。 |
 | [Airflow とバッチ](../batches/README.md) | Python の DAG と Go バッチで、通知、日直、バックアップ、データ消去などの定期処理を実行します。 |
 | [メール生成](../apps/email-compose/README.md)と[受信メール Worker](../cloudflare-email-workers/README.md) | メール生成サービスは React Email で本文を組み立て、gRPC で返します。配信側は生成結果を SMTP で送信します。Cloudflare の Worker は受信メールを API へ転送します。 |
 
