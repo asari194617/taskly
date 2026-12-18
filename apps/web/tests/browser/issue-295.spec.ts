@@ -165,6 +165,7 @@ test("モバイル幅で課題作成と完了・設定への移動を操作で�
   await expect(page).toHaveURL(/\/settings$/);
   await page.getByRole("main").getByRole("link", { name: /通知設定/ }).click();
   await expect(page).toHaveURL(/\/settings\/notifications$/);
-  await page.getByRole("button", { name: "設定メニューを開く" }).click();
-  await expect(page.locator('[data-mobile="true"]').getByRole("link", { name: "セキュリティ設定" })).toBeVisible();
+  await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
+  await page.getByRole("button", { name: "設定項目" }).click();
+  await expect(page.getByRole("menuitem", { name: "セキュリティ設定" })).toBeVisible();
 });
