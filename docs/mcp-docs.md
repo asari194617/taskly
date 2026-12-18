@@ -7,7 +7,7 @@ Taskly MCP は、HTTP API と、その API を MCP ツールとして公開す�
 ## 提供ツール
 
 - `tasks_list`: `{ limit?, offset?, search? }`
-- `tasks_create`: `{ title, subject_id, deadline, description?, type?, is_require_hand_in?, is_self_check_required?, deadline_since?, deadline_until? }`
+- `tasks_create`: `{ title, subject_id, deadline, description?, type?, is_require_hand_in?, is_self_check_required?, is_completion_disabled?, deadline_since?, deadline_until? }`
 - `tasks_update`: `{ id, patch }`
 - `tasks_delete`: `{ id }`
 - `user_get`: `{ id }`

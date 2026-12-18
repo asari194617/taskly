@@ -629,6 +629,11 @@ KEY `idx_tasks_teams_logs_task_id` (`task_id`)
 | `user_id` | `bigint unsigned` | `NOT NULL` | ユーザー |
 | `task_id` | `bigint` | `NOT NULL` | タスク |
 | `completed_at` | `datetime` | `NOT NULL DEFAULT CURRENT_TIMESTAMP` | 完了日時 |
+| `auto_event_id` | `varchar(128)` | `DEFAULT NULL` | 自動完了の連携イベント ID |
+| `auto_source_task_id` | `bigint` | `DEFAULT NULL` | 自動完了の起点となった課題 ID |
+| `auto_assignment_scope` | `char(64)` | `DEFAULT NULL` | ガイダンスの指定訪問の割り当てを識別する値 |
+
+自動完了の由来を上記の3列に記録します。手動完了の由来は NULL とします。[指定訪問とアンケートの連動](nnct-corp-guidance-development.md#訪問アンケートと指定訪問の連動を導入する)を参照してください。
 
 キー・制約:
 
