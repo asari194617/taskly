@@ -3,14 +3,12 @@ import Layout from "../layouts/AppLayout.astro";
 import TasksList from "../react/TasksList";
 ---
 <Layout title="Home">
-  <div class="mx-auto max-w-3xl space-y-6">
-    <div class="space-y-2">
-      <h1 class="text-2xl font-semibold" data-i18n-key="home.title">課題一覧</h1>
-      <p class="text-sm text-muted-foreground" data-i18n-key="home.description">期限が近い順に表示します。</p>
-    </div>
-    <div>
-      <TasksList client:load />
-    </div>
+  <div class="max-w-5xl space-y-6 sm:space-y-8">
+    <header class="space-y-2">
+      <h1 class="text-2xl font-semibold text-balance sm:text-3xl" data-i18n-key="home.title">課題一覧</h1>
+      <p class="text-sm leading-relaxed text-pretty text-muted-foreground" data-i18n-key="home.description">期限が近い順に表示します。</p>
+    </header>
+    <TasksList client:load />
   </div>
 </Layout>
 

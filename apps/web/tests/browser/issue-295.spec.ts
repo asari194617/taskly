@@ -69,7 +69,6 @@ test("Web Push: 購読・解除と API 失敗時の表示を検証する", async
   });
   await page.goto("/settings/notifications");
   await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
-  await page.getByRole("button", { name: "通知方法" }).click();
   const push = page.getByRole("switch", { name: "Webプッシュ通知" });
   await push.click();
   await expect(push).toHaveAttribute("aria-checked", "true");
@@ -99,7 +98,6 @@ test("Web Push: 通知を拒否したブラウザでは購読できない", asyn
   });
   await page.goto("/settings/notifications");
   await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
-  await page.getByRole("button", { name: "通知方法" }).click();
   await expect(page.getByRole("switch", { name: "Webプッシュ通知" })).toBeDisabled();
   await expect(page.getByText("通知がブラウザでブロックされています。ブラウザのサイト設定から通知を許可してください。")).toBeVisible();
 });
@@ -120,7 +118,6 @@ test("Web Push: 許可ダイアログで拒否した場合は購読せず、案�
   });
   await page.goto("/settings/notifications");
   await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
-  await page.getByRole("button", { name: "通知方法" }).click();
   const push = page.getByRole("switch", { name: "Webプッシュ通知" });
   await push.click();
   await expect(page.getByText("通知が許可されていません", { exact: true })).toBeVisible();
@@ -148,7 +145,7 @@ test("モバイル幅で課題作成と完了・設定への移動を操作で�
   });
   await page.goto("/home");
   await expect(page).toHaveURL(/\/home$/);
-  await page.getByRole("button", { name: "新規作成", exact: true }).and(page.locator('button[aria-label="新規作成"]')).click();
+  await page.getByRole("button", { name: "新規作成", exact: true }).click();
   await expect(page).toHaveURL(/\/tasks\/new$/);
   await page.getByLabel("タイトル", { exact: true }).fill("モバイル課題");
   await page.getByLabel("サブジェクト", { exact: true }).click();
@@ -166,7 +163,7 @@ test("モバイル幅で課題作成と完了・設定への移動を操作で�
   await page.getByRole("button", { name: "Open user menu" }).click();
   await page.getByRole("menuitem", { name: "設定" }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await page.getByRole("link", { name: /通知設定/ }).click();
+  await page.getByRole("main").getByRole("link", { name: /通知設定/ }).click();
   await expect(page).toHaveURL(/\/settings\/notifications$/);
   await page.getByRole("button", { name: "設定メニューを開く" }).click();
   await expect(page.locator('[data-mobile="true"]').getByRole("link", { name: "セキュリティ設定" })).toBeVisible();

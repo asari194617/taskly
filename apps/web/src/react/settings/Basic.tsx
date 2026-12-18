@@ -123,31 +123,38 @@ export default function SettingsBasic() {
   }
 
   return (
-    <SettingsShell>
+    <SettingsShell
+      title={dict.settingsBasic.heading}
+      path="/settings/basic"
+    >
       <div className="space-y-6">
-        <h1 className="scroll-m-20 text-2xl font-bold tracking-tight text-balance">
-          {dict.settingsBasic.heading}
-        </h1>
-        <Card className="p-4 space-y-3">
+        <form
+          className="space-y-5"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void save();
+          }}
+        >
           {!authProfileURL && (
             <>
-              <div className="space-y-1">
+              <div className="grid max-w-lg gap-2">
                 <Label htmlFor="email">{dict.settingsBasic.email}</Label>
-                <Input id="email" value={email} disabled readOnly />
+                <Input id="email" className="min-h-11" value={email} disabled readOnly />
               </div>
-              <div className="space-y-1">
+              <div className="grid max-w-lg gap-2">
                 <Label htmlFor="display_name">
                   {dict.settingsBasic.displayName}
                 </Label>
                 <Input
                   id="display_name"
+                  className="min-h-11"
                   value={displayName}
                   onChange={(e) => setDisplayName(e.target.value)}
                 />
               </div>
             </>
           )}
-          <div className="space-y-1">
+          <div className="grid max-w-lg gap-2">
             <Label htmlFor="notification_lang">
               {dict.settingsBasic.notificationLang}
             </Label>
@@ -159,7 +166,7 @@ export default function SettingsBasic() {
                 }
               }}
             >
-              <SelectTrigger id="notification_lang">
+              <SelectTrigger id="notification_lang" className="min-h-11 w-full">
                 <SelectValue placeholder={dict.tasks.selectPlaceholder} />
               </SelectTrigger>
               <SelectContent>
@@ -168,11 +175,11 @@ export default function SettingsBasic() {
               </SelectContent>
             </Select>
           </div>
-          <Button onClick={save} disabled={loading}>
+          <Button type="submit" className="min-h-11" disabled={loading}>
             {loading ? dict.common.saving : dict.common.save}
           </Button>
-        </Card>
-        <Card className="space-y-4 border-border p-4">
+        </form>
+        <Card className="mt-8 space-y-4 border-destructive/25 p-4 shadow-none sm:p-5">
           <div className="space-y-2">
             <h2 className="font-medium">
               {dict.settingsBasic.deleteAccount}
@@ -190,7 +197,7 @@ export default function SettingsBasic() {
             if (!closingAccount) setClosureOpen(open);
           }}>
             <AlertDialogTrigger asChild>
-              <Button variant="destructive" className="w-fit">
+              <Button variant="destructive" className="min-h-11 w-fit">
                 {dict.settingsBasic.startClosure}
               </Button>
             </AlertDialogTrigger>

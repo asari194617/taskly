@@ -48,6 +48,7 @@ export const t = (lang: Lang) => ({
     reload: lang === "ja" ? "再読み込み" : "Reload",
     loading: lang === "ja" ? "読み込み中" : "Loading",
     noResults: lang === "ja" ? "結果がありません" : "No results",
+    mainNavigation: lang === "ja" ? "メインナビゲーション" : "Main navigation",
     menu: lang === "ja" ? "メニュー" : "Menu",
     email: lang === "ja" ? "メールアドレス" : "Email",
     displayName: lang === "ja" ? "表示名" : "Display name",
@@ -188,10 +189,6 @@ export const t = (lang: Lang) => ({
     selfCheckRequired: lang === "ja" ? "自己採点が必要" : "Self-check required",
     selfCheckBadge: lang === "ja" ? "自己採点" : "Self-check",
     optional: lang === "ja" ? "（任意）" : "(Optional)",
-    searchPlaceholder:
-      lang === "ja"
-        ? "課題を検索 (タイトル/説明)"
-        : "Search tasks (title/description)",
     searchLabel: lang === "ja" ? "課題を検索" : "Search tasks",
     newTask: lang === "ja" ? "新規作成" : "New task",
     createNewTask: lang === "ja" ? "新しい課題を作成" : "Create new task",
@@ -287,14 +284,13 @@ export const t = (lang: Lang) => ({
   },
   settings: {
     title: lang === "ja" ? "設定" : "Settings",
-    openMenu:
-      lang === "ja" ? "設定メニューを開く" : "Open settings menu",
-    toggleMenu:
-      lang === "ja" ? "設定メニューを切り替える" : "Toggle settings menu",
+    sections: lang === "ja" ? "設定項目" : "Settings sections",
+    accountAndNotifications: lang === "ja" ? "アカウントと通知" : "Account and notifications",
+    integrations: lang === "ja" ? "外部連携" : "Integrations",
     description:
       lang === "ja"
-        ? "プロフィール、セキュリティ、通知、APIキー、iCalの設定を行います。"
-        : "Manage profile, security, notifications, API keys, and iCal settings.",
+        ? "アカウント、通知、外部サービスとの連携を管理します。"
+        : "Manage your account, notifications, and integrations.",
     profile: lang === "ja" ? "アカウント情報" : "Account profile",
     profileDesc:
       lang === "ja"
@@ -316,7 +312,7 @@ export const t = (lang: Lang) => ({
         : "Passkey, TOTP, email login, recovery code",
     notifications: lang === "ja" ? "通知設定" : "Notification Settings",
     notificationsDesc:
-      lang === "ja" ? "メール・Web Push など" : "Email, web push, etc.",
+      lang === "ja" ? "通知の受け取り方と、通知する内容を選びます。" : "Choose how you receive notifications and what you’re notified about.",
     apiKeys: lang === "ja" ? "APIキーの設定" : "API Key Settings",
     apiKeysDesc:
       lang === "ja" ? "APIキーの発行と管理" : "Issue and manage API keys",

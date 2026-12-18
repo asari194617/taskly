@@ -135,7 +135,7 @@ test("他サービスの完了変更をフォーカスと30秒更新で反映し
   page,
 }) => {
   const api = await mockCompletionAPI(page);
-  const search = page.getByPlaceholder("課題を検索 (タイトル/説明)");
+  const search = page.getByRole("textbox", { name: "課題を検索" });
   await search.fill("橋渡し");
   await page.clock.fastForward(501);
   await expect.poll(() => api.queries.at(-1)).toBe("橋渡し");

@@ -149,9 +149,9 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
 
   await page.getByRole("checkbox", { name: "編集済み課題: 完了" }).click();
   await expect.poll(() => api.tasks[0].is_completed, { timeout: 6_000 }).toBe(true);
-  await page.getByPlaceholder("課題を検索 (タイトル/説明)").fill("編集済み");
+  await page.getByRole("textbox", { name: "課題を検索" }).fill("編集済み");
   await expect(page.getByText("編集済み課題")).toBeVisible();
-  await page.getByPlaceholder("課題を検索 (タイトル/説明)").fill("存在しない課題");
+  await page.getByRole("textbox", { name: "課題を検索" }).fill("存在しない課題");
   await expect(page.getByText("検索結果がありません")).toBeVisible();
 });
 
@@ -331,7 +331,7 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   await expect(incomplete).toHaveAttribute("aria-pressed", "false");
   await expect(completed).toHaveAttribute("aria-pressed", "false");
 
-  await page.getByPlaceholder("課題を検索 (タイトル/説明)").focus();
+  await page.getByRole("textbox", { name: "課題を検索" }).focus();
   await page.keyboard.press("Tab");
   await expect(page.getByRole("button", { name: "新規作成" }).first()).toBeFocused();
   await page.keyboard.press("Tab");
@@ -377,8 +377,7 @@ test("モバイルの新規作成ボタンを名前で見つけて作成画面�
   await mockApi(page);
   await login(page);
 
-  const createButton = page.getByRole("button", { name: "新規作成", exact: true })
-    .and(page.locator('button[aria-label="新規作成"]'));
+  const createButton = page.getByRole("button", { name: "新規作成", exact: true });
   await expect(createButton).toBeVisible();
   await createButton.click();
   await expect(page).toHaveURL(/\/tasks\/new$/);
@@ -438,23 +437,39 @@ test("TOTP無効化とリカバリーコード再発行は確認後だけ実行�
   await expect(page.getByText("code-one")).toBeVisible();
 });
 
-test("モバイルの設定メニューをロゴ横の明確なボタンから開ける", async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await mockApi(page, { authenticated: true });
-  await page.goto("/settings");
+for (const width of [320, 390, 1440]) {
+  test(`課題一覧と設定項目の間を移動できる (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockApi(page, { authenticated: true });
+    await page.goto("/home");
 
-  const menuButton = page.getByRole("button", { name: "設定メニューを開く" });
-  await expect(menuButton).toBeVisible();
-  await expect(menuButton).toContainText("メニュー");
-  const box = await menuButton.boundingBox();
-  expect(box?.y).toBeLessThan(60);
-  expect(box?.width).toBeGreaterThanOrEqual(72);
+    const mainNav = page.getByRole("navigation", { name: "メインナビゲーション" });
+    await expect(mainNav.getByRole("link", { name: "課題一覧" })).toHaveAttribute("aria-current", "page");
+    await mainNav.getByRole("link", { name: "設定" }).click();
+    await expect(page.getByRole("main").getByRole("heading", { name: "設定", exact: true })).toBeVisible();
+    await page.getByRole("main").getByRole("link", { name: /基本設定/ }).click();
+    await expect(page.getByRole("heading", { name: "基本設定", exact: true })).toBeVisible();
 
-  await menuButton.click();
-  const mobileSidebar = page.locator('[data-mobile="true"]');
-  await expect(mobileSidebar).toBeVisible();
-  await expect(mobileSidebar.getByRole("link", { name: "セキュリティ設定" })).toBeVisible();
-});
+    if (width < 768) {
+      await expect(page.locator('astro-island[component-url*="Basic"]')).not.toHaveAttribute("ssr", "");
+      const sections = page.getByRole("button", { name: "設定項目" });
+      await sections.focus();
+      await page.keyboard.press("Enter");
+      await expect(page.getByRole("menuitem", { name: "基本設定" })).toHaveAttribute("aria-current", "page");
+      await page.getByRole("menuitem", { name: "通知設定" }).click();
+    } else {
+      const sections = page.getByRole("navigation", { name: "設定項目" });
+      await expect(sections.getByRole("link", { name: "基本設定" })).toHaveAttribute("aria-current", "page");
+      await sections.getByRole("link", { name: "通知設定" }).click();
+    }
+
+    await expect(page.getByRole("heading", { name: "通知設定" })).toBeVisible();
+    await expect(page.getByRole("switch", { name: "メール", exact: true })).toBeVisible();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    await mainNav.getByRole("link", { name: "課題一覧" }).click();
+    await expect(page).toHaveURL(/\/home$/);
+  });
+}
 
 test("ヘッダーロゴは認証確認中も有効で、ログイン確認後にホームを指す", async ({ page }) => {
   await mockApi(page, { authenticated: true, meDelayMs: 700 });
@@ -553,8 +568,6 @@ test("通知スイッチの名前・状態が日本語と英語で読み取れ�
   await login(page);
   await page.goto("/settings/notifications");
   await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
-  await page.getByRole("button", { name: "通知方法" }).click();
-  await page.getByRole("button", { name: "通知の種類" }).click();
 
   for (const [name, checked] of [
     ["メール", true], ["Webプッシュ通知", false], ["期限が近い課題", true],
@@ -567,12 +580,14 @@ test("通知スイッチの名前・状態が日本語と英語で読み取れ�
   await email.focus();
   await page.keyboard.press("Space");
   await expect(email).toHaveAttribute("aria-checked", "false");
+  await expect(email).toBeEnabled();
+  await email.focus();
   await page.keyboard.press("Tab");
   const push = page.getByRole("switch", { name: "Webプッシュ通知" });
   if (await push.isEnabled()) {
     await expect(push).toBeFocused();
   } else {
-    await expect(page.getByRole("button", { name: "通知の種類" })).toBeFocused();
+    await expect(page.getByRole("switch", { name: "期限が近い課題" })).toBeFocused();
   }
 
   await page.evaluate(() => {
@@ -594,9 +609,7 @@ test("通知設定と同意画面が表示言語の切替に追従する", async
   await page.getByRole("combobox", { name: "表示言語" }).click();
   await page.getByRole("option", { name: "English" }).click();
   await expect(page.getByRole("heading", { name: "Notification Settings" }).first()).toBeVisible();
-  await page.getByRole("button", { name: "Notification methods" }).click();
   await expect(page.getByText("Web push notifications", { exact: true })).toBeVisible();
-  await page.getByRole("button", { name: "Notification types" }).click();
   await expect(page.getByText("Tasks due soon", { exact: true })).toBeVisible();
   await expect(page.getByText("To receive notifications, enable both a notification method and a notification type.")).toBeVisible();
 
