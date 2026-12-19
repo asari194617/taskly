@@ -1,3 +1,4 @@
+-- Temporary CI-only Atlas reminder smoke test; do not merge.
 -- Declarative Taskly application schema for MySQL 8.4.
 -- This file is the source of truth applied by Atlas. It contains no row data.
 
