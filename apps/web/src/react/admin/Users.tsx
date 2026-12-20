@@ -41,7 +41,6 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import {
   Drawer,
   DrawerContent,
-  DrawerDescription,
   DrawerFooter,
   DrawerHeader,
   DrawerTitle,
@@ -53,37 +52,19 @@ import {
   PaginationNext,
   PaginationPrevious,
 } from "@/components/ui/pagination";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-  AlertDialogTrigger,
-} from "@/components/ui/alert-dialog";
+import AdminNotificationSettings from "./NotificationSettings";
 import {
   blockUser,
   bulkCreateUsers,
-  createDevice as createDeviceRequest,
   createUser,
-  deleteDevice as deleteDeviceRequest,
   deleteUser,
   restoreUser,
   loadAdminUsers,
-  loadDevices,
-  loadNotificationSettings,
-  saveNotificationChannels,
-  saveNotificationType,
   setBuiltInRole,
   setCustomRole as setCustomRoleRequest,
   unblockUser as unblockUserRequest,
-  updateDeviceEnabled,
   updateUser,
   type AdminUser as AUser,
-  type Device,
 } from "@/features/admin-users/api";
 
 export default function AdminUsers() {
@@ -129,19 +110,7 @@ export default function AdminUsers() {
 
   // Notification settings dialog/drawer
   const isMobile = useIsMobile();
-  const [openNotif, setOpenNotif] = React.useState(false);
   const [notifTarget, setNotifTarget] = React.useState<AUser | null>(null);
-  const [notifEmail, setNotifEmail] = React.useState(true);
-  const [notifPush, setNotifPush] = React.useState(false);
-  // Type prefs
-  const [typeTask, setTypeTask] = React.useState(true);
-  const [typeDayShift, setTypeDayShift] = React.useState(true);
-  // Devices
-  const [devices, setDevices] = React.useState<Device[]>([]);
-  const [newDevPlatform, setNewDevPlatform] = React.useState("WEBPUSH");
-  const [newDevName, setNewDevName] = React.useState("");
-  const [newDevPayload, setNewDevPayload] = React.useState("");
-  const [newDevEnabled, setNewDevEnabled] = React.useState(true);
 
   // Custom role dialogs
   const [openCustomAdd, setOpenCustomAdd] = React.useState(false);
@@ -328,180 +297,6 @@ export default function AdminUsers() {
     );
   }
 
-  function NotifSettingsContent() {
-    return (
-      <div className="space-y-4">
-        <div className="text-sm text-muted-foreground">
-          対象: {notifTarget?.email || "-"}
-        </div>
-        <div className="flex items-center gap-2">
-          <Switch
-            id="notif-email2"
-            checked={notifEmail}
-            onCheckedChange={setNotifEmail}
-          />
-          <label htmlFor="notif-email2" className="text-sm">
-            メールで配信
-          </label>
-        </div>
-        <div className="flex items-center gap-2">
-          <Switch
-            id="notif-push2"
-            checked={notifPush}
-            onCheckedChange={setNotifPush}
-          />
-          <label htmlFor="notif-push2" className="text-sm">
-            プッシュ通知で配信
-          </label>
-        </div>
-        <div className="pt-2">
-          <div className="text-sm font-medium mb-2">通知種類</div>
-          <div className="flex items-center gap-4">
-            <div className="flex items-center gap-2">
-              <Switch
-                id="type-task"
-                checked={typeTask}
-                onCheckedChange={setTypeTask}
-              />
-              <label htmlFor="type-task" className="text-sm">
-                課題通知（TASK）
-              </label>
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                id="type-dayshift"
-                checked={typeDayShift}
-                onCheckedChange={setTypeDayShift}
-              />
-              <label htmlFor="type-dayshift" className="text-sm">
-                日直通知（DAYSHIFT）
-              </label>
-            </div>
-          </div>
-        </div>
-        <div className="pt-4 space-y-3">
-          <div className="text-sm font-medium">デバイス一覧</div>
-          <div className="border rounded">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>プラットフォーム</TableHead>
-                  <TableHead>名前</TableHead>
-                  <TableHead>有効</TableHead>
-                  <TableHead>更新</TableHead>
-                  <TableHead className="text-right">操作</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {devices.length === 0 ? (
-                  <TableRow>
-                    <TableCell
-                      colSpan={5}
-                      className="text-sm text-muted-foreground"
-                    >
-                      デバイスがありません
-                    </TableCell>
-                  </TableRow>
-                ) : (
-                  devices.map((d) => (
-                    <TableRow key={d.id}>
-                      <TableCell>{d.platform}</TableCell>
-                      <TableCell>{d.name || "-"}</TableCell>
-                      <TableCell>
-                        <Switch
-                          aria-label={`${d.name || d.platform} 有効`}
-                          checked={d.is_enabled}
-                          onCheckedChange={(v) => toggleDeviceEnabled(d.id, v)}
-                        />
-                      </TableCell>
-                      <TableCell className="text-xs text-muted-foreground">
-                        {new Date(d.updated_at).toLocaleString()}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <AlertDialog>
-                          <AlertDialogTrigger asChild>
-                            <Button
-                              variant="ghost"
-                              className="text-destructive"
-                            >
-                              削除
-                            </Button>
-                          </AlertDialogTrigger>
-                          <AlertDialogContent>
-                            <AlertDialogHeader>
-                              <AlertDialogTitle>デバイス削除</AlertDialogTitle>
-                              <AlertDialogDescription>
-                                このデバイスを削除しますか？
-                              </AlertDialogDescription>
-                            </AlertDialogHeader>
-                            <AlertDialogFooter>
-                              <AlertDialogCancel>キャンセル</AlertDialogCancel>
-                              <AlertDialogAction
-                                className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                                onClick={() => deleteDevice(d.id)}
-                              >
-                                削除
-                              </AlertDialogAction>
-                            </AlertDialogFooter>
-                          </AlertDialogContent>
-                        </AlertDialog>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                )}
-              </TableBody>
-            </Table>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-5 gap-2 items-end">
-            <div>
-              <div className="text-sm mb-1">プラットフォーム</div>
-              <Select value={newDevPlatform} onValueChange={setNewDevPlatform}>
-                <SelectTrigger>
-                  <SelectValue placeholder="選択" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="EMAIL">EMAIL</SelectItem>
-                  <SelectItem value="WEBPUSH">WEBPUSH</SelectItem>
-                  <SelectItem value="IOS">IOS</SelectItem>
-                  <SelectItem value="ANDROID">ANDROID</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-            <div>
-              <div className="text-sm mb-1">名前</div>
-              <Input
-                value={newDevName}
-                onChange={(e) => setNewDevName(e.target.value)}
-                placeholder="任意"
-              />
-            </div>
-            <div className="md:col-span-2">
-              <div className="text-sm mb-1">Payload(JSON)</div>
-              <Input
-                value={newDevPayload}
-                onChange={(e) => setNewDevPayload(e.target.value)}
-                placeholder='{"endpoint":"..."}'
-              />
-            </div>
-            <div className="flex items-center gap-2">
-              <Switch
-                checked={newDevEnabled}
-                onCheckedChange={setNewDevEnabled}
-                id="newDevEnabled"
-              />
-              <label htmlFor="newDevEnabled" className="text-sm">
-                有効
-              </label>
-            </div>
-            <div className="md:col-span-5 text-right">
-              <Button onClick={createDevice}>デバイス追加</Button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   async function submitCreate() {
     if (!newEmail.trim()) {
       toast({ variant: "destructive", title: "メールは必須です" });
@@ -607,101 +402,6 @@ export default function AdminUsers() {
     setDeleteHard(u.is_deleted);
     setDeleteConfirm("");
     setOpenDelete(true);
-  }
-
-  async function openNotifDialog(u: AUser) {
-    setNotifTarget(u);
-    try {
-      const d = await loadNotificationSettings(u.id);
-      setNotifEmail(d.adminUserNotificationSettings?.email_enabled ?? true);
-      setNotifPush(d.adminUserNotificationSettings?.webpush_enabled ?? false);
-      setTypeTask(d.adminUserNotificationTypePrefs?.TASK ?? true);
-      setTypeDayShift(d.adminUserNotificationTypePrefs?.DAYSHIFT ?? true);
-      setDevices(d.adminUserDevices || []);
-      setOpenNotif(true);
-    } catch (e: any) {
-      toast({
-        variant: "destructive",
-        title: "取得に失敗しました",
-        description: e?.message,
-      });
-    }
-  }
-
-  async function submitNotif() {
-    if (!notifTarget) return;
-    try {
-      // save channels (email/webpush)
-      await saveNotificationChannels(notifTarget.id, notifEmail, notifPush);
-      // save type prefs
-      await saveNotificationType(notifTarget.id, "TASK", typeTask);
-      await saveNotificationType(notifTarget.id, "DAYSHIFT", typeDayShift);
-      setOpenNotif(false);
-      toast({ title: "通知設定を更新しました" });
-    } catch (e: any) {
-      toast({
-        variant: "destructive",
-        title: "更新に失敗しました",
-        description: e?.message,
-      });
-    }
-  }
-
-  async function toggleDeviceEnabled(devId: number, enabled: boolean) {
-    try {
-      await updateDeviceEnabled(devId, enabled);
-      // refresh list
-      if (notifTarget) {
-        setDevices(await loadDevices(notifTarget.id));
-      }
-    } catch (e: any) {
-      toast({
-        variant: "destructive",
-        title: "更新に失敗しました",
-        description: e?.message,
-      });
-    }
-  }
-
-  async function deleteDevice(devId: number) {
-    try {
-      await deleteDeviceRequest(devId);
-      if (notifTarget) {
-        setDevices(await loadDevices(notifTarget.id));
-      }
-    } catch (e: any) {
-      toast({
-        variant: "destructive",
-        title: "削除に失敗しました",
-        description: e?.message,
-      });
-    }
-  }
-
-  async function createDevice() {
-    if (!notifTarget) return;
-    try {
-      await createDeviceRequest(notifTarget.id, {
-        platform: newDevPlatform,
-        name: newDevName || undefined,
-        payload: newDevPayload || undefined,
-        enabled: newDevEnabled,
-      });
-      // reset form
-      setNewDevPlatform("WEBPUSH");
-      setNewDevName("");
-      setNewDevPayload("");
-      setNewDevEnabled(true);
-      // refresh list
-      setDevices(await loadDevices(notifTarget.id));
-      toast({ title: "デバイスを追加しました" });
-    } catch (e: any) {
-      toast({
-        variant: "destructive",
-        title: "追加に失敗しました",
-        description: e?.message,
-      });
-    }
   }
 
   async function submitRestore() {
@@ -912,7 +612,7 @@ export default function AdminUsers() {
                   <TableCell className="text-right">
                     <DropdownMenu>
                       <DropdownMenuTrigger asChild>
-                        <Button size="icon" variant="ghost" aria-label="操作">
+                        <Button id={`admin-user-actions-${u.id}`} size="icon" variant="ghost" aria-label="操作">
                           <MoreVertical className="h-4 w-4" />
                         </Button>
                       </DropdownMenuTrigger>
@@ -920,7 +620,7 @@ export default function AdminUsers() {
                         <DropdownMenuItem onClick={() => openEditDialog(u)}>
                           編集
                         </DropdownMenuItem>
-                        <DropdownMenuItem onClick={() => openNotifDialog(u)}>
+                        <DropdownMenuItem onClick={() => setNotifTarget(u)}>
                           通知設定
                         </DropdownMenuItem>
                         {(() => {
@@ -1063,34 +763,13 @@ export default function AdminUsers() {
         </Dialog>
       )}
 
-      {/* Notification Settings: Responsive Drawer+Dialog */}
-      {isMobile ? (
-        <Drawer open={openNotif} onOpenChange={setOpenNotif}>
-          <DrawerContent onOpenAutoFocus={(e) => e.preventDefault()}>
-            <DrawerHeader className="text-left">
-              <DrawerTitle>通知設定</DrawerTitle>
-              <DrawerDescription>詳細設定とデバイス管理</DrawerDescription>
-            </DrawerHeader>
-            <div className="px-4 pb-4">
-              <NotifSettingsContent />
-            </div>
-            <DrawerFooter>
-              <Button onClick={submitNotif}>保存</Button>
-            </DrawerFooter>
-          </DrawerContent>
-        </Drawer>
-      ) : (
-        <Dialog open={openNotif} onOpenChange={setOpenNotif}>
-          <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
-            <DialogHeader>
-              <DialogTitle>通知設定</DialogTitle>
-            </DialogHeader>
-            <NotifSettingsContent />
-            <DialogFooter>
-              <Button onClick={submitNotif}>保存</Button>
-            </DialogFooter>
-          </DialogContent>
-        </Dialog>
+      {notifTarget && (
+        <AdminNotificationSettings
+          key={notifTarget.id}
+          user={notifTarget}
+          onClose={() => setNotifTarget(null)}
+          onCloseAutoFocus={() => document.getElementById(`admin-user-actions-${notifTarget.id}`)?.focus()}
+        />
       )}
 
       <Dialog

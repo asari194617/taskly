@@ -439,7 +439,7 @@ func (h *Handler) mutationFieldsAdminUsers() graphql.Fields {
 		},
 	}
 
-	// Set per-type preference (TASK or DAYSHIFT)
+	// Set per-type preference
 	fields["adminUserSetNotificationTypePref"] = &graphql.Field{
 		Type: graphql.Boolean,
 		Args: graphql.FieldConfigArgument{
@@ -456,14 +456,13 @@ func (h *Handler) mutationFieldsAdminUsers() graphql.Fields {
 				}
 				uid := uint(p.Args["user_id"].(int))
 				tp := strings.ToUpper(strings.TrimSpace(p.Args["notification_type"].(string)))
-				if tp != "TASK" && tp != "DAYSHIFT" {
+				if tp != "TASK" && tp != "TASK_MORNING" && tp != "TASK_EVENING" && tp != "DAYSHIFT" {
 					return false, fmt.Errorf("invalid type")
 				}
 				en := p.Args["enabled"].(bool)
 				var rec domain.NotificationTypePref
 				if err := h.db.Where("user_id = ? AND notification_type = ?", uid, tp).First(&rec).Error; errors.Is(err, gorm.ErrRecordNotFound) {
-					rec = domain.NotificationTypePref{UserID: uid, NotificationType: tp, IsEnabled: en}
-					if err := h.db.Create(&rec).Error; err != nil {
+					if err := h.db.Model(&domain.NotificationTypePref{}).Create(map[string]any{"user_id": uid, "notification_type": tp, "is_enabled": en}).Error; err != nil {
 						return false, fmt.Errorf("db")
 					}
 				} else if err != nil {
@@ -519,7 +518,16 @@ func (h *Handler) mutationFieldsAdminUsers() graphql.Fields {
 					enabled = v
 				}
 				rec := domain.NotificationDevice{UserID: uid, Platform: platform, Name: namePtr, Payload: payloadPtr, IsEnabled: enabled}
-				if err := h.db.Create(&rec).Error; err != nil {
+				if err := h.db.Transaction(func(tx *gorm.DB) error {
+					if err := tx.Create(&rec).Error; err != nil {
+						return err
+					}
+					// GORM applies the default true to a zero-valued boolean at creation.
+					if !enabled {
+						return tx.Model(&rec).Update("is_enabled", false).Error
+					}
+					return nil
+				}); err != nil {
 					return nil, fmt.Errorf("db")
 				}
 				h.recordAuditLog(&domain.Log{UserID: &u.ID, Action: fmt.Sprintf("admin.device.create:%d:%s", uid, platform)})
@@ -605,8 +613,8 @@ func (h *Handler) mutationFieldsAdminUsers() graphql.Fields {
 		Type: graphql.Boolean,
 		Args: graphql.FieldConfigArgument{
 			"user_id":         &graphql.ArgumentConfig{Type: graphql.NewNonNull(graphql.Int)},
-			"email_enabled":   &graphql.ArgumentConfig{Type: graphql.NewNonNull(graphql.Boolean)},
-			"webpush_enabled": &graphql.ArgumentConfig{Type: graphql.NewNonNull(graphql.Boolean)},
+			"email_enabled":   &graphql.ArgumentConfig{Type: graphql.Boolean},
+			"webpush_enabled": &graphql.ArgumentConfig{Type: graphql.Boolean},
 		},
 		Resolve: func(p graphql.ResolveParams) (any, error) {
 			h := h.withContext(p.Context)
@@ -616,34 +624,39 @@ func (h *Handler) mutationFieldsAdminUsers() graphql.Fields {
 					return false, err
 				}
 				uid := uint(p.Args["user_id"].(int))
-				em := p.Args["email_enabled"].(bool)
-				wp := p.Args["webpush_enabled"].(bool)
+				em, setEmail := p.Args["email_enabled"].(bool)
+				wp, setWebPush := p.Args["webpush_enabled"].(bool)
 				if err := h.db.Transaction(func(tx *gorm.DB) error {
-					// Upsert EMAIL device
-					var emDev domain.NotificationDevice
-					if err := tx.Where("user_id = ? AND platform = ?", uid, "EMAIL").First(&emDev).Error; err == nil {
-						if err := tx.Model(&domain.NotificationDevice{}).Where("id = ?", emDev.ID).Update("is_enabled", em).Error; err != nil {
+					if setEmail {
+						var count int64
+						if err := tx.Model(&domain.NotificationDevice{}).Where("user_id = ? AND platform = 'EMAIL'", uid).Count(&count).Error; err != nil {
 							return err
 						}
-					} else if errors.Is(err, gorm.ErrRecordNotFound) && em {
-						// create record only when enabling
-						rec := domain.NotificationDevice{UserID: uid, Platform: "EMAIL", IsEnabled: true}
-						if err := tx.Create(&rec).Error; err != nil {
+						if count == 0 {
+							// Explicit false must be persisted even when email was previously enabled by default.
+							if err := tx.Model(&domain.NotificationDevice{}).Create(map[string]any{"user_id": uid, "platform": "EMAIL", "is_enabled": em}).Error; err != nil {
+								return err
+							}
+						} else if err := tx.Model(&domain.NotificationDevice{}).Where("user_id = ? AND platform = 'EMAIL'", uid).Update("is_enabled", em).Error; err != nil {
 							return err
 						}
-					} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
-						return err
 					}
-					// A browser subscription is required to create a Web Push device.
-					// Apply the account-wide administrative setting to every existing device.
-					if err := tx.Model(&domain.NotificationDevice{}).Where("user_id = ? AND platform = 'WEBPUSH'", uid).Update("is_enabled", wp).Error; err != nil {
-						return err
+					if setWebPush {
+						// A browser subscription is required to create a Web Push device.
+						if err := tx.Model(&domain.NotificationDevice{}).Where("user_id = ? AND platform = 'WEBPUSH'", uid).Update("is_enabled", wp).Error; err != nil {
+							return err
+						}
 					}
 					return nil
 				}); err != nil {
 					return false, fmt.Errorf("db: %w", err)
 				}
-				h.recordAuditLog(&domain.Log{UserID: &u.ID, Action: fmt.Sprintf("admin.user.set_notifications:%d:%t:%t", uid, em, wp)})
+				if setEmail {
+					h.recordAuditLog(&domain.Log{UserID: &u.ID, Action: fmt.Sprintf("admin.user.set_notification_email:%d:%t", uid, em)})
+				}
+				if setWebPush {
+					h.recordAuditLog(&domain.Log{UserID: &u.ID, Action: fmt.Sprintf("admin.user.set_notification_webpush:%d:%t", uid, wp)})
+				}
 				return true, nil
 			}
 			return false, fmt.Errorf("context missing")

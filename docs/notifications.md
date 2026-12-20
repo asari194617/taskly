@@ -49,6 +49,7 @@
 ## フロントエンド
 
 - `apps/web/src/react/settings/Notifications.tsx`: 通知方法、通知種類、端末設定を表示します。
+- `apps/web/src/react/admin/NotificationSettings.tsx`: 管理者が指定ユーザーの配信方法と通知の種類を確認・変更します。Web Push は端末ごとに操作でき、メールや通知の種類を変更しても端末の有効状態は変わりません。変更は操作ごとに保存し、登録データの手動管理は詳細操作から行います。Web Push の利用には本人のブラウザーで購読登録が必要です。
 - 端末名は User-Agent から推定。
 
 サンプル:
@@ -57,6 +58,8 @@
 query GetUserNotifs($id: Int!) {
   adminUserNotificationTypePrefs(user_id: $id) {
     TASK
+    TASK_MORNING
+    TASK_EVENING
     DAYSHIFT
   }
   adminUserDevices(user_id: $id) {

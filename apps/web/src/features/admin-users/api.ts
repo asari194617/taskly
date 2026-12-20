@@ -72,20 +72,22 @@ export function setCustomRole(userId: number, role: string, enabled: boolean) {
 export function loadNotificationSettings(userId: number) {
   return gql<{
     adminUserNotificationSettings: { email_enabled: boolean; webpush_enabled: boolean };
-    adminUserNotificationTypePrefs: { TASK: boolean; DAYSHIFT: boolean };
+    adminUserNotificationTypePrefs: Record<NotificationType, boolean>;
     adminUserDevices: Device[];
   }>(`query($id:Int!){
     adminUserNotificationSettings(user_id:$id){ email_enabled webpush_enabled }
-    adminUserNotificationTypePrefs(user_id:$id){ TASK DAYSHIFT }
+    adminUserNotificationTypePrefs(user_id:$id){ TASK TASK_MORNING TASK_EVENING DAYSHIFT }
     adminUserDevices(user_id:$id){ id user_id platform name payload is_enabled created_at updated_at }
   }`, { id: userId });
 }
 
-export function saveNotificationChannels(userId: number, email: boolean, webpush: boolean) {
-  return gql(`mutation($id:Int!,$em:Boolean!,$wp:Boolean!){ adminUserSetNotificationSettings(user_id:$id, email_enabled:$em, webpush_enabled:$wp) }`, { id: userId, em: email, wp: webpush });
+export function saveNotificationChannels(userId: number, email?: boolean, webpush?: boolean) {
+  return gql(`mutation($id:Int!,$em:Boolean,$wp:Boolean){ adminUserSetNotificationSettings(user_id:$id, email_enabled:$em, webpush_enabled:$wp) }`, { id: userId, em: email, wp: webpush });
 }
 
-export function saveNotificationType(userId: number, type: "TASK" | "DAYSHIFT", enabled: boolean) {
+export type NotificationType = "TASK" | "TASK_MORNING" | "TASK_EVENING" | "DAYSHIFT";
+
+export function saveNotificationType(userId: number, type: NotificationType, enabled: boolean) {
   return gql(`mutation($id:Int!,$tp:String!,$en:Boolean!){ adminUserSetNotificationTypePref(user_id:$id, notification_type:$tp, enabled:$en) }`, { id: userId, tp: type, en: enabled });
 }
 

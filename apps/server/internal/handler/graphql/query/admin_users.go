@@ -31,7 +31,8 @@ func (h *Handler) QueryFieldsAdminUsers(t *gqlH.GqlTypes) graphql.Fields {
 					}
 					uid := uint(p.Args["user_id"].(int))
 					// Defaults
-					emailEnabled := true
+					emailEnabled := false
+					hasEmail := false
 					webpushEnabled := false
 					var latest *time.Time
 					var devs []domain.NotificationDevice
@@ -41,7 +42,8 @@ func (h *Handler) QueryFieldsAdminUsers(t *gqlH.GqlTypes) graphql.Fields {
 					for _, d := range devs {
 						switch strings.ToUpper(strings.TrimSpace(d.Platform)) {
 						case "EMAIL":
-							emailEnabled = d.IsEnabled
+							hasEmail = true
+							emailEnabled = emailEnabled || d.IsEnabled
 						case "WEBPUSH":
 							webpushEnabled = webpushEnabled || d.IsEnabled
 						}
@@ -54,7 +56,7 @@ func (h *Handler) QueryFieldsAdminUsers(t *gqlH.GqlTypes) graphql.Fields {
 					if latest != nil {
 						updated = latest.Format(time.RFC3339)
 					}
-					return map[string]any{"email_enabled": emailEnabled, "webpush_enabled": webpushEnabled, "updated_at": updated}, nil
+					return map[string]any{"email_enabled": !hasEmail || emailEnabled, "webpush_enabled": webpushEnabled, "updated_at": updated}, nil
 				}
 				return nil, fmt.Errorf("context missing")
 			},
@@ -154,7 +156,7 @@ func (h *Handler) QueryFieldsAdminUsers(t *gqlH.GqlTypes) graphql.Fields {
 					}
 					uid := uint(p.Args["user_id"].(int))
 					// defaults
-					prefs := map[string]bool{"TASK": true, "DAYSHIFT": true}
+					prefs := map[string]bool{"TASK": true, "TASK_MORNING": true, "TASK_EVENING": true, "DAYSHIFT": true}
 					var list []domain.NotificationTypePref
 					if err := h.db.Where("user_id = ?", uid).Find(&list).Error; err != nil {
 						return nil, err
@@ -163,7 +165,7 @@ func (h *Handler) QueryFieldsAdminUsers(t *gqlH.GqlTypes) graphql.Fields {
 						k := strings.ToUpper(strings.TrimSpace(it.NotificationType))
 						prefs[k] = it.IsEnabled
 					}
-					return map[string]any{"TASK": prefs["TASK"], "DAYSHIFT": prefs["DAYSHIFT"]}, nil
+					return prefs, nil
 				}
 				return nil, fmt.Errorf("context missing")
 			},
