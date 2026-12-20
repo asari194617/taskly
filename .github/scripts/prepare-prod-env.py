@@ -15,6 +15,7 @@ IMAGE_CDN_KEYS = ("TASK_IMAGE_CDN_URL", "TASK_IMAGE_CDN_SECRET")
 GUIDANCE_KEYS = ("NNCT_GUIDANCE_EVENT_ID", "NNCT_GUIDANCE_TASK_BINDINGS")
 GUIDANCE_PREFIX = "DEPLOY_"
 MCP_PARENT_KEY = "NNCT_GUIDANCE_MCP_PARENT_RESOURCE"
+MCP_RESOURCE_KEYS = (MCP_PARENT_KEY, "MCP_OAUTH_RESOURCE")
 TASK_KEY = re.compile(r"^(?:assigned-visit|visit-survey)-[1-9][0-9]?$")
 EVENT_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
 
@@ -95,8 +96,8 @@ def guidance_values():
     return values
 
 
-def mcp_parent_values():
-    name = GUIDANCE_PREFIX + MCP_PARENT_KEY
+def mcp_resource_value(key):
+    name = GUIDANCE_PREFIX + key
     raw = os.environ.get(name, "")
     if raw == "":
         return {}
@@ -131,14 +132,15 @@ def mcp_parent_values():
         or resource.geturl() != raw
     ):
         raise SystemExit(invalid)
-    return {MCP_PARENT_KEY: raw}
+    return {key: raw}
 
 
 def main():
     values = dedicated_values(STORAGE_KEYS, "TASK_IMAGES_")
     values.update(image_optimization_values())
     values.update(guidance_values())
-    values.update(mcp_parent_values())
+    for key in MCP_RESOURCE_KEYS:
+        values.update(mcp_resource_value(key))
     if not values:
         return  # Existing PROD_ENV can already contain these settings.
     original = os.environ.get("PROD_ENV", "")

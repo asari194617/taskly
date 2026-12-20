@@ -248,6 +248,18 @@ class PrepareProdEnvTest(unittest.TestCase):
         self.assertIn("AIRFLOW_META_PASSWORD=keep-this-secret\n", merged)
         self.assertIn("NNCT_GUIDANCE_MCP_PARENT_RESOURCE=https://api.guidance.example.test:8443/mcp\n", merged)
 
+    def test_taskly_mcp_oauth_resource_is_independent_and_validated(self):
+        self.env = {
+            "PROD_ENV": "EXISTING_SECRET=keep-this-secret\nMCP_OAUTH_RESOURCE=old\n",
+            "GITHUB_ENV": str(self.output),
+            "DEPLOY_MCP_OAUTH_RESOURCE": "https://mcp.taskly.example.test/mcp",
+        }
+        self.run_prepare()
+        self.assertEqual(self.merged(), "EXISTING_SECRET=keep-this-secret\nMCP_OAUTH_RESOURCE=https://mcp.taskly.example.test/mcp\n")
+        self.env["DEPLOY_MCP_OAUTH_RESOURCE"] = "http://mcp.taskly.example.test/mcp"
+        with self.assertRaisesRegex(SystemExit, "canonical HTTPS resource"):
+            self.run_prepare()
+
     def test_mcp_parent_rejects_invalid_or_interpolated_urls_without_echoing_values(self):
         self.env = {"PROD_ENV": "EXISTING_SECRET=keep-this-secret\n", "GITHUB_ENV": str(self.output)}
         invalid = [
