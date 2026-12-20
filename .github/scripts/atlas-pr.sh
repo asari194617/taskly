@@ -16,9 +16,11 @@ command=${1:?Expected plan or apply}
 [[ ${ATLAS_SSH_HOST:-} =~ ^[A-Za-z0-9][A-Za-z0-9.-]*$ &&
    ${ATLAS_SSH_USER:-} =~ ^[A-Za-z_][A-Za-z0-9_-]*$ &&
    ${ATLAS_SSH_PORT:-} =~ ^[1-9][0-9]{0,4}$ && "$ATLAS_SSH_PORT" -le 65535 &&
-   ${ATLAS_SSH_HOST_KEY:-} =~ ^ssh-ed25519[[:blank:]][A-Za-z0-9+/]+={0,2}$ &&
+   ${ATLAS_SSH_HOST_KEY:-} =~ ^(ssh-ed25519|ssh-mldsa44-ed25519)[[:blank:]][A-Za-z0-9+/]+={0,2}$ &&
    -n ${ATLAS_SSH_PLAN_KEY:-} ]] || fail 'Configure the Atlas SSH access in the GitHub Environment.'
+host_key_algorithm=${ATLAS_SSH_HOST_KEY%%[[:blank:]]*}
 printf 'taskly-atlas %s\n' "$ATLAS_SSH_HOST_KEY" > "$temp/known_hosts"
+ssh-keygen -lf "$temp/known_hosts" >/dev/null || fail 'Invalid Atlas SSH host key.'
 printf '%s\n' "$ATLAS_SSH_PLAN_KEY" > "$temp/ssh-plan"
 if [[ $command == apply ]]; then
   [[ -n ${ATLAS_SSH_APPLY_KEY:-} ]] || fail 'Configure the Atlas apply SSH key.'
@@ -30,7 +32,7 @@ ssh_atlas() {
   local role=$1
   ssh -F /dev/null -T -i "$temp/ssh-$role" -p "$ATLAS_SSH_PORT" \
     -o BatchMode=yes -o IdentitiesOnly=yes -o IdentityAgent=none \
-    -o StrictHostKeyChecking=yes -o HostKeyAlias=taskly-atlas -o HostKeyAlgorithms=ssh-ed25519 \
+    -o StrictHostKeyChecking=yes -o HostKeyAlias=taskly-atlas -o "HostKeyAlgorithms=$host_key_algorithm" \
     -o UserKnownHostsFile="$temp/known_hosts" -o GlobalKnownHostsFile=/dev/null \
     -o ConnectTimeout=15 -o ServerAliveInterval=15 -o ServerAliveCountMax=3 \
     "$ATLAS_SSH_USER@$ATLAS_SSH_HOST"

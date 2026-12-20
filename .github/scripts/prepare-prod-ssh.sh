@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 set -euo pipefail
 : "${PROD_HOST:?}" "${PROD_SSH_PORT:?}" "${PROD_SSH_KEY:?}" "${PROD_SSH_HOST_KEY:?}" "${GITHUB_ENV:?}"
-if [[ ! "$PROD_SSH_HOST_KEY" =~ ^ssh-ed25519[[:blank:]][A-Za-z0-9+/]+={0,2}$ ]]; then
-  echo 'PROD_SSH_HOST_KEY must contain one ssh-ed25519 public key without a comment' >&2
+if [[ ! "$PROD_SSH_HOST_KEY" =~ ^(ssh-ed25519|ssh-mldsa44-ed25519)[[:blank:]][A-Za-z0-9+/]+={0,2}$ ]]; then
+  echo 'PROD_SSH_HOST_KEY must contain one Ed25519 or ML-DSA-44 + Ed25519 public key without a comment' >&2
   exit 1
 fi
 
@@ -14,10 +14,11 @@ if ! ssh-keygen -lf "$ssh_directory/taskly-production-known-hosts" >/dev/null; t
   echo 'Invalid production SSH host key' >&2
   exit 1
 fi
-cat > "$ssh_directory/config" <<'CONFIG'
+host_key_algorithm=${PROD_SSH_HOST_KEY%%[[:blank:]]*}
+cat > "$ssh_directory/config" <<CONFIG
 Host *
   HostKeyAlias taskly-production
-  HostKeyAlgorithms ssh-ed25519
+  HostKeyAlgorithms $host_key_algorithm
   UserKnownHostsFile ~/.ssh/taskly-production-known-hosts
   GlobalKnownHostsFile /dev/null
   StrictHostKeyChecking yes
