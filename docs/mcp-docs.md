@@ -50,7 +50,7 @@ MCP クライアントの URL は `http://localhost:3066/mcp` です。既存の
 ## OAuth の設定と本番配備
 
 1. taskly-auth に Taskly 専用 OAuth クライアントの実装を配備します。`OAUTH_TASKLY_MCP_RESOURCE` に公開 MCP URL、`OAUTH_TASKLY_MCP_REDIRECT_URI` に ChatGPT 管理画面が表示する正確な callback URL を設定します。
-2. Taskly の API・MCP に共通の `.env` で `MCP_OAUTH_RESOURCE=https://mcp.taskly.iy0306.com/mcp` を設定します。既存の `AUTH_ISSUER`、`AUTH_CLIENT_ID`、`AUTH_CLIENT_SECRET` を使います。OAuth 設定を空のままにすると MCP トークンのみ利用できます。
+2. Taskly の API・MCP に共通の `.env` で `MCP_OAUTH_RESOURCE=https://mcp.taskly.iy0306.com/mcp` を設定します。本番 CI では GitHub Actions 変数 `MCP_OAUTH_RESOURCE` に同じ URL を登録します。ワークフローは HTTPS の canonical `/mcp` URL を検証して API と MCP の環境設定へ反映します。既存の `AUTH_ISSUER`、`AUTH_CLIENT_ID`、`AUTH_CLIENT_SECRET` を使います。OAuth 設定を空のままにすると MCP トークンのみ利用できます。
 3. ChatGPT のカスタム MCP プラグインの URL を `https://mcp.taskly.iy0306.com/mcp`、認証方式を OAuth、固定公開クライアント ID を `taskly-mcp-chatgpt` として設定します。認可は PKCE S256 と `taskly:mcp` scope を使用します。
 4. 入口の HTTPS リバースプロキシが `/mcp`、`/.well-known/oauth-protected-resource` と `/.well-known/oauth-protected-resource/mcp`、既存の REST・healthcheck を MCP へ転送することを確認します。ホスト TCP `3066` は loopback のみに公開し、Authorization を転送します。認証情報をアクセスログに記録しないでください。
 5. 公開 `/readyz`、OAuth メタデータ、未認証の `/mcp` の HTTP 401 と `WWW-Authenticate`、実際のログイン・ツール呼び出しを確認します。
