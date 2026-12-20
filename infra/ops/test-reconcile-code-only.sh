@@ -22,7 +22,8 @@ cat > "$temp/bin/docker" <<'MOCK'
 set -euo pipefail
 printf '%s\n' "$*" >> "$MOCK_CALLS"
 case "$1 $2" in
- 'compose ps') printf '%s\n' "${*: -1}" ;;
+ 'compose ps')
+   if [[ ${*: -1} != grafana ]]; then printf '%s\n' "${*: -1}"; fi ;;
  'compose exec')
    if [[ $* == *mysqldump* && $4 == db ]]; then cat "$MOCK_SCHEMA"
    elif [[ $* == *'dags details'* ]]; then printf 'is_paused %s\n' "${MOCK_PAUSED:-False}"
@@ -35,7 +36,7 @@ case "$1 $2" in
     '{{.State.Status}}') printf 'running\n' ;;
     *)
       if [[ $3 == *'{{.State.Status}}'* ]]; then
-        case "$4" in prometheus|alertmanager|blackbox|grafana) echo 'running missing' ;; *) echo "running ${MOCK_HEALTH:-healthy}" ;; esac
+        case "$4" in prometheus|alertmanager|blackbox) echo 'running missing' ;; *) echo "running ${MOCK_HEALTH:-healthy}" ;; esac
       else echo "${MOCK_HEALTH:-healthy}"; fi ;;
    esac ;;
  *) exit 91 ;;
@@ -43,7 +44,8 @@ esac
 MOCK
 cat > "$temp/bin/curl" <<'MOCK'
 #!/usr/bin/env bash
-if [[ $* == *write-out* ]]; then printf 200
+if [[ $* == *3067/api/health* ]]; then exit 7
+elif [[ $* == *write-out* ]]; then printf 200
 elif [[ $* == *3064/metrics* ]]; then printf 'go_goroutines\ntaskly_http_requests_total\ntaskly_integration_jobs\ntaskly_notification_deliveries\n'
 else printf '{"metadatabase":{"status":"healthy"},"scheduler":{"status":"healthy"},"dag_processor":{"status":"healthy"}}'; fi
 MOCK

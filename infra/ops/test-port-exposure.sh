@@ -7,7 +7,13 @@ PROD_COMPOSE_FILE="$PROJECT_ROOT/infra/docker-compose.prod.yml"
 tmp=$(mktemp)
 trap 'rm -f "$tmp"' EXIT
 
-docker compose --env-file "$PROJECT_ROOT/.env.example" --file "$COMPOSE_FILE" --file "$PROD_COMPOSE_FILE" config --format json >"$tmp"
+compose=(docker compose --env-file "$PROJECT_ROOT/.env.example" --file "$COMPOSE_FILE" --file "$PROD_COMPOSE_FILE")
+COMPOSE_PROFILES='' "${compose[@]}" config --format json >"$tmp"
+jq -e '.services | (has("grafana") | not) and has("prometheus") and has("alertmanager") and has("blackbox")' "$tmp" >/dev/null
+
+# Include the on-demand dashboard in the port exposure checks.
+"${compose[@]}" --profile grafana config --format json >"$tmp"
+jq -e '.services.grafana.restart == "no"' "$tmp" >/dev/null
 
 # Datastores and gRPC workers must only be reachable on the Compose network.
 jq -e '

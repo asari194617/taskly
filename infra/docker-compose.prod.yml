@@ -106,7 +106,8 @@ services:
 
   grafana:
     image: grafana/grafana:12.4.17
-    restart: unless-stopped
+    profiles: ["grafana"]
+    restart: "no"
     mem_limit: 192m
     environment:
       GOMEMLIMIT: 144MiB

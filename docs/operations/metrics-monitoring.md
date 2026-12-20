@@ -1,6 +1,6 @@
 # メトリクスと監視
 
-本番環境では基本の Compose ファイルに `infra/docker-compose.prod.yml` を重ね、Prometheus、Alertmanager、Blackbox Exporter、Grafana を起動します。メトリクス定義、スクレイプ対象、アラートのしきい値、ダッシュボードは `infra/monitoring/` にあります。基本の開発構成ではこれらのサービスを起動しません。
+本番環境では基本の Compose ファイルに `infra/docker-compose.prod.yml` を重ね、Prometheus、Alertmanager、Blackbox Exporter を起動します。Grafana は必要なときだけ手動で起動します。メトリクス定義、スクレイプ対象、アラートのしきい値、ダッシュボードは `infra/monitoring/` にあります。基本の開発構成ではこれらのサービスを起動しません。
 
 ## 収集とアクセス
 
@@ -16,6 +16,16 @@ Prometheus は 30 秒ごとにメトリクスを取得します。
 本番スケジューラーのコマンドは `airflow db migrate` を実行し、バックグラウンドで `airflow_exporter.py` を起動してからスケジューラーを起動します。エクスポーターは Airflow のメタデータとアプリケーションのメトリクスを取得し、収集に失敗すると HTTP 503 を返します。スケジューラーが正常でもメトリクスが取得できない場合は、エクスポーターを調査してください。
 
 API・MCP の Blackbox プローブは **生存状態** を確認します。Compose とデプロイは依存サービスを含む **準備状態** を確認します。障害時は[準備状態の確認手順](readiness.md)に従い、両方を調べてください。生存確認に成功しても、MySQL や Redis が動作しているとは限りません。
+
+Grafana の起動中にメモリとディスク I/O が逼迫し、公開 API の応答が遅くなった事例があります。通常のデプロイとホスト再起動時は Grafana を起動しません。リソースに余裕がある場合に限り、本番ホストの `infra/` で次の手順を実行します。API の応答が遅くなった場合や確認を終えたときは Grafana を停止してください。
+
+```bash
+export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+docker compose --profile grafana up -d --no-deps grafana
+curl --fail --max-time 5 http://127.0.0.1:3067/api/health
+# 確認後
+docker compose --profile grafana stop grafana
+```
 
 ダッシュボードとクエリのインターフェースはホストのループバックにバインドします。本番ホストに SSH でアクセスできる運用担当者は以下のように接続します。
 
@@ -40,7 +50,7 @@ Alertmanager はアラート名、インスタンス、DAG でグループ化し
 4. 通知や Airflow のジョブが失敗した場合は、タスクログと最後に成功した実行を確認します。介入時は[復旧手順](recovery-drill.md)を参照します。
 5. 対象サービスとメトリクス収集の両方が復旧したことを確認します。
 
-`infra/ops/install-user-cron.sh` が設定するホストの crontab は、Prometheus とは独立して毎分 `monitoring-watchdog.sh` を実行します。このスクリプトは Prometheus と Alertmanager の準備状態およびスクレイプのサンプル数を確認します。保存した状態が変化したときだけ、`MONITORING_ALERT_WEBHOOK_URL` またはルートの `.env` の `DISCORD_WEBHOOK_URL` を使って Discord に通知します。個々のアラートのルーティングや実配信は確認しないため、監視サービスがすべて停止した場合はホストの cron と syslog を確認してください。
+`infra/ops/install-user-cron.sh` が設定するホストの crontab は、Prometheus とは独立して毎分 `monitoring-watchdog.sh` を実行します。`flock -n` が前回の実行中は起動をスキップし、`timeout` が 45 秒で終了を要求して 5 秒後に残ったプロセスを強制終了します。このスクリプトは Prometheus と Alertmanager の準備状態およびスクレイプのサンプル数を確認します。保存した状態が変化したときだけ、`MONITORING_ALERT_WEBHOOK_URL` またはルートの `.env` の `DISCORD_WEBHOOK_URL` を使って Discord に通知します。個々のアラートのルーティングや実配信は確認しないため、監視サービスがすべて停止した場合はホストの cron と syslog を確認してください。
 
 ## 設定の検証
 
