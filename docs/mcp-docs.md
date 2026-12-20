@@ -24,12 +24,18 @@ Bearer ヘッダーを指定できるクライアントでは、Web UI の **設
 
 ## 提供ツール
 
-- `tasks_list`: `{ limit?, offset?, search? }`
+- `tasks_list`: `{ limit?, offset?, search?, scope? }`
 - `tasks_create`: `{ title, subject_id, deadline, description?, type?, is_require_hand_in?, is_self_check_required?, is_completion_disabled?, deadline_since?, deadline_until? }`
 - `tasks_update`: `{ id, patch }`
 - `tasks_delete`: `{ id }`
 - `user_get`: `{ id }`
 - `user_update`: `{ id, patch: { display_name?, notification_lang? } }`（本人のみ。`notification_lang` は `ja` または `en`）
+
+`tasks_list` は課題のタイトル・説明・科目 ID と日英の科目名 (`subject_name_ja` / `subject_name_en`)、種別、提出・自己採点・完了入力の設定、期限と時限、登録者 ID、登録・更新日時、添付画像のキーと閲覧 URL を返します。画像の閲覧 URL は発行から15分間有効です。
+
+- `scope: "all"` を指定すると、他のユーザーが登録した公開課題も含めて取得できます。省略時または `scope: "own"` の場合は本人が登録した課題を返します。いずれも非表示課題は除外され、期限を問わず ID の降順で取得できます（最大500件ずつ）。
+- 各課題の `is_completed` と `completed_at` は認証された本人の完了状況と完了日時です。未完了または完了入力が無効な課題では `false` と `null` が返ります。
+- 例えば、自分の未完了課題を確認するには `tasks_list` を `{ "scope": "all" }` で呼び出し、`is_completed` と `is_completion_disabled` を確認してください。
 
 `AUTH_PROFILE_EXTERNAL=1` の環境では表示名は taskly-auth で変更します。
 MCP からの表示名更新は HTTP 409 になり、通知言語の更新は利用できます。

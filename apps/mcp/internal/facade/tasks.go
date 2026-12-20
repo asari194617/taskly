@@ -15,6 +15,10 @@ var taskFields = map[string]string{
 	"is_completion_disabled": "IsCompletionDisabled", "deadline": "Deadline",
 	"deadline_since": "DeadlineSince", "deadline_until": "DeadlineUntil",
 	"created_at": "CreatedAt", "updated_at": "UpdatedAt",
+	"subject_name_ja": "subject_name_ja", "subject_name_en": "subject_name_en",
+	"is_completed": "is_completed", "completed_at": "completed_at",
+	"image_url": "image_url", "image_keys": "image_keys", "image_urls": "image_urls",
+	"is_hidden": "IsHidden",
 }
 
 const taskUnavailable = "task API unavailable"
@@ -36,6 +40,13 @@ func (s server) listTasks(w http.ResponseWriter, r *http.Request, user identity)
 	}
 	if search := input.Get("q"); search != "" {
 		query.Set("q", search)
+	}
+	if scope := input.Get("scope"); scope != "" {
+		if scope != "own" && scope != "all" {
+			writeError(w, http.StatusBadRequest, "invalid scope")
+			return
+		}
+		query.Set("scope", scope)
 	}
 
 	data, ok := s.forward(w, r, user, &url.URL{Path: "/tasks", RawQuery: query.Encode()}, nil, http.StatusOK, taskUnavailable)

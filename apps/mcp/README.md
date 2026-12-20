@@ -23,13 +23,13 @@ HTTP プロセスは、認証や DB クエリを行う前に、直接接続す�
 
 `PATCH /users/:id` で更新できるのは、トークン所有者の `display_name` と `notification_lang`（`ja` または `en`）です。Go API がリクエストを検証して適用します。`AUTH_PROFILE_EXTERNAL=1` の場合、表示名の更新は HTTP 409 を返すため、taskly-auth で変更してください。通知言語は引き続き変更できます。アカウント削除、登録、ポリシーへの同意は `user_update` では変更できません。
 
-サーバーは受け取ったトークンの SHA-256 ハッシュを計算し、`mcps.hashed_token` と照合します。トークンは Web 画面の **設定 > MCP** から発行できます。課題の操作と通知は Go API が処理します。操作はトークン所有者の範囲に限り、メイン API の課題権限に従います。課題を削除できるのは、削除権限を明示的に付与されたユーザーか、管理者・マネージャーです。非表示の課題はこの API に公開しません。
+サーバーは受け取ったトークンの SHA-256 ハッシュを計算し、`mcps.hashed_token` と照合します。トークンは Web 画面の **設定 > MCP** から発行できます。課題の操作と通知は Go API が処理します。`GET /tasks` は既定で本人が登録した課題を返し、`scope=all` では他のユーザーが登録した公開課題も取得できます。各課題には日英の科目名と画像情報、本人の完了状況 (`is_completed`, `completed_at`) が含まれます。更新・削除は本人が登録した課題に限り、メイン API の課題権限に従います。課題を削除できるのは、削除権限を明示的に付与されたユーザーか、管理者・マネージャーです。非表示の課題はこの API に公開しません。
 
 ```bash
 curl -fsS http://localhost:3066/healthz
 curl -fsS http://localhost:3066/readyz
 curl -fsS -H "X-MCP-Token: $TASKLY_MCP_TOKEN" \
-  http://localhost:3066/tasks
+  'http://localhost:3066/tasks?scope=all'
 ```
 
 `/healthz` はプロセスが応答することを確認します。`/readyz` は短いタイムアウトで MySQL にクエリを実行し、Go API の `/readyz` にも HTTP で接続します。どちらかに失敗すると HTTP 503 を返します。Compose とデプロイの検証には `/readyz` を使います。依存サービスに障害がある場合はコンテナを異常と判定しますが、生存確認のエンドポイントを使った再起動は行いません。

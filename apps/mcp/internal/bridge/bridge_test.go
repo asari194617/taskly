@@ -71,8 +71,8 @@ func TestBridge(t *testing.T) {
 		body, _ := io.ReadAll(r.Body)
 		w.Header().Set("Content-Type", "application/json; charset=utf-8")
 		switch r.Method + " " + r.URL.RequestURI() {
-		case "GET /mcp/tasks?limit=1&q=integration+%26+report":
-			fmt.Fprint(w, `[{ "id": 42, "title": "MCP integration test" }]`)
+		case "GET /mcp/tasks?limit=1&q=integration+%26+report&scope=all":
+			fmt.Fprint(w, `[{ "id": 42, "title": "MCP integration test", "subject_name_ja": "数学", "is_completed": false }]`)
 		case "POST /mcp/tasks":
 			if string(body) != `{"is_completion_disabled":true,"title":"new"}` {
 				t.Errorf("unexpected create body %s", body)
@@ -120,7 +120,8 @@ func TestBridge(t *testing.T) {
 		want string
 		fail bool
 	}{
-		{"tasks_list", map[string]any{"limit": 1, "search": "integration & report"}, `[{"id":42,"title":"MCP integration test"}]`, false},
+		{"tasks_list", map[string]any{"limit": 1, "search": "integration & report", "scope": "all"}, `[{"id":42,"title":"MCP integration test","subject_name_ja":"数学","is_completed":false}]`, false},
+		{"tasks_list", map[string]any{"scope": "invalid"}, "invalid scope", true},
 		{"tasks_create", map[string]any{"title": "new", "is_completion_disabled": true}, `{"id":42}`, false},
 		{"tasks_update", map[string]any{"id": 42, "patch": map[string]any{"deadline": nil, "is_require_hand_in": false}}, `{"ok":true}`, false},
 		{"tasks_delete", map[string]any{"id": 42}, `HTTP 403 Forbidden: {"error":"forbidden"}`, true},
