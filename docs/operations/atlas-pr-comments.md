@@ -15,8 +15,8 @@ Artifact の保持期間は 3 日です。PR のコミット、`main`、接続�
 
 ## GitHub Environments の設定
 
-`atlas-plan` と `atlas-apply` を作り、ブランチポリシーを `main` に限定します。両方に同じ `ATLAS_PLAN_KEY`、`ATLAS_SSH_HOST`、`ATLAS_SSH_HOST_KEY`、`ATLAS_SSH_PLAN_KEY` を登録します。変数 `ATLAS_SSH_USER` を SSH ユーザー名に設定します。`ATLAS_SSH_PORT` の既定値は `22` です。`atlas-apply` にだけ `ATLAS_SSH_APPLY_KEY` を登録します。
+`atlas-plan` と `atlas-apply` を作り、ブランチポリシーを `main` に限定します。両方に同じ `ATLAS_PLAN_KEY`、`ATLAS_SSH_HOST_KEY`、`ATLAS_SSH_PLAN_KEY` を登録します。変数 `ATLAS_SSH_USER` を SSH ユーザー名に設定します。`ATLAS_SSH_PORT` の既定値は `22` です。`atlas-apply` にだけ `ATLAS_SSH_APPLY_KEY` を登録します。
 
 SSH サーバーの `authorized_keys` では、各専用鍵に `restrict,command="timeout --kill-after=5 600 bash <workdir>/infra/ops/deploy-state.sh <atlas-plan|atlas-apply> <workdir>"` を設定します。公開鍵ごとに `atlas-plan` または `atlas-apply` の一方を指定します。両方の鍵でサーバーの同じデプロイディレクトリを使います。`ATLAS_SSH_HOST_KEY` は信頼できる経路で確認した ML-DSA-44 + Ed25519 ホスト公開鍵の、鍵種別と鍵データの部分です。
 
-GitHub-hosted runner は SSH で行データを含まないスキーマのスナップショットを取得し、使い捨ての MySQL 8.4 に読み込みます。Atlas で SQL を計画し、使い捨て DB に適用して適用後のダイジェストを計算します。本番側は適用前後のスキーマダイジェストを検証し、変更したスキーマソースのハッシュを `.atlas-schema-release` に記録します。通常デプロイと Atlas は同じ Actions 同時実行グループを使います。
+GitHub-hosted runner は [本番 SSH と共通の OIDC・Tailscale 設定](../initial-settings.md#本番デプロイ)（`MIRAI_TAILNET_HOST`、`TS_OAUTH_CLIENT_ID`、`TS_AUDIENCE`）で一時参加し、SSH で行データを含まないスキーマのスナップショットを取得し、使い捨ての MySQL 8.4 に読み込みます。Atlas で SQL を計画し、使い捨て DB に適用して適用後のダイジェストを計算します。本番側は適用前後のスキーマダイジェストを検証し、変更したスキーマソースのハッシュを `.atlas-schema-release` に記録します。通常デプロイと Atlas は同じ Actions 同時実行グループを使います。

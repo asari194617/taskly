@@ -27,11 +27,12 @@
 
 ワークフロー: `.github/workflows/deploy-prod.yml`
 
-SSH を使う本番ジョブには、GitHub の `production` environment に以下の
+SSH を使う本番ジョブは、GitHub OIDC で Tailscale に一時参加し、`tag:mirai-deploy` から本番の OpenSSH (TCP/22) へ接続します。リポジトリ変数に `MIRAI_TAILNET_HOST`（本番の Tailscale IP または MagicDNS 名）、`TS_OAUTH_CLIENT_ID`、`TS_AUDIENCE` を登録します。Tailscale 側の OIDC 信頼条件はこのリポジトリの保護された `main` と対象 Environment に限定し、認証キー発行権限と上記タグだけを許可します。
+
+GitHub の `production` environment に以下の
 Secrets を設定します。environment のデプロイ許可は `main` ブランチに限定し、
 1分の待機時間と管理者によるバイパスの禁止を設定します。
 
-- `PROD_HOST`: GitHub-hosted runner から到達できる本番 SSH ホスト名または IP
 - `PROD_USER`: Docker とユーザー crontab を操作できる SSH ユーザー
 - `PROD_SSH_KEY`: デプロイ用の OpenSSH 形式の秘密鍵
 - `PROD_SSH_HOST_KEY`: 本番 SSH サーバーの ML-DSA-44 + Ed25519 ホスト公開鍵（`ssh-mldsa44-ed25519 <base64>` の1行、コメント省略）
