@@ -15,7 +15,7 @@ import (
 )
 
 func (h *Handler) RegisterPushRoutes(router fiber.Router, mw *mw.Middleware) {
-	// Web Push subscription endpoints (no push send yet)
+	// Web Push subscription endpoints
 	router.Post("/subscribe", mw.AuthRequired, func(c *fiber.Ctx) error {
 		u := c.Locals("user").(*domain.User)
 		var body struct{ Endpoint, P256dh, Auth string }
@@ -62,12 +62,7 @@ func (h *Handler) RegisterPushRoutes(router fiber.Router, mw *mw.Middleware) {
 			return c.Status(400).JSON(fiber.Map{"error": "invalid body"})
 		}
 		if strings.TrimSpace(body.Endpoint) != "" {
-			if err := h.db.Transaction(func(tx *gorm.DB) error {
-				if err := tx.Where("user_id = ? AND endpoint = ?", u.ID, body.Endpoint).Delete(&domain.WebPushSubscription{}).Error; err != nil {
-					return err
-				}
-				return tx.Model(&domain.NotificationDevice{}).Where("user_id = ? AND platform = 'WEBPUSH' AND JSON_UNQUOTE(payload) = ?", u.ID, body.Endpoint).Update("is_enabled", false).Error
-			}); err != nil {
+			if err := removePushSubscription(h.db, u.ID, body.Endpoint); err != nil {
 				return c.Status(500).JSON(fiber.Map{"error": "db"})
 			}
 		}
@@ -78,7 +73,8 @@ func (h *Handler) RegisterPushRoutes(router fiber.Router, mw *mw.Middleware) {
 	router.Get("/devices", mw.AuthRequired, func(c *fiber.Ctx) error {
 		u := c.Locals("user").(*domain.User)
 		var devs []domain.NotificationDevice
-		if err := h.db.Where("user_id = ? AND platform = 'WEBPUSH'", u.ID).Order("id DESC").Find(&devs).Error; err != nil {
+		if err := h.db.Where("user_id = ? AND platform = 'WEBPUSH'", u.ID).
+			Where(`EXISTS (SELECT 1 FROM web_push_subscriptions s WHERE s.user_id = notification_devices.user_id AND s.endpoint = JSON_UNQUOTE(notification_devices.payload))`).Order("id DESC").Find(&devs).Error; err != nil {
 			return c.Status(500).JSON(fiber.Map{"error": "db"})
 		}
 		out := make([]map[string]any, 0, len(devs))
@@ -99,11 +95,26 @@ func (h *Handler) RegisterPushRoutes(router fiber.Router, mw *mw.Middleware) {
 		if err := utils.ParseJSONStrict(c, &body); err != nil || body.IsEnabled == nil {
 			return c.Status(http.StatusBadRequest).JSON(fiber.Map{"error": "invalid json"})
 		}
-		res := h.db.Model(&domain.NotificationDevice{}).Where("id = ? AND user_id = ? AND platform = 'WEBPUSH'", c.Params("id"), u.ID).Update("is_enabled", *body.IsEnabled)
+		res := h.db.Model(&domain.NotificationDevice{}).Where("id = ? AND user_id = ? AND platform = 'WEBPUSH'", c.Params("id"), u.ID).
+			Where(`EXISTS (SELECT 1 FROM web_push_subscriptions s WHERE s.user_id = notification_devices.user_id AND s.endpoint = JSON_UNQUOTE(notification_devices.payload))`).Update("is_enabled", *body.IsEnabled)
 		if res.Error != nil || res.RowsAffected == 0 {
 			return c.Status(404).JSON(fiber.Map{"error": "not found"})
 		}
 		return c.SendStatus(204)
+	})
+
+	// This browser's subscription must exist on the server and be enabled.
+	router.Post("/status", mw.AuthRequired, func(c *fiber.Ctx) error {
+		u := c.Locals("user").(*domain.User)
+		var body struct{ Endpoint string }
+		if err := utils.ParseJSONStrict(c, &body); err != nil || body.Endpoint == "" {
+			return c.Status(400).JSON(fiber.Map{"error": "invalid body"})
+		}
+		var count int64
+		if err := enabledPushSubscriptions(h.db, u.ID).Where("endpoint = ?", body.Endpoint).Count(&count).Error; err != nil {
+			return c.Status(500).JSON(fiber.Map{"error": "db"})
+		}
+		return c.JSON(fiber.Map{"enabled": count > 0})
 	})
 
 	router.Get("/vapidPublicKey", func(c *fiber.Ctx) error {
@@ -115,7 +126,13 @@ func (h *Handler) RegisterPushRoutes(router fiber.Router, mw *mw.Middleware) {
 	})
 	router.Post("/test", mw.AuthRequired, func(c *fiber.Ctx) error {
 		u := c.Locals("user").(*domain.User)
-		sent, err := h.sendPushToUser(u.ID, map[string]any{
+		var body struct{ Endpoint string }
+		if len(c.Body()) > 0 {
+			if err := utils.ParseJSONStrict(c, &body); err != nil || body.Endpoint == "" {
+				return c.Status(400).JSON(fiber.Map{"error": "invalid body"})
+			}
+		}
+		sent, err := h.sendPushToUser(u.ID, body.Endpoint, map[string]any{
 			"title": "Taskly",
 			"body":  "プッシュ通知のテスト",
 			"data":  map[string]any{"url": "/home"},

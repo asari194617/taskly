@@ -23,6 +23,27 @@ import { applyNotificationSetting, saveNotificationSetting } from "@/features/no
 const apiBase =
   (import.meta as any).env.PUBLIC_API_URL || "http://localhost:3063";
 
+function supportsWebPush() {
+  return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window;
+}
+
+async function getPushRegistration() {
+  // Register directly on settings pages, including client-side navigation.
+  const registration = await navigator.serviceWorker.register("/sw.js", { updateViaCache: "none" });
+  if (registration.active) return registration;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return await Promise.race([
+      navigator.serviceWorker.ready,
+      new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(new Error("Service Worker registration timed out")), 10000);
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function NotificationSwitch({
   label,
   ...props
@@ -66,7 +87,9 @@ export default function SettingsNotifications() {
   const [isOpenWebPushModal, setIsOpenWebPushModal] = React.useState(false);
   const [emailOn, setEmailOn] = React.useState(true);
   const [pushOn, setPushOn] = React.useState(false);
-  const [loading, setLoading] = React.useState(false);
+  const [loading, setLoading] = React.useState(true);
+  const [supported, setSupported] = React.useState(true);
+  const [checking, setChecking] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [perm, setPerm] = React.useState<NotificationPermission>("default");
   const [typeTask, setTypeTask] = React.useState<boolean>(true);
@@ -104,7 +127,6 @@ export default function SettingsNotifications() {
         if (m.ok) {
           const j = await m.json();
           if (typeof j.email === "boolean") setEmailOn(j.email);
-          if (typeof j.webpush === "boolean") setPushOn(j.webpush);
         }
         // types
         const t = await webFetch(`${apiBase}/settings/notification-types`, {
@@ -121,37 +143,13 @@ export default function SettingsNotifications() {
       } catch {}
     })();
   }, [loadDevices]);
-  React.useEffect(() => {
-    setPerm(
-      typeof Notification !== "undefined" ? Notification.permission : "default"
-    );
-    let mounted = true;
-    (async () => {
-      try {
-        if (!("serviceWorker" in navigator)) return;
-        const reg = await navigator.serviceWorker.ready;
-        const sub = await reg.pushManager.getSubscription();
-        if (!mounted) return;
-        setPushOn(!!sub);
-        setPerm(
-          typeof Notification !== "undefined"
-            ? Notification.permission
-            : "default"
-        );
-      } catch {}
-    })();
-    return () => {
-      mounted = false;
-    };
-  }, []);
-
-  const fetchVapidKey = async (): Promise<string> => {
+  const fetchVapidKey = React.useCallback(async (): Promise<string> => {
     const res = await webFetch(`${apiBase}/push/vapidPublicKey`);
     if (!res.ok) throw new Error(dict.settingsNotifications.errorVapidFetch);
     const data = await res.json();
     if (!data?.publicKey) throw new Error(dict.settingsNotifications.errorVapidEmpty);
     return data.publicKey as string;
-  };
+  }, [dict.settingsNotifications.errorVapidFetch, dict.settingsNotifications.errorVapidEmpty]);
 
   React.useEffect(() => {
     // Warm the public key while the user reads the page. This keeps the click
@@ -161,13 +159,47 @@ export default function SettingsNotifications() {
       throw error;
     });
     void vapidKeyRef.current.catch(() => {});
-  }, []);
+  }, [fetchVapidKey]);
+
+  const refreshPushStatus = React.useCallback(async () => {
+    const available = supportsWebPush();
+    setSupported(available);
+    if (!available) {
+      setPushOn(false);
+      return;
+    }
+    setPerm(Notification.permission);
+    const reg = await getPushRegistration();
+    const sub = await reg.pushManager.getSubscription();
+    if (!sub || Notification.permission !== "granted") {
+      setPushOn(false);
+      return;
+    }
+    const vapid = await (vapidKeyRef.current || fetchVapidKey());
+    if (!applicationServerKeysMatch(sub, urlB64ToUint8Array(vapid))) {
+      setPushOn(false);
+      return;
+    }
+    const res = await webFetch(`${apiBase}/push/status`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ endpoint: sub.endpoint }),
+    });
+    if (!res.ok) throw new Error(dict.settingsNotifications.errorFetchSubs);
+    const result = await res.json();
+    setPushOn(result.enabled === true);
+  }, [dict.settingsNotifications.errorFetchSubs, fetchVapidKey]);
+
+  React.useEffect(() => {
+    refreshPushStatus().catch(() => {
+      setPushOn(false);
+    }).finally(() => setLoading(false));
+  }, [refreshPushStatus]);
+
 
   const subscribe = async () => {
     try {
-      if (!("serviceWorker" in navigator))
-        throw new Error(dict.settingsNotifications.errorSwUnsupported);
-      if (!("PushManager" in window))
+      if (!supportsWebPush())
         throw new Error(dict.settingsNotifications.errorPushUnsupported);
       let permission: NotificationPermission =
         typeof Notification !== "undefined"
@@ -183,7 +215,7 @@ export default function SettingsNotifications() {
         throw new Error(dict.settingsNotifications.errorNotAllowed);
 
       const [swReg, vapid] = await Promise.all([
-        navigator.serviceWorker.ready,
+        getPushRegistration(),
         vapidKeyRef.current || fetchVapidKey(),
       ]);
       const appServerKey = urlB64ToUint8Array(vapid);
@@ -194,35 +226,21 @@ export default function SettingsNotifications() {
       // every subscription made the setting fragile and could discard a
       // working subscription before the replacement succeeded.
       if (existing && !applicationServerKeysMatch(existing, appServerKey)) {
-        try {
-          await existing.unsubscribe();
-        } catch {}
+        const remove = await webFetch(`${apiBase}/push/unsubscribe`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ endpoint: existing.endpoint }),
+        });
+        if (!remove.ok) throw new Error(dict.settingsNotifications.errorServerRegister);
+        await existing.unsubscribe();
         sub = null;
       }
 
       if (!sub) {
-        try {
-          sub = await swReg.pushManager.subscribe({
-            userVisibleOnly: true,
-            applicationServerKey: appServerKey,
-          });
-        } catch (err: any) {
-          // Retry once after forcing unsubscribe, handles a stale browser key.
-          if (String(err?.name || err).includes("InvalidAccessError")) {
-            const stale = await swReg.pushManager.getSubscription();
-            if (stale) {
-              try {
-                await stale.unsubscribe();
-              } catch {}
-            }
-            sub = await swReg.pushManager.subscribe({
-              userVisibleOnly: true,
-              applicationServerKey: appServerKey,
-            });
-          } else {
-            throw err;
-          }
-        }
+        sub = await swReg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: appServerKey,
+        });
       }
       if (!sub) throw new Error("subscription failed");
       const key = sub.toJSON() as any;
@@ -254,7 +272,7 @@ export default function SettingsNotifications() {
 
   const unsubscribe = async () => {
     if (!("serviceWorker" in navigator)) return;
-    const reg = await navigator.serviceWorker.ready;
+    const reg = await getPushRegistration();
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
       const res = await webFetch(`${apiBase}/push/unsubscribe`, {
@@ -267,6 +285,7 @@ export default function SettingsNotifications() {
       });
       if (!res.ok)
         throw new Error(dict.settingsNotifications.errorServerRegister);
+      setPushOn(false);
       await sub.unsubscribe();
     }
     setPushOn(false);
@@ -326,6 +345,7 @@ export default function SettingsNotifications() {
   };
 
   const toggleDevice = async (id: number, next: boolean) => {
+    setLoading(true);
     try {
       const res = await webFetch(`${apiBase}/push/devices/${id}`, {
         method: "POST",
@@ -335,39 +355,40 @@ export default function SettingsNotifications() {
         },
         body: JSON.stringify({ is_enabled: next }),
       });
-      if (res.ok) {
-        setDevices((prev) =>
-          prev.map((d) => (d.id === id ? { ...d, is_enabled: next } : d))
-        );
-      }
-    } catch {}
+      if (!res.ok) throw new Error(dict.settingsNotifications.errorServerRegister);
+      await loadDevices();
+      await refreshPushStatus();
+    } catch (e: any) {
+      toast({ variant: "destructive", title: e.message || dict.settingsNotifications.errorGeneric });
+    } finally {
+      setLoading(false);
+    }
   };
 
   const testPush = async () => {
+    setChecking(true);
     try {
+      const reg = await getPushRegistration();
+      const sub = await reg.pushManager.getSubscription();
+      if (!sub) throw new Error(dict.settingsNotifications.testSentZeroHint);
       const res = await webFetch(`${apiBase}/push/test`, {
         method: "POST",
-        headers: {
-          "X-Client-Platform": "web",
-        },
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ endpoint: sub.endpoint }),
       });
       if (!res.ok) throw new Error(dict.settingsNotifications.errorTestSend);
-      const data = await res.json().catch(() => ({} as any));
-      const sent = typeof data?.sent === "number" ? data.sent : undefined;
-      if (typeof sent === "number") {
-        const templ = dict.settingsNotifications.testSent;
-        toast({ title: templ.replace("{n}", String(sent)) });
-        if (sent === 0) {
-          toast({ title: dict.settingsNotifications.testSentZeroHint });
-        }
-      } else {
-        toast({ title: dict.settingsNotifications.sendTest });
-      }
+      const data = await res.json();
+      if (data.sent !== 1) throw new Error(dict.settingsNotifications.testSentZeroHint);
+      toast({ title: dict.settingsNotifications.testSent.replace("{n}", "1") });
     } catch (e: any) {
       toast({
         variant: "destructive",
         title: e.message || dict.settingsNotifications.errorGeneric,
       });
+    } finally {
+      await refreshPushStatus().catch(() => setPushOn(false));
+      await loadDevices();
+      setChecking(false);
     }
   };
 
@@ -392,13 +413,15 @@ export default function SettingsNotifications() {
                 label={d.webPushLabel}
                 checked={pushOn}
                 onCheckedChange={togglePush}
-                disabled={loading || (perm === "denied" && !pushOn)}
+                disabled={loading || checking || !supported || perm === "denied"}
               />
               <div className="flex flex-wrap items-center justify-between gap-2 px-3 pb-3 sm:px-4">
+                <p className="text-sm text-muted-foreground">{d.currentBrowserDescription}</p>
+                {!supported && <p className="text-sm text-destructive">{d.unsupported}</p>}
                 {perm === "denied" && <p className="text-sm text-destructive">{d.blocked}</p>}
                 <Dialog open={isOpenWebPushModal} onOpenChange={setIsOpenWebPushModal}>
                   <DialogTrigger asChild>
-                    <Button variant="outline" className="min-h-11" disabled={!pushOn || perm === "denied"}>
+                    <Button variant="outline" className="min-h-11" disabled={loading}>
                       {d.deviceSettings}
                     </Button>
                   </DialogTrigger>
@@ -415,6 +438,7 @@ export default function SettingsNotifications() {
                             id={`notification-device-${device.id}`}
                             label={device.name || d.defaultDevice}
                             checked={!!device.is_enabled}
+                            disabled={loading || checking}
                             onCheckedChange={(value) => toggleDevice(device.id, value)}
                           />
                         ))}
@@ -477,7 +501,7 @@ export default function SettingsNotifications() {
 
         <section aria-labelledby="notification-test">
           <h2 id="notification-test" className="mb-3 text-sm font-semibold text-balance">{d.testLabel}</h2>
-          <Button variant="outline" className="min-h-11" onClick={testPush} disabled={!pushOn || loading}>
+          <Button variant="outline" className="min-h-11" onClick={testPush} disabled={!pushOn || loading || checking}>
             {d.sendTest}
           </Button>
         </section>

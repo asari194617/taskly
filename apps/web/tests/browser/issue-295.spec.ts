@@ -25,8 +25,8 @@ async function mockApi(page: Page) {
   return { setAuthenticated: (value: boolean) => { authenticated = value; } };
 }
 
-async function mockPushBrowser(page: Page, initialPermission: "default" | "granted" | "denied", requestedPermission = initialPermission) {
-  await page.addInitScript(({ initialPermission, requestedPermission }) => {
+async function mockPushBrowser(page: Page, initialPermission: "default" | "granted" | "denied", requestedPermission = initialPermission, initialSubscription = false) {
+  await page.addInitScript(({ initialPermission, requestedPermission, initialSubscription }) => {
     let permission = initialPermission;
     let subscription: any = null;
     Object.defineProperty(window, "PushManager", { configurable: true, value: function PushManager() {} });
@@ -44,8 +44,9 @@ async function mockPushBrowser(page: Page, initialPermission: "default" | "grant
         return subscription;
       },
     };
+    if (initialSubscription) void pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: new Uint8Array([1, 2, 3, 4]) });
     Object.defineProperty(navigator, "serviceWorker", { configurable: true, value: { ready: Promise.resolve({ pushManager }), register: async () => ({ pushManager }), getRegistration: async () => ({ pushManager }) } });
-  }, { initialPermission, requestedPermission });
+  }, { initialPermission, requestedPermission, initialSubscription });
 }
 
 test("Web Push: 購読・解除と API 失敗時の表示を検証する", async ({ page }) => {
@@ -81,6 +82,49 @@ test("Web Push: 購読・解除と API 失敗時の表示を検証する", async
   await push.click();
   await expect(page.getByText("サーバー登録に失敗しました", { exact: true })).toBeVisible();
   await expect(push).toHaveAttribute("aria-checked", "false");
+});
+
+test("Web Push: サーバーとの不一致を検出してこのブラウザを再登録できる", async ({ page }) => {
+  const { setAuthenticated } = await mockApi(page);
+  setAuthenticated(true);
+  await mockPushBrowser(page, "granted", "granted", true);
+  let enabled = false;
+  let testSent = 0;
+  await page.route(`${api}/**`, async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/settings/notification-methods") return route.fulfill({ json: { email: true, webpush: true } });
+    if (path === "/settings/notification-types") return route.fulfill({ json: { TASK: true } });
+    if (path === "/push/devices") return route.fulfill({ json: enabled ? [{ id: 1, name: "Mac", is_enabled: true }] : [] });
+    if (path === "/push/vapidPublicKey") return route.fulfill({ json: { publicKey: "AQIDBA" } });
+    if (path === "/push/status" || path === "/push/test" || path === "/push/subscribe") {
+      expect(route.request().postDataJSON().endpoint).toBe("https://push.example.test/device");
+      if (path === "/push/status") return route.fulfill({ json: { enabled } });
+      if (path === "/push/subscribe") {
+        enabled = true;
+        return route.fulfill({ status: 204 });
+      }
+      return route.fulfill({ json: { sent: testSent } });
+    }
+    return route.fallback();
+  });
+  await page.goto("/settings/notifications");
+  const push = page.getByRole("switch", { name: "Webプッシュ通知" });
+  await expect(push).toBeEnabled();
+  await expect(push).toHaveAttribute("aria-checked", "false");
+  await expect(page.getByText("このブラウザの通知を有効にします。")).toBeVisible();
+  await push.click();
+  await expect(push).toHaveAttribute("aria-checked", "true");
+  const button = page.getByRole("button", { name: "テスト通知を送信" });
+  await button.click();
+  await expect(page.getByText("テスト通知を送信できませんでした。Webプッシュ通知を有効にして再登録してください。")).toBeVisible();
+  testSent = 1;
+  await button.click();
+  await expect(page.getByText("通知サービスがテスト通知を受け付けました（1件）")).toBeVisible();
+  if (process.env.TASKLY_PUSH_SCREENSHOT) {
+    await expect(button).toBeEnabled();
+    await page.setViewportSize({ width: 1280, height: 960 });
+    await page.screenshot({ path: process.env.TASKLY_PUSH_SCREENSHOT, fullPage: true });
+  }
 });
 
 test("Web Push: 通知を拒否したブラウザでは購読できない", async ({ page }) => {

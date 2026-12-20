@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"strings"
+	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 	dcCommon "github.com/asari194617/taskly/batches/notifications/delivery-channels/common"
@@ -43,7 +45,10 @@ func main() {
 		log.Fatal("missing VAPID keys")
 	}
 
-	opts := &webpush.Options{Subscriber: vapidSubject, VAPIDPublicKey: vapidPublic, VAPIDPrivateKey: vapidPrivate}
+	opts := &webpush.Options{
+		Subscriber: strings.TrimPrefix(vapidSubject, "mailto:"), VAPIDPublicKey: vapidPublic,
+		VAPIDPrivateKey: vapidPrivate, TTL: 3600, HTTPClient: &http.Client{Timeout: 15 * time.Second},
+	}
 	sent := 0
 	failed := 0
 	lastID := int64(0)
@@ -71,15 +76,17 @@ func main() {
 			}
 			if len(subs) == 0 {
 				log.Printf("no subs for id=%d\n", it.ID)
-				_ = markQueueSkipped(db, it.ID, "no subscription")
+				if err := markQueueSkipped(db, it.ID, "no subscription"); err != nil {
+					failed++
+				}
 				continue
 			}
 
-			payload, err := json.Marshal(map[string]string{
+			payload, err := json.Marshal(map[string]any{
 				"title": fmt.Sprintf("[%s] %s", it.WhenLabel, it.Subject),
 				"body":  it.Title + "\n" + it.Body,
 				"tag":   fmt.Sprintf("taskly-%d", it.ID),
-				"url":   dcCommon.ValueOr(os.Getenv("WEB_URL"), "https://app.taskly.local"),
+				"data":  map[string]string{"url": "/home"},
 			})
 			if err != nil {
 				_ = markQueueError(db, it.ID, err)
@@ -88,6 +95,7 @@ func main() {
 			}
 
 			itemFailed := false
+			itemSent := false
 			for _, s := range subs {
 				key := fmt.Sprintf("%s:sub:%x", notificationKey(it), sha256.Sum256([]byte(s.Endpoint)))
 				claimed, err := claimWebPushDelivery(db, key, it.UserID.Int64)
@@ -100,28 +108,49 @@ func main() {
 					var status string
 					if err := db.QueryRow(`SELECT status FROM notification_deliveries WHERE delivery_key=?`, key).Scan(&status); err != nil || status != "sent" {
 						itemFailed = true
+					} else {
+						itemSent = true
 					}
 					continue
 				}
 				resp, err := webpush.SendNotification(payload, &webpush.Subscription{Endpoint: s.Endpoint, Keys: webpush.Keys{P256dh: s.P256dh, Auth: s.Auth}}, opts)
-				if err == nil {
+				expired := false
+				if resp != nil {
 					_ = resp.Body.Close()
+					expired = resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound
 					if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 						err = fmt.Errorf("webpush HTTP %d", resp.StatusCode)
+					}
+				} else if err != nil {
+					// Network errors may contain the private endpoint URL.
+					err = fmt.Errorf("webpush transport failed")
+				}
+				if expired {
+					if removeErr := removeExpiredSubscription(db, it.UserID.Int64, s.Endpoint); removeErr != nil {
+						log.Printf("retire subscription id=%d: %v", it.ID, removeErr)
+						expired = false
 					}
 				}
 				if recordErr := finishWebPushDelivery(db, key, err); recordErr != nil {
 					log.Printf("record delivery id=%d: %v", it.ID, recordErr)
 					itemFailed = true
 				}
-				if err != nil {
-					log.Printf("webpush send error id=%d: %v\n", it.ID, err)
+				if err == nil {
+					itemSent = true
+				} else if !expired {
+					log.Printf("webpush send error id=%d: %v", it.ID, err)
 					itemFailed = true
 				}
 			}
 			if itemFailed {
 				failed++
 				_ = markQueueError(db, it.ID, fmt.Errorf("one or more subscriptions failed"))
+				continue
+			}
+			if !itemSent {
+				if err := markQueueSkipped(db, it.ID, "subscriptions expired"); err != nil {
+					failed++
+				}
 				continue
 			}
 			sent++
@@ -200,13 +229,13 @@ func loadVAPIDFromDB(db *sql.DB) (pub, priv, subj string) {
 		if err := row.Scan(&p, &s); err == nil && strings.TrimSpace(p) != "" && strings.TrimSpace(s) != "" {
 			pub = p
 			priv = s
-			subj = dcCommon.ValueOr(os.Getenv("VAPID_SUBJECT"), "mailto:noreply@taskly.local")
+			subj = dcCommon.ValueOr(os.Getenv("VAPID_SUBJECT"), "https://taskly.iy0306.com")
 			return
 		}
 	}
 	priv = os.Getenv("VAPID_PRIVATE_KEY")
 	pub = os.Getenv("VAPID_PUBLIC_KEY")
-	subj = dcCommon.ValueOr(os.Getenv("VAPID_SUBJECT"), "mailto:noreply@taskly.local")
+	subj = dcCommon.ValueOr(os.Getenv("VAPID_SUBJECT"), "https://taskly.iy0306.com")
 	return
 }
 

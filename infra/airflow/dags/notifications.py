@@ -24,7 +24,7 @@ def build_cmd(app):
     binary_name = app.replace("/", "-")
     base = (
         "set -euo pipefail; "
-        "echo '--- NOTIFICATIONS ENV ---'; env | grep -E '^(SMTP_|EMAIL_COMPOSE_|APP_NAME|WEB_URL|VAPID_)' || true; "
+        "echo '--- NOTIFICATIONS ENV ---'; env | grep -E '^(SMTP_HOST|SMTP_PORT|EMAIL_COMPOSE_HTTP_ADDR|APP_NAME|WEB_URL)=' || true; "
     )
     if app == "notifications/delivery-channels/email":
         # Determine STARTTLS usage and port from env; default to starttls:587 for Resend/SendGrid.
@@ -128,7 +128,7 @@ with DAG(
             "WEB_URL": os.environ.get("WEB_URL", "https://app.taskly.local"),
             "VAPID_PUBLIC_KEY": os.environ.get("VAPID_PUBLIC_KEY", ""),
             "VAPID_PRIVATE_KEY": os.environ.get("VAPID_PRIVATE_KEY", ""),
-            "VAPID_SUBJECT": os.environ.get("VAPID_SUBJECT", "mailto:noreply@taskly.local"),
+            "VAPID_SUBJECT": os.environ.get("VAPID_SUBJECT", "https://taskly.iy0306.com"),
         },
     )
 
