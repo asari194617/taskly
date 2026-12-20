@@ -91,6 +91,8 @@ jobs:
           ref: ${{ needs.request.outputs.revision_sha }}
           persist-credentials: false
           path: proposal
+      - name: Install hybrid-capable OpenSSH
+        run: bash workflow/.github/scripts/install-openssh.sh
       - id: atlas
         name: Run Atlas for the pinned PR schema
         env:
