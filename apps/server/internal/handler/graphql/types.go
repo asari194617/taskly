@@ -49,8 +49,10 @@ func (h *Handler) createGQLTypes() *gqlShared.GqlTypes {
 	notificationTypePrefsType := graphql.NewObject(graphql.ObjectConfig{
 		Name: "NotificationTypePrefs",
 		Fields: graphql.Fields{
-			"TASK":     &graphql.Field{Type: graphql.NewNonNull(graphql.Boolean)},
-			"DAYSHIFT": &graphql.Field{Type: graphql.NewNonNull(graphql.Boolean)},
+			"TASK":         &graphql.Field{Type: graphql.NewNonNull(graphql.Boolean)},
+			"TASK_MORNING": &graphql.Field{Type: graphql.NewNonNull(graphql.Boolean)},
+			"TASK_EVENING": &graphql.Field{Type: graphql.NewNonNull(graphql.Boolean)},
+			"DAYSHIFT":     &graphql.Field{Type: graphql.NewNonNull(graphql.Boolean)},
 		},
 	})
 	adminUserType := graphql.NewObject(graphql.ObjectConfig{

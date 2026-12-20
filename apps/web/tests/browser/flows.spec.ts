@@ -35,6 +35,11 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
     { id: 2, email: "deleted@example.test", display_name: "Deleted User", roles: [], is_blocked: true, is_deleted: true },
     { id: 3, email: "active@example.test", display_name: "Active User", roles: [], is_blocked: false, is_deleted: false },
   ];
+  const notificationSettings = { email_enabled: true, types: { TASK: true, TASK_MORNING: true, TASK_EVENING: true, DAYSHIFT: true } as Record<string, boolean> };
+  const notificationDevices: Array<{ id: number; platform: string; name: string; is_enabled: boolean; updated_at: string }> = [];
+  const notificationChanges: Array<Record<string, unknown>> = [];
+  let failNotificationLoad = false;
+  let failNotificationChange = false;
   const restoredIds: number[] = [];
   const completionDefaults = Object.fromEntries(["ONLINE", "FACE_TO_FACE", "QUIZ", "PRESENTATION", "SELF_STUDY", "OTHER"].map((type) => [type, type === "QUIZ"]));
   const uploadedKeys: string[] = [];
@@ -74,6 +79,33 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
       return respond({ data: { me: { id: 1, email: "browser@example.test", display_name: "Browser Tester", is_agreed_policies: options.agreedPolicies ?? true, is_admin: !!options.admin, is_manager: false } } });
     }
     if (query.includes("adminUsersPaginated")) return respond({ data: { adminUsersPaginated: { items: users, total: users.length } } });
+    if (query.includes("adminUserNotificationSettings")) {
+      if (failNotificationLoad) return respond({ errors: [{ message: "load failed" }] }, 503);
+      return respond({ data: {
+        adminUserNotificationSettings: { email_enabled: notificationSettings.email_enabled, webpush_enabled: notificationDevices.some((device) => device.platform === "WEBPUSH" && device.is_enabled) },
+        adminUserNotificationTypePrefs: notificationSettings.types,
+        adminUserDevices: notificationDevices,
+      } });
+    }
+    if (query.includes("adminUserSetNotificationSettings") || query.includes("adminUserSetNotificationTypePref") || query.includes("adminUserUpdateDevice") || query.includes("adminUserDeleteDevice")) {
+      if (failNotificationChange) return respond({ errors: [{ message: "change failed" }] }, 503);
+      notificationChanges.push(variables);
+      if (query.includes("adminUserSetNotificationSettings")) {
+        if (typeof variables.em === "boolean") notificationSettings.email_enabled = variables.em;
+        if (typeof variables.wp === "boolean") notificationDevices.filter((device) => device.platform === "WEBPUSH").forEach((device) => { device.is_enabled = variables.wp; });
+        return respond({ data: { adminUserSetNotificationSettings: true } });
+      }
+      if (query.includes("adminUserSetNotificationTypePref")) {
+        notificationSettings.types[variables.tp] = variables.en;
+        return respond({ data: { adminUserSetNotificationTypePref: true } });
+      }
+      if (query.includes("adminUserUpdateDevice")) {
+        notificationDevices.find((device) => device.id === variables.id)!.is_enabled = variables.en;
+        return respond({ data: { adminUserUpdateDevice: true } });
+      }
+      notificationDevices.splice(notificationDevices.findIndex((device) => device.id === variables.id), 1);
+      return respond({ data: { adminUserDeleteDevice: true } });
+    }
     if (query.includes("adminUserRestore")) {
       restoredIds.push(variables.id);
       if (options.failRestore) return respond({ errors: [{ message: "auth service synchronization pending" }] }, 400);
@@ -118,7 +150,7 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
     }
     throw new Error(`Unmocked GraphQL operation: ${query}`);
   });
-  return { tasks, subjects, uploadedKeys, users, restoredIds, setImageStatus: (status: "ready" | "processing") => { imageStatus = status; } };
+  return { tasks, subjects, uploadedKeys, users, restoredIds, notificationSettings, notificationDevices, notificationChanges, setFailNotificationLoad: (fail: boolean) => { failNotificationLoad = fail; }, setFailNotificationChange: (fail: boolean) => { failNotificationChange = fail; }, setImageStatus: (status: "ready" | "processing") => { imageStatus = status; } };
 }
 
 async function login(page: Page) {
@@ -1279,4 +1311,102 @@ test("復元の同期失敗時は削除済み表示と再試行を維持する",
   await dialog.getByRole("button", { name: "キャンセル", exact: true }).click();
   await expect(deleted.getByRole("cell", { name: "削除済み", exact: true })).toBeVisible();
   expect(api.restoredIds).toEqual([2]);
+});
+
+for (const width of [1280, 390]) {
+  test(`管理者が通知方法と通知の種類を個別に変更できる (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    const api = await mockApi(page, { admin: true, authenticated: true });
+    await page.goto("/admin/users/");
+    const row = page.getByRole("row").filter({ hasText: "active@example.test" });
+    const open = async () => {
+      await row.getByRole("button", { name: "操作" }).click();
+      await page.getByRole("menuitem", { name: "通知設定" }).click();
+    };
+    const dialog = page.getByRole("dialog", { name: "通知設定" });
+    const email = dialog.getByRole("switch", { name: "メール通知" });
+    const task = dialog.getByRole("switch", { name: "期限が近い課題" });
+    const morning = dialog.getByRole("switch", { name: "朝の通知" });
+    const close = dialog.getByRole("button", { name: "閉じる" });
+    await open();
+    await expect(dialog.getByText("端末未登録")).toBeVisible();
+    await expect(dialog.getByText("本人のブラウザーで設定", { exact: false })).toBeVisible();
+    await expect(dialog.getByText("登録データを手動で追加")).toBeHidden();
+    const screenshotDir = process.env.TASKLY_NOTIFICATION_SCREENSHOTS;
+    if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/notification-empty-${width}.png`, animations: "disabled" });
+    await close.click();
+    await expect(row.getByRole("button", { name: "操作" })).toBeFocused();
+
+    api.notificationDevices.push(
+      { id: 5, platform: "WEBPUSH", name: "Chrome / Windows", is_enabled: true, updated_at: "2026-12-19T08:12:00Z" },
+      { id: 6, platform: "WEBPUSH", name: "Safari / iPhone", is_enabled: false, updated_at: "2026-12-18T11:05:00Z" },
+    );
+    await open();
+    await expect(dialog.getByText("1 / 2 台有効")).toBeVisible();
+    const chrome = dialog.getByRole("switch", { name: "Chrome / Windows（ID 5）の通知" });
+    const safari = dialog.getByRole("switch", { name: "Safari / iPhone（ID 6）の通知" });
+    if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/notification-devices-${width}.png`, animations: "disabled" });
+    await email.focus();
+    await page.keyboard.press("Space");
+    await expect(email).not.toBeChecked();
+    await expect(chrome).toBeChecked();
+    await expect(safari).not.toBeChecked();
+    expect(api.notificationChanges).toEqual([{ id: 3, em: false }]);
+    await morning.click();
+    await expect(morning).not.toBeChecked();
+    await task.click();
+    await expect(morning).toBeDisabled();
+    await expect(morning).not.toBeChecked();
+    await task.click();
+    await expect(morning).toBeEnabled();
+    await expect(morning).not.toBeChecked();
+    await safari.click();
+    await expect(dialog.getByText("2 / 2 台有効")).toBeVisible();
+    await dialog.getByRole("button", { name: "すべて無効" }).click();
+    await expect(dialog.getByText("0 / 2 台有効")).toBeVisible();
+    await expect(dialog.getByText("有効な配信方法がありません。")).toBeVisible();
+    await dialog.getByRole("button", { name: "Safari / iPhone（ID 6）を削除" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "キャンセル" }).click();
+    await expect(safari).toBeVisible();
+    await dialog.getByRole("button", { name: "Safari / iPhone（ID 6）を削除" }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "削除", exact: true }).click();
+    await expect(safari).toHaveCount(0);
+    await close.click();
+    await open();
+    await expect(email).not.toBeChecked();
+    await expect(morning).not.toBeChecked();
+    await expect(chrome).not.toBeChecked();
+    await expect(safari).toHaveCount(0);
+    await close.click();
+    if (width === 1280) {
+      await page.emulateMedia({ colorScheme: "dark" });
+      await page.reload();
+      await open();
+      await expect(dialog.getByText("0 / 1 台有効")).toBeVisible();
+      await expect(page.locator("html")).toHaveClass(/dark/);
+      if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/notification-dark.png`, animations: "disabled" });
+      await close.click();
+    }
+  });
+}
+
+test("管理者の通知設定は読み込みと変更の失敗後に再試行できる", async ({ page }) => {
+  const api = await mockApi(page, { admin: true, authenticated: true });
+  await page.goto("/admin/users/");
+  api.setFailNotificationLoad(true);
+  await page.getByRole("row").filter({ hasText: "active@example.test" }).getByRole("button", { name: "操作" }).click();
+  await page.getByRole("menuitem", { name: "通知設定" }).click();
+  const dialog = page.getByRole("dialog", { name: "通知設定" });
+  await expect(dialog.getByText("通知設定を読み込めませんでした。", { exact: false })).toBeVisible();
+  api.setFailNotificationLoad(false);
+  await dialog.getByRole("button", { name: "再読み込み" }).click();
+  const email = dialog.getByRole("switch", { name: "メール通知" });
+  await expect(email).toBeChecked();
+  api.setFailNotificationChange(true);
+  await email.click();
+  await expect(dialog.getByText("変更を保存できませんでした。", { exact: false })).toBeVisible();
+  await expect(email).toBeChecked();
+  api.setFailNotificationChange(false);
+  await email.click();
+  await expect(email).not.toBeChecked();
 });
