@@ -63,7 +63,7 @@ export PATH="$temp/bin:$PATH" MOCK_CALLS="$temp/calls" MOCK_SCHEMA="$temp/schema
 cat > "$temp/cron" <<EOF
 # BEGIN taskly disk maintenance
 */5 * * * * cd '$temp/host/infra' && bash -o pipefail -c './ops/disk-maintenance.sh status 2>&1 | logger -t taskly-disk'
-* * * * * cd '$temp/host/infra' && ./ops/monitoring-watchdog.sh 2>&1 | logger -t taskly-monitoring
+* * * * * cd '$temp/host/infra' && /usr/bin/flock -n "\$HOME/.taskly-monitoring-watchdog.lock" /usr/bin/timeout --kill-after=5s 45s ./ops/monitoring-watchdog.sh 2>&1 | logger -t taskly-monitoring
 25 3 * * * cd '$temp/host/infra' && bash -o pipefail -c './ops/disk-maintenance.sh cleanup 2>&1 | logger -t taskly-disk'
 # END taskly disk maintenance
 EOF

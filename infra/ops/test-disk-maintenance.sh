@@ -132,6 +132,7 @@ PROJECT_ROOT=$(cd "$SCRIPT_DIR/../.." && pwd)
 [[ $(grep -c '^# BEGIN taskly disk maintenance$' "$MOCK_CRONTAB") == 1 ]]
 [[ $(grep -c 'disk-maintenance.sh status' "$MOCK_CRONTAB") == 1 ]]
 [[ $(grep -c 'disk-maintenance.sh cleanup' "$MOCK_CRONTAB") == 1 ]]
+[[ $(grep -Fc '/usr/bin/flock -n "$HOME/.taskly-monitoring-watchdog.lock" /usr/bin/timeout --kill-after=5s 45s ./ops/monitoring-watchdog.sh' "$MOCK_CRONTAB") == 1 ]]
 
 # The cron pipeline must report the script's failure even when logger succeeds.
 export DISK_ALERT_WEBHOOK_URL=https://example.invalid/disk-alert

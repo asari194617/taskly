@@ -20,7 +20,7 @@ trap 'rm -f "$tmp"' EXIT
   '
   echo "$BEGIN_MARKER"
   echo "*/5 * * * * cd '$WORKDIR/infra' && bash -o pipefail -c './ops/disk-maintenance.sh status 2>&1 | logger -t taskly-disk'"
-  echo "* * * * * cd '$WORKDIR/infra' && ./ops/monitoring-watchdog.sh 2>&1 | logger -t taskly-monitoring"
+  echo "* * * * * cd '$WORKDIR/infra' && /usr/bin/flock -n \"\$HOME/.taskly-monitoring-watchdog.lock\" /usr/bin/timeout --kill-after=5s 45s ./ops/monitoring-watchdog.sh 2>&1 | logger -t taskly-monitoring"
   echo "25 3 * * * cd '$WORKDIR/infra' && bash -o pipefail -c './ops/disk-maintenance.sh cleanup 2>&1 | logger -t taskly-disk'"
   echo "$END_MARKER"
 } >"$tmp"
