@@ -5,6 +5,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
+import { toast } from "@/hooks/use-toast";
 import {
 	Dialog,
 	DialogContent,
@@ -44,6 +45,32 @@ import {
 } from "@/features/admin-users/api";
 
 type Settings = Awaited<ReturnType<typeof loadNotificationSettings>>;
+type Preview = (settings: Settings) => Settings;
+type PendingChange = { preview?: Preview };
+
+// Writes continue if the dialog is closed. Reopening the same user's dialog
+// waits for their outstanding writes before reading the server again.
+const pendingWrites = new Map<number, Promise<void>>();
+
+function withDevices(settings: Settings, devices: Device[]): Settings {
+	const emailDevices = devices.filter((device) => device.platform === "EMAIL");
+	const hadEmail = settings.adminUserDevices.some(
+		(device) => device.platform === "EMAIL",
+	);
+	return {
+		...settings,
+		adminUserDevices: devices,
+		adminUserNotificationSettings: {
+			email_enabled: hadEmail
+				? emailDevices.length === 0 ||
+					emailDevices.some((device) => device.is_enabled)
+				: settings.adminUserNotificationSettings.email_enabled,
+			webpush_enabled: devices.some(
+				(device) => device.platform === "WEBPUSH" && device.is_enabled,
+			),
+		},
+	};
+}
 
 function SettingSwitch({
 	label,
@@ -100,9 +127,18 @@ export default function AdminNotificationSettings({
 	onClose: () => void;
 	onCloseAutoFocus: () => void;
 }) {
-	const [settings, setSettings] = React.useState<Settings | null>(null);
+	const [confirmed, setConfirmed] = React.useState<Settings | null>(null);
+	const [pending, setPending] = React.useState<PendingChange[]>([]);
+	const mounted = React.useRef(false);
+	const settings =
+		confirmed &&
+		pending.reduce(
+			(current, change) => change.preview?.(current) ?? current,
+			confirmed,
+		);
+	const saving = pending.length > 0;
 	const [loading, setLoading] = React.useState(true);
-	const [saving, setSaving] = React.useState(false);
+	const [needsReload, setNeedsReload] = React.useState(false);
 	const [error, setError] = React.useState("");
 	const [status, setStatus] = React.useState("");
 	const [platform, setPlatform] = React.useState("WEBPUSH");
@@ -113,11 +149,19 @@ export default function AdminNotificationSettings({
 
 	React.useEffect(() => {
 		let active = true;
+		mounted.current = true;
 		setLoading(true);
+		setConfirmed(null);
 		setError("");
-		loadNotificationSettings(user.id)
-			.then((data) => {
-				if (active) setSettings(data);
+		setStatus("");
+		Promise.resolve(pendingWrites.get(user.id))
+			.then(async () => {
+				if (!active) return;
+				const data = await loadNotificationSettings(user.id);
+				if (active) {
+					setConfirmed(data);
+					setNeedsReload(false);
+				}
 			})
 			.catch(() => {
 				if (active)
@@ -128,43 +172,137 @@ export default function AdminNotificationSettings({
 			});
 		return () => {
 			active = false;
+			mounted.current = false;
 		};
 	}, [user.id, attempt]);
 
-	async function change(operation: () => Promise<unknown>, success: string) {
-		if (saving) return;
-		setSaving(true);
-		setError("");
-		setStatus("");
-		try {
-			await operation();
-			setStatus(success);
-		} catch {
-			setError(
-				"変更を保存できませんでした。現在の設定を確認して、もう一度お試しください。",
-			);
-		}
-		try {
-			// Load the server's state even if the request failed after being sent.
-			setSettings(await loadNotificationSettings(user.id));
-		} catch {
-			setSettings(null);
-			setStatus("");
-			setError("最新の設定を確認できませんでした。再読み込みしてください。");
-		} finally {
-			setSaving(false);
+	function closeDialog() {
+		mounted.current = false;
+		onClose();
+	}
+
+	function reportError(message: string) {
+		if (mounted.current) {
+			setError(message);
+		} else {
+			toast({
+				variant: "destructive",
+				title: `${user.email} の通知設定`,
+				description: message,
+			});
 		}
 	}
 
+	function change(
+		operation: () => Promise<unknown>,
+		preview?: Preview,
+		success = "",
+	) {
+		const entry: PendingChange = { preview };
+		setPending((changes) => [...changes, entry]);
+		setError("");
+		setStatus("");
+		// Keep mutations ordered (including rapid changes to the same switch), while
+		// every pending change is already reflected in the rendered settings.
+		const previous = pendingWrites.get(user.id) ?? Promise.resolve();
+		const request = previous.then(async () => {
+			let saved = false;
+			try {
+				await operation();
+				saved = true;
+				setStatus(success);
+			} catch {
+				reportError(
+					"変更を保存できませんでした。現在の設定を確認して、もう一度お試しください。",
+				);
+			}
+			try {
+				// Reconcile even after failure: the server might have received the write.
+				setConfirmed(await loadNotificationSettings(user.id));
+				setNeedsReload(false);
+			} catch {
+				if (saved && preview) {
+					setConfirmed((current) => current && preview(current));
+				}
+				setNeedsReload(true);
+				reportError(
+					"最新の設定を確認できませんでした。再読み込みしてください。",
+				);
+			} finally {
+				setPending((changes) => changes.filter((change) => change !== entry));
+			}
+		});
+		pendingWrites.set(user.id, request);
+		void request.then(() => {
+			if (pendingWrites.get(user.id) === request) pendingWrites.delete(user.id);
+		});
+	}
+
 	function changeType(type: NotificationType, next: boolean) {
-		return change(
+		change(
 			() => saveNotificationType(user.id, type, next),
-			"通知の種類を更新しました",
+			(current) => ({
+				...current,
+				adminUserNotificationTypePrefs: {
+					...current.adminUserNotificationTypePrefs,
+					[type]: next,
+				},
+			}),
+		);
+	}
+
+	function changeEmail(next: boolean) {
+		change(
+			() => saveNotificationChannels(user.id, next),
+			(current) => {
+				const devices = current.adminUserDevices.map((device) =>
+					device.platform === "EMAIL"
+						? { ...device, is_enabled: next }
+						: device,
+				);
+				return {
+					...current,
+					adminUserNotificationSettings: {
+						...current.adminUserNotificationSettings,
+						email_enabled: next,
+					},
+					adminUserDevices: devices,
+				};
+			},
+		);
+	}
+
+	function changeAllPush(next: boolean) {
+		change(
+			() => saveNotificationChannels(user.id, undefined, next),
+			(current) =>
+				withDevices(
+					current,
+					current.adminUserDevices.map((device) =>
+						device.platform === "WEBPUSH"
+							? { ...device, is_enabled: next }
+							: device,
+					),
+				),
+		);
+	}
+
+	function changeDevice(deviceId: number, next: boolean) {
+		change(
+			() => updateDeviceEnabled(deviceId, next),
+			(current) =>
+				withDevices(
+					current,
+					current.adminUserDevices.map((device) =>
+						device.id === deviceId ? { ...device, is_enabled: next } : device,
+					),
+				),
 		);
 	}
 
 	function addDevice(event: React.SubmitEvent<HTMLFormElement>) {
 		event.preventDefault();
+		if (saving) return;
 		if (payload.trim()) {
 			try {
 				JSON.parse(payload);
@@ -173,18 +311,22 @@ export default function AdminNotificationSettings({
 				return;
 			}
 		}
-		void change(async () => {
-			await createDevice(user.id, {
-				platform,
-				name: name.trim() || undefined,
-				payload: payload.trim() || undefined,
-				enabled,
-			});
-			setPlatform("WEBPUSH");
-			setName("");
-			setPayload("");
-			setEnabled(true);
-		}, "登録データを追加しました");
+		change(
+			async () => {
+				await createDevice(user.id, {
+					platform,
+					name: name.trim() || undefined,
+					payload: payload.trim() || undefined,
+					enabled,
+				});
+				setPlatform("WEBPUSH");
+				setName("");
+				setPayload("");
+				setEnabled(true);
+			},
+			undefined,
+			"登録データを追加しました",
+		);
 	}
 
 	const devices = settings?.adminUserDevices ?? [];
@@ -214,13 +356,7 @@ export default function AdminNotificationSettings({
 					<Switch
 						aria-label={`${label}（ID ${device.id}）の通知`}
 						checked={device.is_enabled}
-						disabled={saving}
-						onCheckedChange={(next) =>
-							change(
-								() => updateDeviceEnabled(device.id, next),
-								"端末設定を更新しました",
-							)
-						}
+						onCheckedChange={(next) => changeDevice(device.id, next)}
 					/>
 					<span aria-hidden="true" className="text-xs text-muted-foreground">
 						{device.is_enabled ? "有効" : "無効"}
@@ -255,6 +391,13 @@ export default function AdminNotificationSettings({
 								onClick={() =>
 									change(
 										() => deleteDevice(device.id),
+										(current) =>
+											withDevices(
+												current,
+												current.adminUserDevices.filter(
+													(item) => item.id !== device.id,
+												),
+											),
 										"登録データを削除しました",
 									)
 								}
@@ -272,7 +415,7 @@ export default function AdminNotificationSettings({
 		<Dialog
 			open
 			onOpenChange={(open) => {
-				if (!open && !saving) onClose();
+				if (!open) closeDialog();
 			}}
 		>
 			<DialogContent
@@ -337,13 +480,7 @@ export default function AdminNotificationSettings({
 											label="メール通知"
 											description="登録メールアドレスに配信"
 											checked={emailEnabled}
-											disabled={saving}
-											onCheckedChange={(next) =>
-												change(
-													() => saveNotificationChannels(user.id, next),
-													"メール通知を更新しました",
-												)
-											}
+											onCheckedChange={changeEmail}
 										/>
 										<div className="space-y-3 border-t p-3">
 											<div className="flex flex-wrap items-center justify-between gap-2">
@@ -385,38 +522,16 @@ export default function AdminNotificationSettings({
 															<Button
 																variant="outline"
 																size="sm"
-																disabled={
-																	saving || enabledCount === pushDevices.length
-																}
-																onClick={() =>
-																	change(
-																		() =>
-																			saveNotificationChannels(
-																				user.id,
-																				undefined,
-																				true,
-																			),
-																		"全Web Push端末を有効にしました",
-																	)
-																}
+																disabled={enabledCount === pushDevices.length}
+																onClick={() => changeAllPush(true)}
 															>
 																すべて有効
 															</Button>
 															<Button
 																variant="outline"
 																size="sm"
-																disabled={saving || enabledCount === 0}
-																onClick={() =>
-																	change(
-																		() =>
-																			saveNotificationChannels(
-																				user.id,
-																				undefined,
-																				false,
-																			),
-																		"全Web Push端末を無効にしました",
-																	)
-																}
+																disabled={enabledCount === 0}
+																onClick={() => changeAllPush(false)}
 															>
 																すべて無効
 															</Button>
@@ -447,7 +562,6 @@ export default function AdminNotificationSettings({
 												label="期限が近い課題"
 												description="対象の課題を朝・夕方にお知らせ"
 												checked={prefs.TASK}
-												disabled={saving}
 												onCheckedChange={(next) => changeType("TASK", next)}
 											/>
 											<div className="mx-3 mb-3 divide-y rounded-lg bg-muted/50">
@@ -455,7 +569,7 @@ export default function AdminNotificationSettings({
 													label="朝の通知"
 													description="7:00（日本時間）"
 													checked={prefs.TASK_MORNING}
-													disabled={saving || !prefs.TASK}
+													disabled={!prefs.TASK}
 													onCheckedChange={(next) =>
 														changeType("TASK_MORNING", next)
 													}
@@ -464,7 +578,7 @@ export default function AdminNotificationSettings({
 													label="夕方の通知"
 													description="17:00（日本時間）"
 													checked={prefs.TASK_EVENING}
-													disabled={saving || !prefs.TASK}
+													disabled={!prefs.TASK}
 													onCheckedChange={(next) =>
 														changeType("TASK_EVENING", next)
 													}
@@ -480,7 +594,6 @@ export default function AdminNotificationSettings({
 											label="日直のお知らせ"
 											description="担当の日にお知らせ"
 											checked={prefs.DAYSHIFT}
-											disabled={saving}
 											onCheckedChange={(next) => changeType("DAYSHIFT", next)}
 										/>
 									</div>
@@ -597,21 +710,31 @@ export default function AdminNotificationSettings({
 						</>
 					)}
 				</div>
-				<DialogFooter className="shrink-0 flex-col items-stretch sm:flex-row border-t px-5 py-3 sm:items-center sm:justify-between sm:px-6">
-					<div className="min-w-0 text-xs leading-relaxed text-muted-foreground">
+				<DialogFooter className="shrink-0 flex-col items-stretch sm:flex-row border-t px-5 py-3 sm:items-center sm:justify-end sm:px-6">
+					<div className="min-w-0 space-y-2 text-xs leading-relaxed text-muted-foreground empty:hidden sm:mr-auto">
 						{settings && error && (
 							<p role="alert" className="text-destructive">
 								{error}
 							</p>
 						)}
-						<p>変更は操作ごとにすぐ保存されます。</p>
-						<p role="status">{saving ? "変更を反映中…" : status}</p>
+						{settings && needsReload && (
+							<Button
+								variant="outline"
+								size="sm"
+								disabled={saving || loading}
+								onClick={() => setAttempt((value) => value + 1)}
+							>
+								再読み込み
+							</Button>
+						)}
+						<p role="status" className={status ? undefined : "sr-only"}>
+							{status || (saving ? "変更を反映中…" : "")}
+						</p>
 					</div>
 					<Button
 						variant="secondary"
 						className="min-h-10"
-						disabled={saving}
-						onClick={onClose}
+						onClick={closeDialog}
 					>
 						閉じる
 					</Button>
