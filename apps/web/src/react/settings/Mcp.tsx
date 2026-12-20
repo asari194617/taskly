@@ -35,8 +35,7 @@ import { CircleHelp as CircleQuestionMark } from "lucide-react";
 import { formatYmdHm } from "@/lib/utils";
 import { expiryFromLocalInput, expiryToLocalInput, InvalidTokenExpiryError } from "@/lib/token-expiry";
 import {
-  TASKLY_MCP_BASE_URL,
-  TASKLY_MCP_COMMAND,
+  TASKLY_MCP_URL,
   tasklyMcpClientConfig,
 } from "@/lib/mcp-connection";
 
@@ -197,32 +196,29 @@ export default function SettingsMcp() {
               {dict.settingsMcp.setup.description}
             </p>
           </div>
-          <ol className="grid gap-4 md:grid-cols-3">
+          <ul className="grid gap-4 md:grid-cols-3">
             {[
-              [dict.settingsMcp.setup.installTitle, dict.settingsMcp.setup.installDescription],
+              [dict.settingsMcp.setup.oauthTitle, dict.settingsMcp.setup.oauthDescription],
               [dict.settingsMcp.setup.tokenTitle, dict.settingsMcp.setup.tokenDescription],
               [dict.settingsMcp.setup.configureTitle, dict.settingsMcp.setup.configureDescription],
-            ].map(([title, description], index) => (
+            ].map(([title, description]) => (
               <li key={title} className="flex gap-3">
-                <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-semibold text-primary-foreground">
-                  {index + 1}
-                </span>
                 <div className="space-y-1">
                   <div className="text-sm font-medium">{title}</div>
                   <p className="text-sm text-muted-foreground">{description}</p>
                 </div>
               </li>
             ))}
-          </ol>
+          </ul>
           <div className="space-y-3 rounded-lg border bg-muted/20 p-4">
             <h3 className="font-medium">{dict.settingsMcp.setup.detailsTitle}</h3>
             <dl className="grid gap-3 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-              <dt className="text-muted-foreground">{dict.settingsMcp.setup.command}</dt>
-              <dd><code className="break-all">{TASKLY_MCP_COMMAND}</code></dd>
+              <dt className="text-muted-foreground">{dict.settingsMcp.setup.transport}</dt>
+              <dd>Streamable HTTP</dd>
               <dt className="text-muted-foreground">{dict.settingsMcp.setup.baseUrl}</dt>
-              <dd><code className="break-all">{TASKLY_MCP_BASE_URL}</code></dd>
-              <dt className="text-muted-foreground">{dict.settingsMcp.setup.tokenVariable}</dt>
-              <dd><code className="break-all">TASKLY_MCP_TOKEN</code></dd>
+              <dd><code className="break-all">{TASKLY_MCP_URL}</code></dd>
+              <dt className="text-muted-foreground">{dict.settingsMcp.setup.tokenHeader}</dt>
+              <dd><code className="break-all">Authorization: Bearer &lt;issued token&gt;</code></dd>
             </dl>
           </div>
           <div className="space-y-3">

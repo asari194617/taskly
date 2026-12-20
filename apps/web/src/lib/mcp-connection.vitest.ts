@@ -1,20 +1,14 @@
 import { describe, expect, it } from "vitest";
-import {
-  TASKLY_MCP_BASE_URL,
-  TASKLY_MCP_COMMAND,
-  tasklyMcpClientConfig,
-} from "./mcp-connection";
+import { TASKLY_MCP_URL, tasklyMcpClientConfig } from "./mcp-connection";
 
 describe("Taskly MCP client configuration", () => {
-  it("contains the production endpoint, helper command, and token variable", () => {
+  it("contains the production Streamable HTTP endpoint and bearer token", () => {
     const config = JSON.parse(tasklyMcpClientConfig("test-token"));
 
     expect(config.mcpServers.taskly).toEqual({
-      command: TASKLY_MCP_COMMAND,
-      env: {
-        TASKLY_MCP_BASE_URL,
-        TASKLY_MCP_TOKEN: "test-token",
-      },
+      type: "http",
+      url: TASKLY_MCP_URL,
+      headers: { Authorization: "Bearer test-token" },
     });
   });
 });

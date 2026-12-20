@@ -43,6 +43,7 @@ type server struct {
 type identity struct {
 	id    uint64
 	token string
+	oauth bool
 }
 
 type errorBody struct {
@@ -54,12 +55,25 @@ type healthBody struct {
 }
 
 func New(db *sql.DB, apiBaseURL string) (http.Handler, error) {
+	return NewRemote(db, apiBaseURL, "", "")
+}
+
+func NewRemote(db *sql.DB, apiBaseURL, resource, issuer string) (http.Handler, error) {
 	api, err := newUpstream(apiBaseURL)
 	if err != nil {
 		return nil, err
 	}
 	s := server{db: db, api: api}
 	mux := http.NewServeMux()
+	remote, err := s.remote(mux, resource, issuer)
+	if err != nil {
+		return nil, err
+	}
+	mux.Handle("/mcp", remote)
+	if resource != "" {
+		mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", resourceMetadata(resource, strings.TrimRight(issuer, "/")))
+		mux.HandleFunc("GET /.well-known/oauth-protected-resource", resourceMetadata(resource, strings.TrimRight(issuer, "/")))
+	}
 	mux.HandleFunc("GET /healthz", func(w http.ResponseWriter, _ *http.Request) {
 		writeJSON(w, http.StatusOK, healthBody{OK: true})
 	})
@@ -97,6 +111,10 @@ func (s server) ready(w http.ResponseWriter, r *http.Request) {
 
 func (s server) authenticate(next func(http.ResponseWriter, *http.Request, identity)) http.HandlerFunc {
 	return func(w http.ResponseWriter, r *http.Request) {
+		if user, ok := r.Context().Value(remoteIdentityKey{}).(identity); ok {
+			next(w, r, user)
+			return
+		}
 		token := r.Header.Get("X-MCP-Token")
 		if token == "" {
 			token = r.Header.Get("X-MCP-API-Token")
@@ -200,7 +218,7 @@ func (s server) forward(w http.ResponseWriter, r *http.Request, user identity, p
 	if method == http.MethodHead {
 		method = http.MethodGet
 	}
-	status, data, err := s.api.request(r.Context(), user.token, method, path, body)
+	status, data, err := s.api.requestWithIdentity(r.Context(), user, method, path, body)
 	switch {
 	case err != nil:
 		writeError(w, http.StatusBadGateway, failure)

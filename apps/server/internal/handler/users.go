@@ -12,6 +12,14 @@ import (
 )
 
 func (h *Handler) RegisterUsersRoutes(router fiber.Router) {
+	// The MCP facade verifies the resource-bound credential before protocol dispatch.
+	router.Get("/mcp-identity", func(c *fiber.Ctx) error {
+		if c.Get("X-MCP-OAuth-Token") == "" || c.Locals("mcpToken") != true {
+			return c.SendStatus(fiber.StatusForbidden)
+		}
+		c.Set("Cache-Control", "no-store")
+		return c.JSON(fiber.Map{"id": c.Locals("user").(*domain.User).ID})
+	})
 	// User profile: update display name and notification language
 	router.Patch("/me", func(c *fiber.Ctx) error {
 		u := c.Locals("user").(*domain.User)

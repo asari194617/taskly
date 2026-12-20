@@ -39,5 +39,5 @@ Taskly は授業の課題と日直を管理するサービスです。この文�
 | --- | --- |
 | 公開 REST API | 設定から API キーを発行し、`X-API-Key` で認証します。発行時の上限は無効化していないキーを数え、一般ユーザーは既定で 10 件、`manager` は 100 件、`admin` は無制限です。一般ユーザーの上限は個別に設定できます。[公開 OpenAPI](../apps/docs/openapi/openapi.yaml) |
 | iCal | 設定から購読 URL を発行します。トークンは `/ical/{token}.ics` のパスに含まれます。期限のあるトークンや取得対象の詳細は [iCal フィード](ical-feed.md)を参照してください。 |
-| MCP | 設定から MCP トークンを発行して接続します。MCP での課題操作はトークン所有者の課題に限られます。[MCP ガイド](mcp-docs.md) |
+| MCP | Streamable HTTP の `/mcp` に直接接続します。環境設定に応じた taskly-auth OAuth または既存の MCP トークンで認証し、課題操作は接続ユーザーの課題に限られます。[MCP ガイド](mcp-docs.md) |
 | Teams | Power Automate と連携して、課題の受信と投稿を行います。連携の契約と非同期処理は [Teams・日直の連携](apps/server/day-shift-skip.md)と[連携ジョブ](integration-jobs.md)を参照してください。 |

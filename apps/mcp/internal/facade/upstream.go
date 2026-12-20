@@ -43,12 +43,16 @@ func (u upstream) ready(ctx context.Context) bool {
 	return err == nil && res.StatusCode >= 200 && res.StatusCode < 300
 }
 
-func (u upstream) request(ctx context.Context, token, method string, path *url.URL, body []byte) (int, json.RawMessage, error) {
+func (u upstream) requestWithIdentity(ctx context.Context, user identity, method string, path *url.URL, body []byte) (int, json.RawMessage, error) {
 	req, err := http.NewRequestWithContext(ctx, method, u.base.ResolveReference(path).String(), bytes.NewReader(body))
 	if err != nil {
 		return 0, nil, err
 	}
-	req.Header.Set("X-MCP-Token", token)
+	if user.oauth {
+		req.Header.Set("X-MCP-OAuth-Token", user.token)
+	} else {
+		req.Header.Set("X-MCP-Token", user.token)
+	}
 	req.Header.Set("Content-Type", "application/json")
 	res, err := u.client.Do(req)
 	if err != nil {
