@@ -32,6 +32,8 @@ jobs:
       NGINX_ACTION: ${{ inputs.action }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Install hybrid-capable OpenSSH
+        run: .github/scripts/install-openssh.sh
       - name: Prepare production SSH
         timeout-minutes: 2
         run: .github/scripts/prepare-prod-ssh.sh
