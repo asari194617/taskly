@@ -34,7 +34,7 @@ Secrets を設定します。environment のデプロイ許可は `main` ブラ�
 - `PROD_HOST`: GitHub-hosted runner から到達できる本番 SSH ホスト名または IP
 - `PROD_USER`: Docker とユーザー crontab を操作できる SSH ユーザー
 - `PROD_SSH_KEY`: デプロイ用の OpenSSH 形式の秘密鍵
-- `PROD_SSH_HOST_KEY`: 本番 SSH サーバーの Ed25519 ホスト公開鍵（`ssh-ed25519 <base64>` の1行、コメント省略）
+- `PROD_SSH_HOST_KEY`: 本番 SSH サーバーの ML-DSA-44 + Ed25519 ホスト公開鍵（`ssh-mldsa44-ed25519 <base64>` の1行、コメント省略）
 - `PROD_SSH_PASSPHRASE`: 鍵にパスフレーズがある場合のみ
 - `PROD_SSH_PORT`: 省略時は `22`
 - `PROD_WORKDIR`: サーバー上の絶対パス
@@ -57,7 +57,7 @@ GitHub-hosted の `ubuntu-latest` で実行します。MCP クライアントの
 GitHub-hosted の Linux、Windows、macOS でビルドします。
 
 SSH は environment に登録したホスト鍵と照合します。鍵を更新する場合は、信頼済みの
-管理経路から本番ホストの `/etc/ssh/ssh_host_ed25519_key.pub` を確認し、先頭2フィールドを
+管理経路から本番ホストの `/etc/ssh/ssh_host_mldsa44_ed25519_key.pub` を確認し、先頭2フィールドを
 `PROD_SSH_HOST_KEY` に登録します。更新後は `main` で
 `production-nginx-maintenance` の `inspect` を実行して接続を確認します。
 
