@@ -96,6 +96,12 @@ test('failed/skipped image planning cannot publish or deploy', () => {
   }), true, 'a successful plan with no changed images still tags the release');
 });
 
+test('production deploy keeps metric collection active without starting the optional dashboard', () => {
+  const deploy = job('deploy-prod', 'deploy');
+  assert.match(deploy, /docker compose up .*prometheus alertmanager blackbox/);
+  assert.doesNotMatch(deploy, /docker compose (?:pull|up|start) .*\bgrafana\b/);
+});
+
 test('production SSH jobs use the production environment and pinned host identity', () => {
   for (const [workflow, name] of [['deploy-prod', 'deploy'], ['deploy-prod-watch', 'release-drift'], ['nginx-maintenance', 'maintain'], ['reconcile-code-only', 'reconcile']]) {
     const block = job(workflow, name);

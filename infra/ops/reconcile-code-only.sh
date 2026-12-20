@@ -69,7 +69,7 @@ if lines.count(begin) != 1 or lines.count(end) != 1:
     sys.exit(1)
 expected = [begin,
     "*/5 * * * * cd " + chr(39) + workdir + "/infra" + chr(39) + " && bash -o pipefail -c " + chr(39) + "./ops/disk-maintenance.sh status 2>&1 | logger -t taskly-disk" + chr(39),
-    "* * * * * cd " + chr(39) + workdir + "/infra" + chr(39) + " && ./ops/monitoring-watchdog.sh 2>&1 | logger -t taskly-monitoring",
+    "* * * * * cd " + chr(39) + workdir + "/infra" + chr(39) + " && /usr/bin/flock -n \"$HOME/.taskly-monitoring-watchdog.lock\" /usr/bin/timeout --kill-after=5s 45s ./ops/monitoring-watchdog.sh 2>&1 | logger -t taskly-monitoring",
     "25 3 * * * cd " + chr(39) + workdir + "/infra" + chr(39) + " && bash -o pipefail -c " + chr(39) + "./ops/disk-maintenance.sh cleanup 2>&1 | logger -t taskly-disk" + chr(39), end]
 start = lines.index(begin)
 if lines[start:start + len(expected)] != expected:

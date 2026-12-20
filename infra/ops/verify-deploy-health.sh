@@ -4,7 +4,7 @@ set -Eeuo pipefail
 # Run from infra/ after `docker compose up --wait`. The Compose healthchecks
 # cover every container; these probes also cover the host port mappings and
 # Airflow components whose health endpoint returns 200 even when unhealthy.
-services=(db redis server email-compose mcp airflow-webserver airflow-scheduler airflow-dag-processor prometheus alertmanager blackbox grafana)
+services=(db redis server email-compose mcp airflow-webserver airflow-scheduler airflow-dag-processor prometheus alertmanager blackbox)
 
 diagnose() {
   echo "Deployment health verification failed: ${failure:-unknown failure}" >&2
@@ -27,7 +27,7 @@ for service in "${services[@]}"; do
   fi
   state=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' "$id")
   expected='running healthy'
-  case "$service" in prometheus|alertmanager|blackbox|grafana) expected='running missing' ;; esac
+  case "$service" in prometheus|alertmanager|blackbox) expected='running missing' ;; esac
   if [[ "$state" != "$expected" ]]; then
     failure="$service is $state"
     false
@@ -53,7 +53,6 @@ probe 'MCP host port' http://127.0.0.1:3066/readyz
 probe 'Airflow host port' http://127.0.0.1:3065/api/v2/monitor/health
 probe 'Prometheus host port' http://127.0.0.1:3068/-/ready
 probe 'Alertmanager host port' http://127.0.0.1:3069/-/ready
-probe 'Grafana host port' http://127.0.0.1:3067/api/health
 
 failure='API metrics endpoint is unavailable or missing required series'
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3064/metrics | python3 -c '
@@ -120,7 +119,7 @@ for index in "${!services[@]}"; do
   state=$(docker inspect --format '{{.State.Status}} {{if .State.Health}}{{.State.Health.Status}}{{else}}missing{{end}}' "$id")
   current_restarts=$(docker inspect --format '{{.RestartCount}}' "$id")
   expected='running healthy'
-  case "$service" in prometheus|alertmanager|blackbox|grafana) expected='running missing' ;; esac
+  case "$service" in prometheus|alertmanager|blackbox) expected='running missing' ;; esac
   if [[ "$state" != "$expected" || "$current_restarts" != "${restarts[$index]}" ]]; then
     failure="$service changed during stability check: $state, restarts ${restarts[$index]} -> $current_restarts"
     false

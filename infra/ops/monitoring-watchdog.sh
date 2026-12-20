@@ -15,7 +15,7 @@ for url in "$PROMETHEUS_URL/-/ready" "$ALERTMANAGER_URL/-/ready"; do
 done
 
 if ! curl --fail --silent --show-error --max-time 5 \
-  "$PROMETHEUS_URL/api/v1/query?query=up" | python3 -c '
+  "$PROMETHEUS_URL/api/v1/query?query=up" | python3 -S -c '
 import json, sys
 data = json.load(sys.stdin)
 if data.get("status") != "success":
@@ -52,7 +52,7 @@ fi
 
 message='Taskly monitoring watchdog: Prometheus, Alertmanager, or a scrape target is unavailable.'
 [[ "$current" == ok ]] && message='Taskly monitoring watchdog: monitoring collection recovered.'
-printf '%s' "$message" | python3 -c 'import json,sys; print(json.dumps({"content": sys.stdin.read()}))' | \
+printf '%s' "$message" | python3 -S -c 'import json,sys; print(json.dumps({"content": sys.stdin.read()}))' | \
   curl --fail --silent --show-error --max-time 10 -H 'Content-Type: application/json' --data-binary @- "$webhook" >/dev/null
 printf '%s\n' "$current" >"$STATE_FILE"
 echo "Monitoring watchdog: $current"
