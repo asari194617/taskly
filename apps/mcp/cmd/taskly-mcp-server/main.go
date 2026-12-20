@@ -66,7 +66,7 @@ func serve(port string) error {
 	db.SetMaxOpenConns(10)
 	db.SetMaxIdleConns(10)
 
-	handler, err := facade.New(db, cmp.Or(os.Getenv("TASKLY_API_BASE_URL"), "http://server:8080"))
+	handler, err := facade.NewRemote(db, cmp.Or(os.Getenv("TASKLY_API_BASE_URL"), "http://server:8080"), os.Getenv("MCP_OAUTH_RESOURCE"), os.Getenv("AUTH_ISSUER"))
 	if err != nil {
 		return err
 	}

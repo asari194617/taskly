@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"net/http/httptest"
 	"net/url"
 	"strings"
 	"time"
@@ -16,9 +17,11 @@ import (
 )
 
 type bridge struct {
-	base   string
-	token  string
-	client *http.Client
+	base    string
+	token   string
+	client  *http.Client
+	handler http.Handler
+	oauth   bool
 }
 
 type schema map[string]any
@@ -43,7 +46,16 @@ func New(baseURL, token string) (*mcp.Server, error) {
 			},
 		},
 	}
-	s := mcp.NewServer(&mcp.Implementation{Name: "taskly-mcp-stdio", Version: "1.0.0"}, nil)
+	return b.server("taskly-mcp-stdio", "1.0.0"), nil
+}
+
+// NewRemote exposes the same tools using an in-process authenticated facade.
+func NewRemote(handler http.Handler, oauth bool) *mcp.Server {
+	return (bridge{base: "http://taskly.internal", handler: handler, oauth: oauth}).server("taskly-mcp", "2.0.0")
+}
+
+func (b bridge) server(name, version string) *mcp.Server {
+	s := mcp.NewServer(&mcp.Implementation{Name: name, Version: version}, nil)
 	integer := schema{"type": "integer"}
 	text := schema{"type": "string"}
 	boolean := schema{"type": "boolean"}
@@ -72,12 +84,19 @@ func New(baseURL, token string) (*mcp.Server, error) {
 	b.addTool(s, "user_get", "Get a user by id", id, b.byID(http.MethodGet, "/users/"))
 	b.addTool(s, "user_update", "Update your display name or notification language",
 		object(schema{"id": integer, "patch": profile}), b.byID(http.MethodPatch, "/users/"))
-	return s, nil
+	return s
 }
 
 func (b bridge) addTool(s *mcp.Server, name, description string, input schema,
 	run func(context.Context, json.RawMessage) (string, error)) {
-	s.AddTool(&mcp.Tool{Name: name, Description: description, InputSchema: input},
+	tool := &mcp.Tool{Name: name, Description: description, InputSchema: input}
+	if b.handler != nil {
+		tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: name == "tasks_list" || name == "user_get"}
+		if b.oauth {
+			tool.Meta = mcp.Meta{"securitySchemes": []map[string]any{{"type": "oauth2", "scopes": []string{"taskly:mcp"}}}}
+		}
+	}
+	s.AddTool(tool,
 		func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 			args := request.Params.Arguments
 			if len(args) == 0 || string(args) == "null" {
@@ -155,9 +174,16 @@ func (b bridge) request(ctx context.Context, method, path string, body []byte) (
 	}
 	req.Header.Set("Content-Type", "application/json")
 	req.Header.Set("X-MCP-Token", b.token)
-	res, err := b.client.Do(req)
-	if err != nil {
-		return "", err
+	var res *http.Response
+	if b.handler != nil {
+		recorder := httptest.NewRecorder()
+		b.handler.ServeHTTP(recorder, req)
+		res = recorder.Result()
+	} else {
+		res, err = b.client.Do(req)
+		if err != nil {
+			return "", err
+		}
 	}
 	defer res.Body.Close()
 	data, err := io.ReadAll(res.Body)

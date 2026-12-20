@@ -1,8 +1,26 @@
 # Taskly MCP サーバー利用ガイド
 
-Taskly MCP は、HTTP API と、その API を MCP ツールとして公開する stdio
-ブリッジで構成されています。認証には Web UI の **Settings > MCP** で発行した
-平文トークンを使用します。
+Taskly v2 のリモート MCP は Streamable HTTP に対応しています。クライアントから `https://mcp.taskly.iy0306.com/mcp` に直接接続できます。
+
+## 接続方法
+
+OAuth が有効になっている環境の ChatGPT では、Taskly のカスタム MCP プラグインを開き、Taskly アカウントでログインして MCP アクセスを許可します。
+
+Bearer ヘッダーを指定できるクライアントでは、Web UI の **設定 > MCP** でトークンを発行します。JSON 形式の設定例は次のとおりです。クライアント固有のフィールド名は各クライアントの設定に合わせてください。
+
+```json
+{
+  "mcpServers": {
+    "taskly": {
+      "type": "http",
+      "url": "https://mcp.taskly.iy0306.com/mcp",
+      "headers": { "Authorization": "Bearer <YOUR_PLAIN_TOKEN>" }
+    }
+  }
+}
+```
+
+トークンの有効期限と失効は従来の設定画面で管理できます。OAuth の許可・解除は接続先のプラグインから操作します。
 
 ## 提供ツール
 
@@ -19,9 +37,7 @@ HTTP endpoint の詳細は [MCP README](../apps/mcp/README.md) を参照して�
 
 ## ローカルで使う
 
-[ローカル開発手順](local-development.md)に従って `.env` と `infra/.env` を設定し、
-Atlas でスキーマを適用してから API と MCP を起動します。MCP は MySQL に加えて
-Go API・Redis・email-compose に依存するため、DB と MCP だけでは利用できません。
+[ローカル開発手順](local-development.md)に従って環境変数を設定し、Atlas でスキーマを適用してから API と MCP を起動します。
 
 ```bash
 infra/ops/apply-schema.sh
@@ -29,75 +45,27 @@ docker compose -f infra/docker-compose.yml up -d --build --wait server mcp
 curl -fsS http://localhost:3066/readyz
 ```
 
-stdio ブリッジをソースからビルドします。
+MCP クライアントの URL は `http://localhost:3066/mcp` です。既存の MCP トークンを `Authorization: Bearer ...` に設定します。
 
-```bash
-(cd apps/mcp && go build -o ./bin/taskly-mcp ./cmd/taskly-mcp)
-```
+## OAuth の設定と本番配備
 
-MCP クライアントの設定例:
+1. taskly-auth に Taskly 専用 OAuth クライアントの実装を配備します。`OAUTH_TASKLY_MCP_RESOURCE` に公開 MCP URL、`OAUTH_TASKLY_MCP_REDIRECT_URI` に ChatGPT 管理画面が表示する正確な callback URL を設定します。
+2. Taskly の API・MCP に共通の `.env` で `MCP_OAUTH_RESOURCE=https://mcp.taskly.iy0306.com/mcp` を設定します。既存の `AUTH_ISSUER`、`AUTH_CLIENT_ID`、`AUTH_CLIENT_SECRET` を使います。OAuth 設定を空のままにすると MCP トークンのみ利用できます。
+3. ChatGPT のカスタム MCP プラグインの URL を `https://mcp.taskly.iy0306.com/mcp`、認証方式を OAuth、固定公開クライアント ID を `taskly-mcp-chatgpt` として設定します。認可は PKCE S256 と `taskly:mcp` scope を使用します。
+4. 入口の HTTPS リバースプロキシが `/mcp`、`/.well-known/oauth-protected-resource` と `/.well-known/oauth-protected-resource/mcp`、既存の REST・healthcheck を MCP へ転送することを確認します。ホスト TCP `3066` は loopback のみに公開し、Authorization を転送します。認証情報をアクセスログに記録しないでください。
+5. 公開 `/readyz`、OAuth メタデータ、未認証の `/mcp` の HTTP 401 と `WWW-Authenticate`、実際のログイン・ツール呼び出しを確認します。
 
-```json
-{
-  "mcpServers": {
-    "Taskly-server": {
-      "command": "/absolute/path/to/taskly/apps/mcp/bin/taskly-mcp",
-      "env": {
-        "TASKLY_MCP_BASE_URL": "http://localhost:3066",
-        "TASKLY_MCP_TOKEN": "<YOUR_PLAIN_TOKEN>"
-      }
-    }
-  }
-}
-```
+本体の MCP と API は同じ OAuth リソースサーバーとして動作します。API は OAuth access token の issuer、audience、scope、client ID、期限とユーザー状態を検証し、既存の課題所有権と同意・権限チェックを適用します。今回の変更は既存スキーマを使用します。
 
-クライアントを再起動または再読込し、ツール一覧が表示されることを確認します。
+## 既存の stdio クライアント
 
-## 配布済みクライアントを使う
-
-macOS/Linux:
-
-```bash
-curl -fsSL https://cdn.taskly.iy0306.com/docs/mcp/clients/install.sh | bash
-```
-
-Windows の手順、特定バージョン、インストール先の変更方法は
-`apps/mcp-client-files/README.md` を参照してください。インストール後は設定の
-`command` を `taskly-mcp` とし、`TASKLY_MCP_BASE_URL` と
-`TASKLY_MCP_TOKEN` を同様に指定します。
-
-## 本番公開
-
-`infra/docker-compose.yml` は MCP をホストの loopback TCP `3066` に公開しますが、
-TLS 終端やインターネット向けリバースプロキシは含みません。本番では次を別途構成します。
-
-1. DNS を本番入口へ向ける。
-2. 外部リバースプロキシまたはロードバランサーで HTTPS を終端する。
-3. MCP の `3066` は `127.0.0.1` に限定し、Nginx 経由でのみ到達可能にする。
-4. 公開 URL の `GET /readyz` が `{"ok":true}` を返すことを確認する（MySQL と Go API の利用可能性も検査）。
-
-クライアント側の `TASKLY_MCP_BASE_URL` には、その HTTPS URL を設定します。
+従来の `taskly-mcp` ブリッジも利用できます。ビルド済みクライアントのインストールは [配布ガイド](../apps/mcp-client-files/README.md) を参照してください。設定に `TASKLY_MCP_BASE_URL=https://mcp.taskly.iy0306.com` と `TASKLY_MCP_TOKEN` を指定します。
 
 ## トラブルシュート
 
-`DB_HOST=db` に接続できない場合
+- 接続先は `/mcp` まで含め、Streamable HTTP を選択してください。
+- HTTP 401 の場合はトークンの有効期限または OAuth の接続状態を確認します。
+- HTTP 403 の場合は課題の操作権限・アカウント状態・Taskly の利用規約同意を確認します。
+- HTTP 429 の場合は `Retry-After` に従ってください。
 
-- MCP をホスト上で直接実行する場合も、MySQL をホストへ公開せず Compose 内で実行するか、必要な期間だけ SSH port forwarding を使用します。
-- Compose 内では `DB_HOST=db` と `DB_PORT=3306` を使用します。
-- `mcp` と `db` が同じ Compose project の `default` network にあることを確認します。
-
-実行ファイルが見つからない場合
-
-- 上のビルドコマンドを実行し、設定の `command` に実行ファイルの絶対パスを指定します。Windows では出力名と `command` の末尾に `.exe` を付けます。
-
-クライアントが disconnected のままの場合
-
-- `taskly-mcp` が PATH または設定した絶対パスから実行できるか確認します。
-- `TASKLY_MCP_BASE_URL` に `/readyz` を付けた URL が到達可能か確認します。
-- Web UI でトークンを再発行し、`TASKLY_MCP_TOKEN` を更新します。
-
-## セキュリティ
-
-- トークンを設定ファイルへ平文保存する場合は、ファイル権限を所有者のみに制限します。
-- トークンをログ、Issue、PR、チャットへ貼り付けないでください。
-- `tasks_delete` や一括更新などの破壊的操作は、クライアント側でも実行前確認を設定してください。
+トークンを設定ファイルに保存する場合は所有者のみがアクセスできる権限にし、ログ・Issue・PR・チャットに貼り付けないでください。

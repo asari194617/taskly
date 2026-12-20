@@ -1,8 +1,8 @@
 # Taskly MCP サービス
 
-このパッケージには 2 つのプロセスがあります。
+このパッケージにはリモート MCP と既存クライアント向けの HTTP API・stdio ブリッジがあります。
 
-- MySQL で MCP トークンを認証し、課題の操作を Go API に渡す Go HTTP API
+- `/mcp` で Streamable HTTP を提供し、MCP トークンまたは Taskly 専用 OAuth トークンで認証する Go HTTP サービス
 - HTTP の各操作を MCP ツールとして公開する MCP stdio ブリッジ
 
 ## HTTP API
@@ -15,6 +15,8 @@ HTTP プロセスは、認証や DB クエリを行う前に、直接接続す�
 | --- | --- | --- |
 | GET | `/healthz` | 不要 |
 | GET | `/readyz` | 不要 |
+| POST | `/mcp` | `Authorization: Bearer …` |
+| GET | `/.well-known/oauth-protected-resource` および `/.well-known/oauth-protected-resource/mcp` | 不要（OAuth 設定時） |
 | GET, POST | `/tasks` | `X-MCP-Token` |
 | PATCH, DELETE | `/tasks/:id` | `X-MCP-Token` |
 | GET, PATCH | `/users/:id` | `X-MCP-Token` |
@@ -31,6 +33,12 @@ curl -fsS -H "X-MCP-Token: $TASKLY_MCP_TOKEN" \
 ```
 
 `/healthz` はプロセスが応答することを確認します。`/readyz` は短いタイムアウトで MySQL にクエリを実行し、Go API の `/readyz` にも HTTP で接続します。どちらかに失敗すると HTTP 503 を返します。Compose とデプロイの検証には `/readyz` を使います。依存サービスに障害がある場合はコンテナを異常と判定しますが、生存確認のエンドポイントを使った再起動は行いません。
+
+## Streamable HTTP
+
+`/mcp` は stateless で、各 POST リクエストに Bearer トークンが必要です。SSE を開始する GET は HTTP 405 を返します。ブラウザー由来の Origin ヘッダーを拒否します。既存の6ツールを同じ所有者権限の下で実行します。
+
+`MCP_OAUTH_RESOURCE` が設定されている場合、`AUTH_ISSUER` を OAuth 認可サーバーとして公開します。OAuth トークンは Taskly API で本人・リソース・scope・期限を検証し、MCP の既存 REST 操作へ同じ本人の資格情報を渡します。設定・公開手順は [MCP ガイド](../../docs/mcp-docs.md) を参照してください。
 
 ## ローカル開発
 

@@ -189,7 +189,7 @@ func ScrubPIIMap(m map[string]any) {
 func IsSensitiveKey(k string) bool {
 	k = strings.ToLower(strings.TrimSpace(k))
 	switch k {
-	case "authorization", "x-api-key", "api_key", "apikey", "password", "passwd", "secret", "token", "session", "cookie", "set-cookie", "refresh_token", "access_token":
+	case "authorization", "x-api-key", "x-mcp-token", "x-mcp-api-token", "x-mcp-oauth-token", "api_key", "apikey", "password", "passwd", "secret", "token", "session", "cookie", "set-cookie", "refresh_token", "access_token":
 		return true
 	default:
 		return false

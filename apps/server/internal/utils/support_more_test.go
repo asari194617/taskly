@@ -95,7 +95,7 @@ func TestSanitizeURLAndQuery(t *testing.T) {
 }
 
 func TestSensitiveClassifiersAndRecursiveScrubbing(t *testing.T) {
-	for _, key := range []string{"Authorization", " api_key ", "password", "refresh_token"} {
+	for _, key := range []string{"Authorization", " api_key ", "password", "refresh_token", "X-MCP-OAuth-Token", "X-MCP-Token"} {
 		if !IsSensitiveKey(key) {
 			t.Errorf("key %q was not sensitive", key)
 		}

@@ -444,27 +444,27 @@ export const t = (lang: Lang) => ({
       title: lang === "ja" ? "接続手順" : "Connect to Taskly",
       description:
         lang === "ja"
-          ? "Taskly は接続用プログラム（taskly-mcp）を経由して利用します。接続先URLをクライアントへ直接追加する方式ではありません。"
-          : "Taskly connects through the taskly-mcp helper. Do not add the destination URL directly as a remote MCP server.",
-      installTitle: lang === "ja" ? "接続用プログラムをインストール" : "Install the connection helper",
-      installDescription:
+          ? "対応クライアントから Taskly のリモート MCP サーバーへ直接接続できます。"
+          : "Connect directly to Taskly using a client that supports remote MCP.",
+      oauthTitle: lang === "ja" ? "ChatGPT で接続" : "Connect in ChatGPT",
+      oauthDescription:
         lang === "ja"
-          ? "macOS・Linux はガイドのコマンドでインストールできます。Windows の手順もガイドにあります。"
-          : "Use the guide command on macOS or Linux. The guide also includes Windows instructions.",
-      tokenTitle: lang === "ja" ? "この画面でトークンを発行" : "Issue a token on this page",
+          ? "OAuth が有効な環境では Taskly アカウントでログインし、アクセスを許可します。"
+          : "When OAuth is enabled, sign in with your Taskly account and grant access.",
+      tokenTitle: lang === "ja" ? "トークンで接続" : "Connect with a token",
       tokenDescription:
         lang === "ja"
-          ? "表示されたトークンは一度だけコピーできます。接続設定が終わるまで安全に保管してください。"
-          : "You can copy the token only when it is shown. Keep it secure until setup is complete.",
+          ? "Bearer 認証に対応するクライアントでは、この画面でトークンを発行して使います。"
+          : "Issue a token on this page for clients that support bearer authentication.",
       configureTitle: lang === "ja" ? "クライアントに設定を追加" : "Add the client configuration",
       configureDescription:
         lang === "ja"
           ? "下の設定値を使い、クライアントを再起動して Taskly のツールが表示されることを確認します。"
           : "Use the values below, restart your client, and confirm that the Taskly tools appear.",
       detailsTitle: lang === "ja" ? "接続に使う設定値" : "Connection settings",
-      command: lang === "ja" ? "実行コマンド" : "Command",
+      transport: lang === "ja" ? "接続方式" : "Transport",
       baseUrl: lang === "ja" ? "接続先URL" : "Destination URL",
-      tokenVariable: lang === "ja" ? "トークンの設定名" : "Token variable",
+      tokenHeader: lang === "ja" ? "トークン認証ヘッダー" : "Token authentication header",
       configTitle: lang === "ja" ? "設定例（JSON形式）" : "Example configuration (JSON)",
       configDescription:
         lang === "ja"

@@ -29,7 +29,17 @@ func NewMiddleware(db *gorm.DB, rdb *redis.Client, wAuth *webauthn.WebAuthn) *Mi
 
 // AuthRequired ensures the request is authenticated via session or API key
 func (mw *Middleware) AuthRequired(c *fiber.Ctx) error {
-	if utils.UserFromSession(c, mw.db, mw.rdb) || utils.UserFromAPIKey(c, mw.db) || utils.UserFromMCPToken(c, mw.db) {
+	authenticated := false
+	if c.Get("X-MCP-OAuth-Token") != "" {
+		status := mw.userFromMCPOAuth(c)
+		if status == fiber.StatusServiceUnavailable {
+			return c.Status(status).JSON(fiber.Map{"error": "identity service unavailable"})
+		}
+		authenticated = status == fiber.StatusOK
+	} else {
+		authenticated = utils.UserFromSession(c, mw.db, mw.rdb) || utils.UserFromAPIKey(c, mw.db) || utils.UserFromMCPToken(c, mw.db)
+	}
+	if authenticated {
 		u := c.Locals("user").(*domain.User)
 		current, err := legal.Current(mw.db, u.ID)
 		if err != nil {
@@ -90,12 +100,13 @@ func (mw *Middleware) AdminOnly(c *fiber.Ctx) error {
 // - GET /users/me
 // - PATCH /users/me
 func (mw *Middleware) ApiKeyRouteScope(c *fiber.Ctx) error {
-	if c.Get("X-MCP-Token") != "" {
-		if c.Get("X-API-Key") != "" {
+	oauth := c.Get("X-MCP-OAuth-Token") != ""
+	if c.Get("X-MCP-Token") != "" || oauth {
+		if c.Get("X-API-Key") != "" || (oauth && (c.Get("X-MCP-Token") != "" || c.Get("Authorization") != "" || c.Get("Cookie") != "")) {
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "ambiguous credentials"})
 		}
 		method, path := c.Method(), strings.TrimRight(c.Path(), "/")
-		if ((method == fiber.MethodGet || method == fiber.MethodPost) && path == "/tasks") ||
+		if (oauth && method == fiber.MethodGet && path == "/users/mcp-identity") || ((method == fiber.MethodGet || method == fiber.MethodPost) && path == "/tasks") ||
 			((method == fiber.MethodPatch || method == fiber.MethodDelete) && strings.HasPrefix(path, "/tasks/") && validTaskID(strings.TrimPrefix(path, "/tasks/"))) ||
 			(method == fiber.MethodPatch && path == "/users/me") {
 			return c.Next()

@@ -1,89 +1,54 @@
 ---
 import Layout from "../../layouts/AppLayout.astro";
-import {
-  TASKLY_MCP_BASE_URL,
-  TASKLY_MCP_COMMAND,
-  TASKLY_MCP_INSTALL_COMMAND,
-  tasklyMcpClientConfig,
-} from "../../lib/mcp-connection";
+import { TASKLY_MCP_URL, tasklyMcpClientConfig } from "../../lib/mcp-connection";
 
 const clientConfig = tasklyMcpClientConfig();
 ---
 
 <Layout title="MCP サーバー | Taskly ガイド" description="Taskly MCP サーバーの接続案内">
-  <div class="mx-auto max-w-3xl space-y-8 py-6">
-    <a href="/guide" class="text-sm text-muted-foreground underline-offset-4 hover:underline">← ガイドに戻る</a>
+  <div class="mx-auto max-w-3xl space-y-8 px-4 py-8 sm:px-6">
     <header class="space-y-3">
+      <a href="/settings/mcp" class="text-sm font-medium text-primary underline-offset-4 hover:underline">MCP 設定に戻る</a>
       <h1 class="text-3xl font-bold tracking-tight">MCP サーバー</h1>
       <p class="text-muted-foreground">対応する MCP クライアントから、Taskly の課題を確認・操作できます。</p>
     </header>
-    <div class="rounded-lg border border-primary/30 bg-primary/5 p-5 text-sm leading-7">
-      <h2 class="font-semibold">最初に知っておきたいこと</h2>
-      <p class="mt-2 text-muted-foreground">
-        Taskly は、接続用プログラム <code class="rounded bg-muted px-1 py-0.5">{TASKLY_MCP_COMMAND}</code> を経由して利用します。
-        <code class="rounded bg-muted px-1 py-0.5">{TASKLY_MCP_BASE_URL}</code> を「リモート MCP サーバー」として直接追加する方式ではありません。
-      </p>
-    </div>
-    <section class="space-y-5" aria-labelledby="mcp-steps">
-      <h2 id="mcp-steps" class="text-xl font-semibold">接続までの流れ</h2>
-      <ol class="space-y-6 text-sm leading-7">
-        <li class="grid gap-3 sm:grid-cols-[2rem_1fr]">
-          <span class="flex size-8 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">1</span>
-          <div class="space-y-2">
-            <h3 class="font-semibold">接続用プログラムをインストール</h3>
-            <p class="text-muted-foreground">macOS・Linux のターミナルで、次のコマンドを実行します。</p>
-            <pre class="overflow-x-auto rounded-lg border bg-muted/30 p-4 text-xs"><code>{TASKLY_MCP_INSTALL_COMMAND}</code></pre>
-            <p class="text-muted-foreground">Windows は PowerShell で次の 2 行を実行します。</p>
-            <pre class="overflow-x-auto rounded-lg border bg-muted/30 p-4 text-xs leading-5"><code>Invoke-WebRequest https://cdn.taskly.iy0306.com/docs/mcp/clients/install.ps1 -OutFile install.ps1
-.\install.ps1</code></pre>
-          </div>
-        </li>
-        <li class="grid gap-3 sm:grid-cols-[2rem_1fr]">
-          <span class="flex size-8 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">2</span>
-          <div class="space-y-2">
-            <h3 class="font-semibold">MCP トークンを発行</h3>
-            <p class="text-muted-foreground"><a href="/settings/mcp" class="font-medium text-primary underline-offset-4 hover:underline">設定 → MCP</a> を開き、「トークンを発行」を選びます。トークンは発行直後の一度しか表示されないため、その場でコピーしてください。</p>
-          </div>
-        </li>
-        <li class="grid gap-3 sm:grid-cols-[2rem_1fr]">
-          <span class="flex size-8 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">3</span>
-          <div class="space-y-2">
-            <h3 class="font-semibold">MCP クライアントへ設定を追加</h3>
-            <p class="text-muted-foreground">クライアントの MCP 設定へ次の内容を追加し、<code class="rounded bg-muted px-1 py-0.5">&lt;issued token&gt;</code> を発行したトークンに置き換えます。設定ファイルの場所はクライアントごとに異なります。</p>
-            <pre class="overflow-x-auto rounded-lg border bg-muted/30 p-4 text-xs leading-5"><code>{clientConfig}</code></pre>
-          </div>
-        </li>
-        <li class="grid gap-3 sm:grid-cols-[2rem_1fr]">
-          <span class="flex size-8 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground">4</span>
-          <div class="space-y-2">
-            <h3 class="font-semibold">再起動して接続を確認</h3>
-            <p class="text-muted-foreground">MCP クライアントを再起動または再読み込みし、Taskly のツールが表示されることを確認します。最初は「Taskly の課題一覧を表示して」と依頼すると確認しやすいです。</p>
-          </div>
-        </li>
-      </ol>
-    </section>
     <section class="space-y-3" aria-labelledby="mcp-values">
       <h2 id="mcp-values" class="text-xl font-semibold">接続に使う設定値</h2>
       <dl class="grid gap-3 rounded-lg border bg-card p-5 text-sm sm:grid-cols-[10rem_minmax(0,1fr)]">
-        <dt class="text-muted-foreground">実行コマンド</dt>
-        <dd><code class="break-all">{TASKLY_MCP_COMMAND}</code></dd>
         <dt class="text-muted-foreground">接続先 URL</dt>
-        <dd><code class="break-all">{TASKLY_MCP_BASE_URL}</code></dd>
-        <dt class="text-muted-foreground">トークンの設定名</dt>
-        <dd><code class="break-all">TASKLY_MCP_TOKEN</code></dd>
+        <dd><code class="break-all">{TASKLY_MCP_URL}</code></dd>
+        <dt class="text-muted-foreground">接続方式</dt>
+        <dd>Streamable HTTP</dd>
       </dl>
     </section>
-    <div class="rounded-lg border bg-card p-5 text-sm leading-7">
-      <h2 class="font-semibold">トークンの取り扱い</h2>
-      <p class="mt-2 text-muted-foreground">トークンは第三者に共有しないでください。不要になった場合は MCP 設定画面から無効にできます。</p>
-    </div>
+    <section class="space-y-3" aria-labelledby="mcp-steps">
+      <h2 id="mcp-steps" class="text-xl font-semibold">接続までの流れ</h2>
+      <div class="space-y-3 rounded-lg border bg-card p-5 text-sm leading-7">
+        <h3 class="font-semibold text-base">ChatGPT（OAuth）</h3>
+        <p class="text-muted-foreground">OAuth に対応する環境では、Taskly アカウントで接続できます。</p>
+        <ol class="list-decimal space-y-2 pl-5 text-muted-foreground">
+          <li>ChatGPT のプラグインから Taskly のカスタム MCP サーバーを追加するか、管理者が登録済みのプラグインを開きます。</li>
+          <li>接続時に Taskly アカウントでログインし、課題や本人情報へのアクセスを許可します。</li>
+          <li>ChatGPT で Taskly を選択し、課題一覧を表示して接続を確認します。</li>
+        </ol>
+      </div>
+      <div class="space-y-3 rounded-lg border bg-card p-5 text-sm leading-7">
+        <h3 class="font-semibold text-base">MCP トークン（Bearer 認証）</h3>
+        <p class="text-muted-foreground">Bearer ヘッダーを設定できるクライアント向けです。</p>
+        <ol class="list-decimal space-y-2 pl-5 text-muted-foreground">
+          <li><a href="/settings/mcp" class="font-medium text-primary underline-offset-4 hover:underline">設定 → MCP</a> でトークンを発行します。発行直後に表示されるトークンをコピーしてください。</li>
+          <li>以下は JSON 形式の設定例です。<code>&lt;issued token&gt;</code> を発行したトークンに置き換えます。フィールド名はクライアントごとに異なります。</li>
+          <li>クライアントで設定を保存し、Taskly のツールが表示されることを確認します。</li>
+        </ol>
+        <pre class="overflow-x-auto rounded-lg border bg-muted/30 p-4 text-xs leading-5"><code>{clientConfig}</code></pre>
+      </div>
+    </section>
     <section class="space-y-3" aria-labelledby="mcp-trouble">
       <h2 id="mcp-trouble" class="text-xl font-semibold">接続できないとき</h2>
       <ul class="list-disc space-y-2 pl-6 text-sm leading-7 text-muted-foreground">
-        <li>macOS・Linux では <code class="rounded bg-muted px-1 py-0.5">command -v {TASKLY_MCP_COMMAND}</code> を実行し、インストール先が表示されるか確認します。</li>
-        <li>設定名が <code class="rounded bg-muted px-1 py-0.5">TASKLY_MCP_BASE_URL</code> と <code class="rounded bg-muted px-1 py-0.5">TASKLY_MCP_TOKEN</code> になっているか確認します。</li>
-        <li>接続先 URL の末尾に <code class="rounded bg-muted px-1 py-0.5">/mcp</code> や <code class="rounded bg-muted px-1 py-0.5">/readyz</code> を追加せず、上記の URL をそのまま設定します。</li>
-        <li>トークンの有効期限が切れている場合は、<a href="/settings/mcp" class="font-medium text-primary underline-offset-4 hover:underline">設定 → MCP</a> で再発行します。</li>
+        <li>接続先 URL の末尾が <code>/mcp</code> で、Streamable HTTP が選択されていることを確認します。</li>
+        <li>OAuth 接続の場合、Taskly アカウントで再接続します。トークン接続の場合は有効期限を確認し、必要に応じて <a href="/settings/mcp" class="font-medium text-primary underline-offset-4 hover:underline">設定 → MCP</a> で再発行してください。</li>
+        <li>トークンは第三者に共有しないでください。不要になった場合は MCP 設定画面から無効にできます。</li>
       </ul>
     </section>
   </div>

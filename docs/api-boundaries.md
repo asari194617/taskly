@@ -10,7 +10,7 @@
 | Web Push の購読・解除、VAPID 公開鍵、通知端末管理 | REST `/push` | セッション Cookie（一部公開） |
 | iCal フィード、Webhook、Teams とメールの受信 | REST | 専用トークンまたは署名 |
 | ヘルスチェック | REST | なし |
-| MCP ツール | MCP サーバーの REST | MCP トークン |
+| MCP ツール | MCP サーバーの Streamable HTTP `/mcp`・互換 REST | MCP トークン／Taskly 専用 OAuth |
 
 認証サービスは [taskly-auth](https://github.com/asari194617/taskly-auth) で管理します。このリポジトリの Compose には含めません。
 API は認証後のセッションを管理し、ユーザー投影を同期します。
@@ -30,4 +30,4 @@ API は認証後のセッションを管理し、ユーザー投影を同期し�
 - 通常一覧（`q` なし、`overdue=false`）は期限が今日以降の課題を返す。空白だけの `q` も通常一覧と同じ。検索語がある場合はタイトルまたは説明に一致する課題を期限日に関係なく返し、`effective_deadline ASC, id ASC` で並べる。`next_cursor` の期限日と ID を次ページへ渡す。明示的な `overdue=true` は期限切れだけを期限日・ID の降順で返す。どの場合も閲覧権限と非表示条件を先に適用する。
 - GraphQL の `tasks(enrolled_electives_only: true)` は、令和9年度以降の選択科目について、本人の同年度履修プランに希望が入力済みのとき、希望した科目だけを表示対象にします。未入力の年度は全科目が対象です。この引数を省略した場合は科目による絞り込みを行いません。
 - MCP は既存の所有者限定インターフェースで、一覧は ID 降順の offset/limit ページング（最大500件）を使う。非表示課題は返さず、更新・削除も所有者の課題に限定する。この差異は MCP トークンの権限を狭く保ち、既存 MCP クライアントのページング契約を維持するための意図的なもの。
-- MCP の課題操作は MCP トークンを Go サーバーの `/tasks` に転送する。Go サーバー側が所有者スコープ、権限、入力検証、課題通知を担当する。MCP の本人情報読取は DB 経路を使い、更新は Go API の `PATCH /users/me` に転送する。`AUTH_PROFILE_EXTERNAL=1` の環境では表示名の更新を拒否し、通知言語は引き続き変更できる。
+- MCP の課題操作は MCP トークンまたは Taskly 専用リソース向け OAuth トークンを同じリソースサーバーの Go API `/tasks` に転送する。OAuth は API の限定ルートでのみ受け付け、taskly-auth でイントロスペクションする。Go サーバー側が所有者スコープ、権限、入力検証、課題通知を担当する。MCP の本人情報読取は DB 経路を使い、更新は Go API の `PATCH /users/me` に転送する。`AUTH_PROFILE_EXTERNAL=1` の環境では表示名の更新を拒否し、通知言語は引き続き変更できる。
