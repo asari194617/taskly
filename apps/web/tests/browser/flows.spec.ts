@@ -40,6 +40,15 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
   const notificationChanges: Array<Record<string, unknown>> = [];
   let failNotificationLoad = false;
   let failNotificationChange = false;
+  let nextNotificationChange: { started: () => void; result: Promise<boolean> } | undefined;
+  function holdNextNotificationChange() {
+    let started!: () => void;
+    let finish!: (success: boolean) => void;
+    const requestStarted = new Promise<void>((resolve) => { started = resolve; });
+    const result = new Promise<boolean>((resolve) => { finish = resolve; });
+    nextNotificationChange = { started, result };
+    return { requestStarted, finish };
+  }
   const restoredIds: number[] = [];
   const completionDefaults = Object.fromEntries(["ONLINE", "FACE_TO_FACE", "QUIZ", "PRESENTATION", "SELF_STUDY", "OTHER"].map((type) => [type, type === "QUIZ"]));
   const uploadedKeys: string[] = [];
@@ -88,6 +97,12 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
       } });
     }
     if (query.includes("adminUserSetNotificationSettings") || query.includes("adminUserSetNotificationTypePref") || query.includes("adminUserUpdateDevice") || query.includes("adminUserDeleteDevice")) {
+      const held = nextNotificationChange;
+      if (held) {
+        nextNotificationChange = undefined;
+        held.started();
+        if (!(await held.result)) return respond({ errors: [{ message: "change failed" }] }, 503);
+      }
       if (failNotificationChange) return respond({ errors: [{ message: "change failed" }] }, 503);
       notificationChanges.push(variables);
       if (query.includes("adminUserSetNotificationSettings")) {
@@ -150,7 +165,7 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
     }
     throw new Error(`Unmocked GraphQL operation: ${query}`);
   });
-  return { tasks, subjects, uploadedKeys, users, restoredIds, notificationSettings, notificationDevices, notificationChanges, setFailNotificationLoad: (fail: boolean) => { failNotificationLoad = fail; }, setFailNotificationChange: (fail: boolean) => { failNotificationChange = fail; }, setImageStatus: (status: "ready" | "processing") => { imageStatus = status; } };
+  return { tasks, subjects, uploadedKeys, users, restoredIds, notificationSettings, notificationDevices, notificationChanges, holdNextNotificationChange, setFailNotificationLoad: (fail: boolean) => { failNotificationLoad = fail; }, setFailNotificationChange: (fail: boolean) => { failNotificationChange = fail; }, setImageStatus: (status: "ready" | "processing") => { imageStatus = status; } };
 }
 
 async function login(page: Page) {
@@ -1330,6 +1345,7 @@ for (const width of [1280, 390]) {
     const close = dialog.getByRole("button", { name: "閉じる" });
     await open();
     await expect(dialog.getByText("端末未登録")).toBeVisible();
+    await expect(dialog.getByText("変更は操作ごとにすぐ保存されます。", { exact: true })).toHaveCount(0);
     await expect(dialog.getByText("本人のブラウザーで設定", { exact: false })).toBeVisible();
     await expect(dialog.getByText("登録データを手動で追加")).toBeHidden();
     const screenshotDir = process.env.TASKLY_NOTIFICATION_SCREENSHOTS;
@@ -1351,7 +1367,7 @@ for (const width of [1280, 390]) {
     await expect(email).not.toBeChecked();
     await expect(chrome).toBeChecked();
     await expect(safari).not.toBeChecked();
-    expect(api.notificationChanges).toEqual([{ id: 3, em: false }]);
+    await expect.poll(() => api.notificationChanges).toEqual([{ id: 3, em: false }]);
     await morning.click();
     await expect(morning).not.toBeChecked();
     await task.click();
@@ -1409,4 +1425,83 @@ test("管理者の通知設定は読み込みと変更の失敗後に再試行�
   api.setFailNotificationChange(false);
   await email.click();
   await expect(email).not.toBeChecked();
+});
+
+
+test("管理者の通知設定は応答前に反映し、連続した変更を順番に保存する", async ({ page }) => {
+  const api = await mockApi(page, { admin: true, authenticated: true });
+  api.notificationDevices.push(
+    { id: 5, platform: "WEBPUSH", name: "Chrome", is_enabled: true, updated_at: "2026-12-19T08:12:00Z" },
+    { id: 6, platform: "WEBPUSH", name: "Safari", is_enabled: false, updated_at: "2026-12-18T11:05:00Z" },
+  );
+  await page.goto("/admin/users/");
+  await page.getByRole("row").filter({ hasText: "active@example.test" }).getByRole("button", { name: "操作" }).click();
+  await page.getByRole("menuitem", { name: "通知設定" }).click();
+  const dialog = page.getByRole("dialog", { name: "通知設定" });
+  const email = dialog.getByRole("switch", { name: "メール通知" });
+  const task = dialog.getByRole("switch", { name: "期限が近い課題" });
+  const morning = dialog.getByRole("switch", { name: "朝の通知" });
+  const safari = dialog.getByRole("switch", { name: "Safari（ID 6）の通知" });
+  const close = dialog.getByRole("button", { name: "閉じる" });
+  await expect(email).toBeChecked();
+  const first = api.holdNextNotificationChange();
+  await email.click();
+  try {
+    await first.requestStarted;
+    await expect(email).not.toBeChecked();
+    expect(api.notificationSettings.email_enabled).toBe(true);
+    await email.click();
+    await expect(email).toBeChecked();
+    await task.click();
+    await expect(task).not.toBeChecked();
+    await expect(morning).toBeDisabled();
+    await dialog.getByRole("button", { name: "すべて有効" }).click();
+    await expect(dialog.getByText("2 / 2 台有効")).toBeVisible();
+    await safari.click();
+    await expect(dialog.getByText("1 / 2 台有効")).toBeVisible();
+    expect(api.notificationChanges).toEqual([]);
+  } finally {
+    first.finish(true);
+  }
+  await expect(dialog.getByText("変更を反映中…", { exact: true })).toHaveCount(0);
+  expect(api.notificationChanges).toEqual([
+    { id: 3, em: false }, { id: 3, em: true }, { id: 3, tp: "TASK", en: false },
+    { id: 3, wp: true }, { id: 6, en: false },
+  ]);
+  await expect(email).toBeChecked();
+  await expect(task).not.toBeChecked();
+  await expect(safari).not.toBeChecked();
+
+  const failed = api.holdNextNotificationChange();
+  await email.click();
+  try {
+    await failed.requestStarted;
+    await expect(email).not.toBeChecked();
+    await task.click();
+    await expect(task).toBeChecked();
+  } finally {
+    failed.finish(false);
+  }
+  await expect(dialog.getByText("変更を反映中…", { exact: true })).toHaveCount(0);
+  await expect(email).toBeChecked();
+  await expect(task).toBeChecked();
+  await expect(dialog.getByText("変更を保存できませんでした。", { exact: false })).toBeVisible();
+  expect(api.notificationSettings.email_enabled).toBe(true);
+  expect(api.notificationSettings.types.TASK).toBe(true);
+
+  const closing = api.holdNextNotificationChange();
+  await email.click();
+  try {
+    await closing.requestStarted;
+    await close.click();
+    await expect(dialog).toBeHidden();
+    await page.getByRole("row").filter({ hasText: "active@example.test" }).getByRole("button", { name: "操作" }).click();
+    await page.getByRole("menuitem", { name: "通知設定" }).click();
+    await expect(dialog.getByText("通知設定を読み込み中…")).toBeVisible();
+    expect(api.notificationSettings.email_enabled).toBe(true);
+  } finally {
+    closing.finish(true);
+  }
+  await expect(email).not.toBeChecked();
+  expect(api.notificationSettings.email_enabled).toBe(false);
 });
