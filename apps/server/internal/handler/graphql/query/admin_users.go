@@ -43,7 +43,7 @@ func (h *Handler) QueryFieldsAdminUsers(t *gqlH.GqlTypes) graphql.Fields {
 						case "EMAIL":
 							emailEnabled = d.IsEnabled
 						case "WEBPUSH":
-							webpushEnabled = d.IsEnabled
+							webpushEnabled = webpushEnabled || d.IsEnabled
 						}
 						if latest == nil || d.UpdatedAt.After(*latest) {
 							t := d.UpdatedAt

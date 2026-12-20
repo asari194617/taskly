@@ -506,6 +506,14 @@ export const t = (lang: Lang) => ({
     morning: lang === "ja" ? "朝の通知" : "Morning notifications",
     evening: lang === "ja" ? "夕方の通知" : "Evening notifications",
     dayShift: lang === "ja" ? "日直のお知らせ" : "Day shift notifications",
+    currentBrowserDescription:
+      lang === "ja"
+        ? "このブラウザの通知を有効にします。"
+        : "Enable notifications for this browser.",
+    unsupported:
+      lang === "ja"
+        ? "このブラウザでは Web プッシュ通知を利用できません。iPhone・iPad ではホーム画面に追加して開いてください。"
+        : "Web push is unavailable in this browser. On iPhone and iPad, open Taskly from your Home Screen.",
     deviceSettings: lang === "ja" ? "通知端末の設定" : "Notification device settings",
     defaultDevice: "Web Push",
     devicesDescription:
@@ -581,12 +589,12 @@ export const t = (lang: Lang) => ({
         : "Web push has been disabled",
     testSent:
       lang === "ja"
-        ? "テスト通知を送信しました（{n}件）"
-        : "Test notification sent ({n})",
+        ? "通知サービスがテスト通知を受け付けました（{n}件）"
+        : "Push service accepted the test notification ({n})",
     testSentZeroHint:
       lang === "ja"
-        ? "テスト通知を送信しました（0件）。購読が保存されていない可能性があります。Web Pushを一度OFF→ONして再登録してください。"
-        : "Test sent (0). Subscription may not be saved. Toggle Web Push OFF→ON to re-register.",
+        ? "テスト通知を送信できませんでした。Webプッシュ通知を有効にして再登録してください。"
+        : "No test notification was sent. Enable web push again to register this browser.",
     subsCount:
       lang === "ja"
         ? "登録済みの購読: {n} 件"

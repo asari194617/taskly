@@ -88,3 +88,21 @@ func finishWebPushDelivery(db *sql.DB, key string, sendErr error) error {
 		WHERE delivery_key=? AND status='sending'`, status, message, status, key)
 	return err
 }
+
+// A 404 or 410 means the push service can no longer deliver to this endpoint.
+// Retire both records atomically so subsequent scheduled jobs skip it.
+func removeExpiredSubscription(db *sql.DB, userID int64, endpoint string) error {
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.Exec(`DELETE FROM web_push_subscriptions WHERE user_id=? AND endpoint=?`, userID, endpoint); err != nil {
+		return err
+	}
+	if _, err := tx.Exec(`UPDATE notification_devices SET is_enabled=0
+		WHERE user_id=? AND platform='WEBPUSH' AND JSON_UNQUOTE(payload)=?`, userID, endpoint); err != nil {
+		return err
+	}
+	return tx.Commit()
+}

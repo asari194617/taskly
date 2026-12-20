@@ -11,6 +11,7 @@ import (
 	"syscall"
 	"time"
 
+	"github.com/asari194617/taskly/apps/server/internal/handler"
 	"github.com/asari194617/taskly/apps/server/internal/jobs"
 	utils "github.com/asari194617/taskly/apps/server/internal/utils"
 	"github.com/getsentry/sentry-go"
@@ -69,6 +70,9 @@ func Run() {
 	db := mustInitDB() // ローカル変数にする
 	if err := jobs.EnsureSchema(db); err != nil {
 		log.Fatalf("integration jobs schema: %v", err)
+	}
+	if err := handler.ReconcileLegacyWebPushDevices(db); err != nil {
+		log.Fatalf("reconcile Web Push devices: %v", err)
 	}
 	jobs.RegisterQueueMetrics(db)
 	registerOperationsMetrics(db)

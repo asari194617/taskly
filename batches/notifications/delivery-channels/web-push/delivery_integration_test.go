@@ -103,3 +103,29 @@ func TestSubscriptionFailureRetriesWithoutResendingSuccess(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+func TestExpiredSubscriptionRetiresBothRecords(t *testing.T) {
+	db, mock, err := sqlmock.New()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	const endpoint = "https://push.example.test/device"
+	mock.ExpectBegin()
+	mock.ExpectExec("DELETE FROM web_push_subscriptions").WithArgs(int64(7), endpoint).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE notification_devices").WithArgs(int64(7), endpoint).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectCommit()
+	if err := removeExpiredSubscription(db, 7, endpoint); err != nil {
+		t.Fatal(err)
+	}
+	mock.ExpectBegin()
+	mock.ExpectExec("DELETE FROM web_push_subscriptions").WithArgs(int64(7), endpoint).WillReturnResult(sqlmock.NewResult(0, 1))
+	mock.ExpectExec("UPDATE notification_devices").WithArgs(int64(7), endpoint).WillReturnError(errors.New("database unavailable"))
+	mock.ExpectRollback()
+	if err := removeExpiredSubscription(db, 7, endpoint); err == nil {
+		t.Fatal("expected rollback on device update failure")
+	}
+	if err := mock.ExpectationsWereMet(); err != nil {
+		t.Fatal(err)
+	}
+}

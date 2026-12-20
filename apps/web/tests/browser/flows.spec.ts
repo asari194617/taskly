@@ -693,14 +693,19 @@ test("通知スイッチの名前・状態が日本語と英語で読み取れ�
   await page.keyboard.press("Space");
   await expect(email).toHaveAttribute("aria-checked", "false");
   await expect(email).toBeEnabled();
+  const deviceSettings = page.getByRole("button", { name: "通知端末の設定" });
+  await expect(deviceSettings).toBeEnabled();
   await email.focus();
   await page.keyboard.press("Tab");
   const push = page.getByRole("switch", { name: "Webプッシュ通知" });
   if (await push.isEnabled()) {
     await expect(push).toBeFocused();
-  } else {
-    await expect(page.getByRole("switch", { name: "期限が近い課題" })).toBeFocused();
+    await page.keyboard.press("Tab");
   }
+  // Other devices can be managed even if this browser has no subscription.
+  await expect(deviceSettings).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(page.getByRole("switch", { name: "期限が近い課題" })).toBeFocused();
 
   await page.evaluate(() => {
     localStorage.setItem("display_lang", "en");

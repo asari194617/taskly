@@ -634,19 +634,9 @@ func (h *Handler) mutationFieldsAdminUsers() graphql.Fields {
 					} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 						return err
 					}
-					// Upsert WEBPUSH device
-					var wpDev domain.NotificationDevice
-					if err := tx.Where("user_id = ? AND platform = ?", uid, "WEBPUSH").First(&wpDev).Error; err == nil {
-						if err := tx.Model(&domain.NotificationDevice{}).Where("id = ?", wpDev.ID).Update("is_enabled", wp).Error; err != nil {
-							return err
-						}
-					} else if errors.Is(err, gorm.ErrRecordNotFound) && wp {
-						// create record only when enabling
-						rec := domain.NotificationDevice{UserID: uid, Platform: "WEBPUSH", IsEnabled: true}
-						if err := tx.Create(&rec).Error; err != nil {
-							return err
-						}
-					} else if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
+					// A browser subscription is required to create a Web Push device.
+					// Apply the account-wide administrative setting to every existing device.
+					if err := tx.Model(&domain.NotificationDevice{}).Where("user_id = ? AND platform = 'WEBPUSH'", uid).Update("is_enabled", wp).Error; err != nil {
 						return err
 					}
 					return nil

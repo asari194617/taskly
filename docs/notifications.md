@@ -4,7 +4,7 @@
 
 ## 通知方法（Methods）
 
-- Web Push: 単一のスイッチで有効/無効を切替。ブラウザ購読の登録/解除を行い、端末（device）行をミラーします。
+- Web Push: 現在のブラウザのスイッチで有効/無効を切り替えます。ブラウザ購読の登録/解除を行い、端末（device）行をミラーします。別端末の設定は通知端末の設定から変更できます。
 - Email: ユーザー単位の有効/無効。メールは配信時にオンザフライで合成（キュー投入なし）。
 
 ## 通知の種類（Types：方法に共通）
@@ -41,6 +41,8 @@
 - Web Push 購読:
   - `POST /push/subscribe`（購読登録＋デバイス enabled）
   - `POST /push/unsubscribe`（購読解除＋デバイス disabled）
+  - `POST /push/status` body `{ endpoint: string }` → `{ enabled: bool, registered: bool }`（購読の登録状態と端末の有効状態）
+  - `POST /push/test` body `{ endpoint: string }` → `{ sent: number }`（指定した購読に対して Push サービスが受け付けた件数）
 - 旧互換:
   - `GET/POST /settings/push`（内部的に Web Push デバイス enabled にマップ）
 
@@ -110,8 +112,9 @@ Queue Manager、Email、Discord に同じ期限の範囲を適用します。メ
 ## 運用
 
 - メールが意図しない言語で届いた場合は、下記「メール言語の切り分け」で対象ユーザーの通知言語と全体の分布を確認する。
-- 互換 API や旧設定は段階的に devices/types へ集約。
-- 配信失敗は Airflow タスクを失敗にし、`notification_deliveries.status='error'` と Web Push では `notifications_queue.status='error'` に記録する。Web Push の失敗行は `processed_at` を空のまま保ち、次の実行で失敗した購読だけを再試行する。両 DAG は 5 分間隔で最大 2 回再試行する。
+- 旧アカウント単位の Web Push 設定（`payload IS NULL`）は API 起動時に既存購読へ展開します。端末ごとに保存された設定を優先し、旧設定が存在しない購読は自動的に有効にしません。
+- Push サービスが HTTP 404/410 を返した購読は削除し、対応端末を無効にします。テスト通知は現在のブラウザを対象にし、サービスが受け付けたときにだけ成功を表示します。
+- 再試行可能な配信失敗は Airflow タスクを失敗にし、`notification_deliveries.status='error'` と Web Push では `notifications_queue.status='error'` に記録する。Web Push の失敗行は `processed_at` を空のまま保ち、次の実行で失敗した購読だけを再試行する。両 DAG は 5 分間隔で最大 2 回再試行する。
 - `sending` が残った場合は、SMTP や Push サービスが受け付けた直後にプロセスが停止した可能性がある。自動再送はせず、送信先で受信状況を確認してから `sent` または `error` に更新する。SMTP には受信側の冪等 API がないため、この状態の自動的な厳密一回配信は保証できない。
 
 ### メール言語の切り分け

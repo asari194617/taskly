@@ -659,7 +659,7 @@ with DAG(
             "WEB_URL": os.environ.get("WEB_URL", "https://app.taskly.local"),
             "VAPID_PUBLIC_KEY": os.environ.get("VAPID_PUBLIC_KEY", ""),
             "VAPID_PRIVATE_KEY": os.environ.get("VAPID_PRIVATE_KEY", ""),
-            "VAPID_SUBJECT": os.environ.get("VAPID_SUBJECT", "mailto:noreply@taskly.local"),
+            "VAPID_SUBJECT": os.environ.get("VAPID_SUBJECT", "https://taskly.iy0306.com"),
         },
         trigger_rule=TriggerRule.ALL_DONE,
     )

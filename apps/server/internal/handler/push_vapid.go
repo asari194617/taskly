@@ -2,68 +2,86 @@ package handler
 
 import (
 	"encoding/json"
-	"log"
+	"errors"
+	"fmt"
 	"net/http"
+	"os"
+	"strings"
 	"time"
 
 	webpush "github.com/SherClockHolmes/webpush-go"
 	"github.com/asari194617/taskly/apps/server/internal/domain"
+	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
-// getOrInitVAPID returns base64url public, private keys. Generates and persists if missing.
+// getOrInitVAPID preserves the key used by registered browsers. In particular,
+// a transient database error must never trigger key rotation.
 func (h *Handler) getOrInitVAPID() (string, string, error) {
 	var rec domain.WebPushVAPID
-	if err := h.db.First(&rec).Error; err == nil && rec.PublicKey != "" && rec.PrivateKey != "" {
-		// If it looks valid (public long, private short), return
-		if len(rec.PublicKey) >= 60 && len(rec.PrivateKey) <= 60 {
-			return rec.PublicKey, rec.PrivateKey, nil
+	err := h.db.Order("id DESC").First(&rec).Error
+	if err == nil {
+		if rec.PublicKey == "" || rec.PrivateKey == "" {
+			return "", "", errors.New("incomplete VAPID key pair")
 		}
-		// Otherwise, regenerate
+		return rec.PublicKey, rec.PrivateKey, nil
+	}
+	if !errors.Is(err, gorm.ErrRecordNotFound) {
+		return "", "", err
 	}
 
-	// Before WebPushVAPID declared its canonical table name, GORM stored keys
-	// in web_push_v_api_ds. Preserve that key pair so existing browser
-	// subscriptions remain valid while moving it to web_push_vapid.
-	var legacy domain.WebPushVAPID
-	legacyExists := h.db.Migrator().HasTable("web_push_v_api_ds")
-	if legacyExists {
-		err := h.db.Table("web_push_v_api_ds").Order("id DESC").First(&legacy).Error
-		if err != nil || legacy.PublicKey == "" || legacy.PrivateKey == "" {
-			legacyExists = false
-		}
-	}
-	if legacyExists {
-		legacy.ID = 0
-		legacy.CreatedAt = time.Time{}
-		if err := h.db.Create(&legacy).Error; err != nil {
+	// Preserve the keys from the legacy GORM table when first initializing.
+	if h.db.Migrator().HasTable("web_push_v_api_ds") {
+		err := h.db.Table("web_push_v_api_ds").Order("id DESC").First(&rec).Error
+		if err != nil && !errors.Is(err, gorm.ErrRecordNotFound) {
 			return "", "", err
 		}
-		return legacy.PublicKey, legacy.PrivateKey, nil
 	}
-	// Generate new VAPID pair (assume k1=private, k2=public for this library)
-	k1, k2, err := webpush.GenerateVAPIDKeys()
-	if err != nil {
+	if rec.PublicKey == "" || rec.PrivateKey == "" {
+		rec.PrivateKey, rec.PublicKey, err = webpush.GenerateVAPIDKeys()
+		if err != nil {
+			return "", "", err
+		}
+	}
+	// Concurrent first requests must persist a single pair and all return it.
+	rec.ID = 1
+	rec.CreatedAt = time.Time{}
+	if err := h.db.Clauses(clause.OnConflict{DoNothing: true}).Create(&rec).Error; err != nil {
 		return "", "", err
 	}
-	// Assign with expected sizes: public should be long (~86-88), private short (~43-44)
-	pub, priv := k2, k1
-	// If sizes still look wrong, swap as fallback
-	if len(pub) < len(priv) {
-		pub, priv = priv, pub
-	}
-	rec = domain.WebPushVAPID{PublicKey: pub, PrivateKey: priv}
-	_ = h.db.Where("1 = 1").Delete(&domain.WebPushVAPID{})
-	if err := h.db.Create(&rec).Error; err != nil {
+	if err := h.db.Order("id DESC").First(&rec).Error; err != nil {
 		return "", "", err
 	}
-	return pub, priv, nil
+	return rec.PublicKey, rec.PrivateKey, nil
 }
 
-// sendPushToUser sends a JSON payload to all subscriptions of the user.
-func (h *Handler) sendPushToUser(uid uint, payload map[string]any) (int, error) {
-	// fetch subscriptions
+func enabledPushSubscriptions(db *gorm.DB, uid uint) *gorm.DB {
+	return db.Model(&domain.WebPushSubscription{}).
+		Where("web_push_subscriptions.user_id = ?", uid).
+		Where(`EXISTS (SELECT 1 FROM notification_devices d
+			WHERE d.user_id = web_push_subscriptions.user_id AND d.platform = 'WEBPUSH'
+			AND d.is_enabled = 1 AND JSON_UNQUOTE(d.payload) = web_push_subscriptions.endpoint)`)
+}
+
+func removePushSubscription(db *gorm.DB, uid uint, endpoint string) error {
+	return db.Transaction(func(tx *gorm.DB) error {
+		if err := tx.Where("user_id = ? AND endpoint = ?", uid, endpoint).Delete(&domain.WebPushSubscription{}).Error; err != nil {
+			return err
+		}
+		return tx.Model(&domain.NotificationDevice{}).Where("user_id = ? AND platform = 'WEBPUSH' AND JSON_UNQUOTE(payload) = ?", uid, endpoint).Update("is_enabled", false).Error
+	})
+}
+
+// sendPushToUser counts only notifications accepted by the push service.
+func (h *Handler) sendPushToUser(uid uint, endpoint string, payload map[string]any) (int, error) {
 	var subs []domain.WebPushSubscription
-	_ = h.db.Where("user_id = ?", uid).Find(&subs).Error
+	query := enabledPushSubscriptions(h.db, uid)
+	if endpoint != "" {
+		query = query.Where("endpoint = ?", endpoint)
+	}
+	if err := query.Find(&subs).Error; err != nil {
+		return 0, err
+	}
 	if len(subs) == 0 {
 		return 0, nil
 	}
@@ -71,34 +89,41 @@ func (h *Handler) sendPushToUser(uid uint, payload map[string]any) (int, error) 
 	if err != nil {
 		return 0, err
 	}
-	// Prepare payload JSON
-	body, _ := json.Marshal(payload)
+	body, err := json.Marshal(payload)
+	if err != nil {
+		return 0, err
+	}
+	subscriber := strings.TrimPrefix(strings.TrimSpace(os.Getenv("VAPID_SUBJECT")), "mailto:")
+	if subscriber == "" {
+		subscriber = "https://taskly.iy0306.com"
+	}
+	opts := &webpush.Options{
+		Subscriber: subscriber, VAPIDPublicKey: pub, VAPIDPrivateKey: priv,
+		TTL: 60, HTTPClient: &http.Client{Timeout: 15 * time.Second},
+	}
 	sent := 0
+	var sendErr error
 	for _, s := range subs {
-		sub := &webpush.Subscription{
-			Endpoint: s.Endpoint,
-			Keys: webpush.Keys{
-				P256dh: s.P256dh,
-				Auth:   s.Auth,
-			},
-		}
-		resp, err := webpush.SendNotification(body, sub, &webpush.Options{
-			Subscriber:      "mailto:noreply@taskly.local",
-			VAPIDPublicKey:  pub,
-			VAPIDPrivateKey: priv,
-			TTL:             60,
-		})
-		if err != nil {
-			// Delete gone subscriptions
-			if resp != nil && (resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound) {
-				_ = h.db.Where("user_id = ? AND endpoint = ?", uid, s.Endpoint).Delete(&domain.WebPushSubscription{}).Error
-				continue
+		sub := &webpush.Subscription{Endpoint: s.Endpoint, Keys: webpush.Keys{P256dh: s.P256dh, Auth: s.Auth}}
+		resp, err := webpush.SendNotification(body, sub, opts)
+		if resp != nil {
+			_ = resp.Body.Close()
+			switch {
+			case resp.StatusCode == http.StatusGone || resp.StatusCode == http.StatusNotFound:
+				err = removePushSubscription(h.db, uid, s.Endpoint)
+				if err == nil {
+					continue
+				}
+			case resp.StatusCode < 200 || resp.StatusCode >= 300:
+				err = fmt.Errorf("webpush HTTP %d", resp.StatusCode)
 			}
-			log.Printf("webpush send error: %v", err)
+		}
+		if err != nil {
+			// Transport errors can contain private subscription URLs.
+			sendErr = errors.Join(sendErr, errors.New("webpush delivery failed"))
 			continue
 		}
-		_ = resp.Body.Close()
 		sent++
 	}
-	return sent, nil
+	return sent, sendErr
 }
