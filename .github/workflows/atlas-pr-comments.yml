@@ -52,6 +52,7 @@ jobs:
       actions: read
       contents: read
       pull-requests: read
+      id-token: write
     environment: atlas-${{ needs.request.outputs.command }}
     concurrency:
       group: deploy-production
@@ -93,12 +94,18 @@ jobs:
           path: proposal
       - name: Install hybrid-capable OpenSSH
         run: bash workflow/.github/scripts/install-openssh.sh
+      - name: Connect to production tailnet
+        uses: tailscale/github-action@064b10558093f38325e838ddea35486bdc6b1d5c # v4.4.0
+        with:
+          oauth-client-id: ${{ vars.TS_OAUTH_CLIENT_ID }}
+          audience: ${{ vars.TS_AUDIENCE }}
+          tags: tag:mirai-deploy
       - id: atlas
         name: Run Atlas for the pinned PR schema
         env:
           GH_TOKEN: ${{ github.token }}
           PLAN_KEY: ${{ secrets.ATLAS_PLAN_KEY }}
-          ATLAS_SSH_HOST: ${{ secrets.ATLAS_SSH_HOST }}
+          ATLAS_SSH_HOST: ${{ vars.MIRAI_TAILNET_HOST }}
           ATLAS_SSH_USER: ${{ vars.ATLAS_SSH_USER }}
           ATLAS_SSH_PORT: ${{ vars.ATLAS_SSH_PORT || '22' }}
           ATLAS_SSH_HOST_KEY: ${{ secrets.ATLAS_SSH_HOST_KEY }}

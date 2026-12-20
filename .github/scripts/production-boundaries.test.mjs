@@ -102,8 +102,22 @@ test('production SSH jobs use the production environment and pinned host identit
     assert.match(block, /^    environment: production$/m);
     assert.match(block, /secrets\.PROD_SSH_HOST_KEY/);
     assert.match(block, /prepare-prod-ssh\.sh/);
-    assert.doesNotMatch(block, /ssh-keyscan/);
+    assert.match(block, /id-token: write/);
+    assert.match(block, /tailscale\/github-action@[a-f0-9]{40}/);
+    assert.match(block, /tags: tag:mirai-deploy/);
+    assert.match(block, /PROD_HOST: \$\{\{ vars\.MIRAI_TAILNET_HOST \}\}/);
+    assert.doesNotMatch(block, /secrets\.PROD_HOST|ssh-keyscan/);
   }
+});
+
+test('Atlas uses the same private transport and pinned host identity', () => {
+  const block = job('atlas-pr-comments', 'execute');
+  assert.match(block, /id-token: write/);
+  assert.match(block, /tailscale\/github-action@[a-f0-9]{40}/);
+  assert.match(block, /tags: tag:mirai-deploy/);
+  assert.match(block, /ATLAS_SSH_HOST: \$\{\{ vars\.MIRAI_TAILNET_HOST \}\}/);
+  assert.match(block, /secrets\.ATLAS_SSH_HOST_KEY/);
+  assert.doesNotMatch(block, /secrets\.ATLAS_SSH_HOST\s*\}\}/);
 });
 
 test('release drift checks accept only scheduled or manual main runs', () => {
