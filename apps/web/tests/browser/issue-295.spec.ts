@@ -89,6 +89,8 @@ test("Web Push: サーバーとの不一致を検出してこのブラウザを�
   setAuthenticated(true);
   await mockPushBrowser(page, "granted", "granted", true);
   let enabled = false;
+  let retired = false;
+  let renewals = 0;
   let testSent = 0;
   await page.route(`${api}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
@@ -96,12 +98,21 @@ test("Web Push: サーバーとの不一致を検出してこのブラウザを�
     if (path === "/settings/notification-types") return route.fulfill({ json: { TASK: true } });
     if (path === "/push/devices") return route.fulfill({ json: enabled ? [{ id: 1, name: "Mac", is_enabled: true }] : [] });
     if (path === "/push/vapidPublicKey") return route.fulfill({ json: { publicKey: "AQIDBA" } });
-    if (path === "/push/status" || path === "/push/test" || path === "/push/subscribe") {
+    if (path === "/push/status" || path === "/push/test" || path === "/push/subscribe" || path === "/push/unsubscribe") {
       expect(route.request().postDataJSON().endpoint).toBe("https://push.example.test/device");
-      if (path === "/push/status") return route.fulfill({ json: { enabled } });
+      if (path === "/push/status") return route.fulfill({ json: { enabled, registered: !retired } });
+      if (path === "/push/unsubscribe") {
+        renewals++;
+        return route.fulfill({ status: 204 });
+      }
       if (path === "/push/subscribe") {
         enabled = true;
+        retired = false;
         return route.fulfill({ status: 204 });
+      }
+      if (testSent === 0) {
+        enabled = false;
+        retired = true;
       }
       return route.fulfill({ json: { sent: testSent } });
     }
@@ -117,6 +128,10 @@ test("Web Push: サーバーとの不一致を検出してこのブラウザを�
   const button = page.getByRole("button", { name: "テスト通知を送信" });
   await button.click();
   await expect(page.getByText("テスト通知を送信できませんでした。Webプッシュ通知を有効にして再登録してください。")).toBeVisible();
+  await expect(push).toHaveAttribute("aria-checked", "false");
+  await push.click();
+  await expect(push).toHaveAttribute("aria-checked", "true");
+  expect(renewals).toBe(1);
   testSent = 1;
   await button.click();
   await expect(page.getByText("通知サービスがテスト通知を受け付けました（1件）")).toBeVisible();

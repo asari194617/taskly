@@ -100,6 +100,7 @@ export default function SettingsNotifications() {
     Array<{ id: number; name: string; is_enabled: boolean }>
   >([]);
   const vapidKeyRef = React.useRef<Promise<string> | null>(null);
+  const renewalEndpoint = React.useRef<string | null>(null);
 
   const loadDevices = React.useCallback(async () => {
     try {
@@ -187,6 +188,9 @@ export default function SettingsNotifications() {
     });
     if (!res.ok) throw new Error(dict.settingsNotifications.errorFetchSubs);
     const result = await res.json();
+    // A retired subscription may still exist in the browser. Registering
+    // that endpoint again would repeat the same 404/410 delivery failure.
+    renewalEndpoint.current = result.registered === false ? sub.endpoint : null;
     setPushOn(result.enabled === true);
   }, [dict.settingsNotifications.errorFetchSubs, fetchVapidKey]);
 
@@ -195,7 +199,6 @@ export default function SettingsNotifications() {
       setPushOn(false);
     }).finally(() => setLoading(false));
   }, [refreshPushStatus]);
-
 
   const subscribe = async () => {
     try {
@@ -225,7 +228,10 @@ export default function SettingsNotifications() {
       // Reuse a valid browser subscription and re-sync it to the API. Replacing
       // every subscription made the setting fragile and could discard a
       // working subscription before the replacement succeeded.
-      if (existing && !applicationServerKeysMatch(existing, appServerKey)) {
+      if (existing && (
+        !applicationServerKeysMatch(existing, appServerKey) ||
+        existing.endpoint === renewalEndpoint.current
+      )) {
         const remove = await webFetch(`${apiBase}/push/unsubscribe`, {
           method: "POST",
           headers: { "Content-Type": "application/json" },
@@ -258,6 +264,7 @@ export default function SettingsNotifications() {
       });
       if (!res.ok)
         throw new Error(dict.settingsNotifications.errorServerRegister);
+      renewalEndpoint.current = null;
       setPushOn(true);
       await loadDevices();
       toast({ title: dict.settingsNotifications.enabledMsg });

@@ -114,7 +114,11 @@ func (h *Handler) RegisterPushRoutes(router fiber.Router, mw *mw.Middleware) {
 		if err := enabledPushSubscriptions(h.db, u.ID).Where("endpoint = ?", body.Endpoint).Count(&count).Error; err != nil {
 			return c.Status(500).JSON(fiber.Map{"error": "db"})
 		}
-		return c.JSON(fiber.Map{"enabled": count > 0})
+		var registered int64
+		if err := h.db.Model(&domain.WebPushSubscription{}).Where("user_id = ? AND endpoint = ?", u.ID, body.Endpoint).Count(&registered).Error; err != nil {
+			return c.Status(500).JSON(fiber.Map{"error": "db"})
+		}
+		return c.JSON(fiber.Map{"enabled": count > 0, "registered": registered > 0})
 	})
 
 	router.Get("/vapidPublicKey", func(c *fiber.Ctx) error {

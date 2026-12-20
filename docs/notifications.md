@@ -41,7 +41,7 @@
 - Web Push 購読:
   - `POST /push/subscribe`（購読登録＋デバイス enabled）
   - `POST /push/unsubscribe`（購読解除＋デバイス disabled）
-  - `POST /push/status` body `{ endpoint: string }` → `{ enabled: bool }`（登録済みかつ端末が有効の場合に true）
+  - `POST /push/status` body `{ endpoint: string }` → `{ enabled: bool, registered: bool }`（購読の登録状態と端末の有効状態）
   - `POST /push/test` body `{ endpoint: string }` → `{ sent: number }`（指定した購読に対して Push サービスが受け付けた件数）
 - 旧互換:
   - `GET/POST /settings/push`（内部的に Web Push デバイス enabled にマップ）
