@@ -33,6 +33,7 @@ Web のログイン、認証方法の管理、プロフィール画面には [ta
 - [コントリビューションガイド](../CONTRIBUTING.md)と[ローカル開発ガイド](local-development.md)
 - [CI/CD と本番デプロイ](initial-settings.md)、[コードのみのリリースの保護策](operations/no-ddl-code-release.md)、[SSH デプロイ中断時の復旧](operations/ssh-deploy-reconciliation.md)
 - [1Password への環境設定移行案](operations/1password-migration.md)
+- [R2 公開ドメインの検索インデックス制御](operations/cloudflare-noindex.md)
 - [リポジトリの公開条件と最終監査](operations/repository-publication.md)
 - [GitHub Actions の必須チェック](operations/github-actions-required-checks.md)
 - [PR コメントでの Atlas 操作](operations/atlas-pr-comments.md)と[PR のセルフマージ](operations/pr-self-merge.md)
