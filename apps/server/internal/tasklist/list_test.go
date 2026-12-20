@@ -154,14 +154,17 @@ func TestListVisibilityAndCursor(t *testing.T) {
 	if err != nil || len(items) != 4 {
 		t.Fatalf("admin list: items=%v err=%v", items, err)
 	}
-	ownerID := uint(1)
-	mcpItems, _, err := List(db, 1, Options{MCP: true, OwnerID: &ownerID, Limit: 10})
+	mcpItems, _, err := List(db, 1, Options{MCP: true, Limit: 10})
 	if err != nil || len(mcpItems) != 2 || mcpItems[0].ID != 3 || mcpItems[1].ID != 1 {
 		t.Fatalf("MCP owner list: items=%v err=%v", mcpItems, err)
 	}
-	mcpItems, _, err = List(db, 1, Options{MCP: true, OwnerID: &ownerID, Limit: 1, Offset: 1})
+	mcpItems, _, err = List(db, 1, Options{MCP: true, Limit: 1, Offset: 1})
 	if err != nil || len(mcpItems) != 1 || mcpItems[0].ID != 1 {
 		t.Fatalf("MCP owner page: items=%v err=%v", mcpItems, err)
+	}
+	mcpItems, _, err = List(db, 3, Options{MCP: true, MCPIncludeShared: true, Limit: 10})
+	if err != nil || len(mcpItems) != 3 || mcpItems[0].ID != 4 || mcpItems[1].ID != 3 || mcpItems[2].ID != 1 {
+		t.Fatalf("MCP shared list for admin: items=%v err=%v", mcpItems, err)
 	}
 	if _, _, err := List(db, 2, Options{CursorDeadline: "bad", CursorID: "1"}); err == nil {
 		t.Fatal("invalid cursor must be rejected")

@@ -20,8 +20,8 @@ type Options struct {
 	Search                string
 	CursorDeadline        string
 	CursorID              string
-	OwnerID               *uint
 	MCP                   bool
+	MCPIncludeShared      bool
 	Offset                int
 }
 
@@ -32,9 +32,6 @@ type Cursor struct {
 
 // List applies the same visibility, ordering and cursor rules for REST and GraphQL.
 func List(db *gorm.DB, userID uint, options Options) ([]domain.Task, *Cursor, error) {
-	if options.MCP && options.OwnerID == nil {
-		return nil, nil, fmt.Errorf("mcp owner required")
-	}
 	limit := options.Limit
 	maxLimit := MaxLimit
 	if options.MCP {
@@ -79,8 +76,8 @@ func List(db *gorm.DB, userID uint, options Options) ([]domain.Task, *Cursor, er
 				  AND JSON_SEARCH(p.selection, 'one', s.course_code, NULL, '$.electives[*]', '$.preferences.*[*]') IS NULL
 			)`, userID)
 	}
-	if options.OwnerID != nil {
-		query = query.Where("added_user_id = ? AND is_hidden = 0", *options.OwnerID)
+	if options.MCP && !options.MCPIncludeShared {
+		query = query.Where("added_user_id = ?", userID)
 	}
 	isAdmin, err := utils.UserHasRole(userID, "admin", db)
 	if err != nil {
@@ -90,13 +87,13 @@ func List(db *gorm.DB, userID uint, options Options) ([]domain.Task, *Cursor, er
 	if err != nil {
 		return nil, nil, err
 	}
-	if !isAdmin && !isManager {
+	if options.MCP || (!isAdmin && !isManager) {
 		query = query.Where("is_hidden = 0")
 	}
 	search := strings.TrimSpace(options.Search)
 	today := utils.DateOnly(time.Now()).Format("2006-01-02")
 	if options.MCP {
-		// MCP keeps its established owner-only, ID-descending offset contract.
+		// MCP includes tasks regardless of deadline, with ID-descending offset pagination.
 	} else if options.Overdue {
 		query = query.Where("effective_deadline < ?", today)
 	} else if search == "" {

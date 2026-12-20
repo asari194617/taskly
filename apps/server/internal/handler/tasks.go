@@ -54,22 +54,35 @@ func (h *Handler) RegisterTasksRoutes(router fiber.Router) {
 		}
 
 		limit, _ := strconv.Atoi(c.Query("limit", "20"))
-		var ownerID *uint
 		mcpRequest := c.Locals("mcpToken") == true
+		includeShared := false
 		if mcpRequest {
-			ownerID = &u.ID
+			switch c.Query("scope", "own") {
+			case "own":
+			case "all":
+				includeShared = true
+			default:
+				return c.Status(400).JSON(fiber.Map{"error": "invalid scope"})
+			}
 		}
 		offset, _ := strconv.Atoi(c.Query("offset", "0"))
 		items, nextCursor, err := tasklist.List(requestDB, u.ID, tasklist.Options{
 			Limit: limit, Overdue: c.Query("overdue") == "true", Search: c.Query("q"),
-			CursorDeadline: c.Query("cursor_deadline"), CursorID: c.Query("cursor_id"), OwnerID: ownerID,
-			MCP: mcpRequest, Offset: offset,
+			CursorDeadline: c.Query("cursor_deadline"), CursorID: c.Query("cursor_id"),
+			MCP: mcpRequest, MCPIncludeShared: includeShared, Offset: offset,
 		})
 		if err != nil {
 			if strings.HasPrefix(err.Error(), "invalid cursor") || err.Error() == "cursor_id required" {
 				return c.Status(400).JSON(fiber.Map{"error": err.Error()})
 			}
 			return c.Status(500).JSON(fiber.Map{"error": "db"})
+		}
+		if mcpRequest {
+			details, err := mcpTaskDetails(c.UserContext(), requestDB, u.ID, items)
+			if err != nil {
+				return c.Status(500).JSON(fiber.Map{"error": "db"})
+			}
+			return c.JSON(fiber.Map{"items": details, "next_cursor": nextCursor})
 		}
 		return c.JSON(fiber.Map{"items": items, "next_cursor": nextCursor})
 	})

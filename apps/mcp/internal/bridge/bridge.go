@@ -72,10 +72,11 @@ func (b bridge) server(name, version string) *mcp.Server {
 	profile["additionalProperties"] = false
 	id := object(schema{"id": integer})
 
-	b.addTool(s, "tasks_list", "List recent tasks", object(schema{
+	b.addTool(s, "tasks_list", "List tasks with subject names, details, attachments, and your completion status. Use scope=all to include visible tasks created by other users, including your assignments; scope=own (default) lists tasks you created.", object(schema{
 		"limit":  schema{"type": "integer", "minimum": 1, "maximum": 500},
 		"offset": schema{"type": "integer", "minimum": 0},
 		"search": text,
+		"scope":  schema{"type": "string", "enum": []string{"own", "all"}, "description": "all: visible tasks including other creators; own: tasks you created (default)"},
 	}), b.listTasks)
 	b.addTool(s, "tasks_create", "Create a new task", task, b.createTask)
 	b.addTool(s, "tasks_update", "Patch update a task", object(schema{"id": integer, "patch": task}),
@@ -118,6 +119,7 @@ func (b bridge) listTasks(ctx context.Context, args json.RawMessage) (string, er
 		Limit  json.Number
 		Offset json.Number
 		Search string
+		Scope  string
 	}
 	if err := json.Unmarshal(args, &input); err != nil {
 		return "", errors.New("invalid task list arguments")
@@ -131,6 +133,12 @@ func (b bridge) listTasks(ctx context.Context, args json.RawMessage) (string, er
 	}
 	if input.Search != "" {
 		query.Set("q", input.Search)
+	}
+	if input.Scope != "" {
+		if input.Scope != "own" && input.Scope != "all" {
+			return "", errors.New("invalid scope")
+		}
+		query.Set("scope", input.Scope)
 	}
 	path := "/tasks"
 	if len(query) > 0 {

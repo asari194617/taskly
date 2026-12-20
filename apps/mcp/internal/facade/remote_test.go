@@ -33,7 +33,10 @@ func TestRemoteTransport(t *testing.T) {
 			if r.Header.Get("X-MCP-OAuth-Token") != "oauth-token" && r.Header.Get("X-MCP-Token") != "legacy-token" {
 				t.Error("unexpected credential")
 			}
-			fmt.Fprint(w, `{"items":[{"ID":1,"Title":"test task"}]}`)
+			if r.URL.Query().Get("scope") != "all" {
+				t.Error("missing shared scope")
+			}
+			fmt.Fprint(w, `{"items":[{"ID":1,"Title":"test task","subject_name_ja":"数学","is_completed":true}]}`)
 		default:
 			t.Errorf("unexpected upstream path %s", r.URL.Path)
 		}
@@ -98,8 +101,8 @@ func TestRemoteTransport(t *testing.T) {
 		} else {
 			expectToken(mock, token).WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
 		}
-		result := request(token, "", "tools/call", `{"name":"tasks_list","arguments":{}}`)
-		if result.Code != 200 || !strings.Contains(result.Body.String(), "test task") {
+		result := request(token, "", "tools/call", `{"name":"tasks_list","arguments":{"scope":"all"}}`)
+		if result.Code != 200 || !strings.Contains(result.Body.String(), "test task") || !strings.Contains(result.Body.String(), `\"subject_name_ja\":\"数学\"`) || !strings.Contains(result.Body.String(), `\"is_completed\":true`) {
 			t.Fatalf("call %d: %s", result.Code, result.Body)
 		}
 	}

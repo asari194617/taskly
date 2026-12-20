@@ -113,6 +113,9 @@ func TestTasks(t *testing.T) {
 		switch r.Method + " " + r.URL.Path {
 		case "GET /tasks":
 			query := r.URL.Query()
+			if query.Get("q") == "shared" && query.Get("scope") != "all" {
+				t.Errorf("missing shared scope: %v", query)
+			}
 			switch query.Get("q") {
 			case "report & 日本語":
 				if query.Get("limit") != "50" || query.Get("offset") != "10" {
@@ -127,7 +130,7 @@ func TestTasks(t *testing.T) {
 					t.Errorf("unexpected clamped pagination: %v", query)
 				}
 			}
-			fmt.Fprint(w, `{"items":[{"ID":7,"Title":"task","is_completion_disabled":true,"Deadline":null,"hidden":true}],"next_cursor":null}`)
+			fmt.Fprint(w, `{"items":[{"ID":7,"Title":"task","is_completion_disabled":false,"Deadline":null,"IsHidden":false,"subject_name_ja":"数学","subject_name_en":null,"is_completed":true,"completed_at":"2026-12-01T12:00:00Z","image_keys":["key"],"image_url":"https://images.example.test/key","image_urls":["https://images.example.test/key"],"internal_field":"private"}],"next_cursor":null}`)
 		case "POST /tasks":
 			data, _ := io.ReadAll(r.Body)
 			if string(data) != `{"title":"new","subject_id":1}` || r.Header.Get("Content-Type") != "application/json" {
@@ -145,7 +148,7 @@ func TestTasks(t *testing.T) {
 		}
 	})
 
-	const list = `[{"id":7,"title":"task","is_completion_disabled":true,"deadline":null}]`
+	const list = `[{"id":7,"title":"task","is_completion_disabled":false,"deadline":null,"is_hidden":false,"subject_name_ja":"数学","subject_name_en":null,"is_completed":true,"completed_at":"2026-12-01T12:00:00Z","image_keys":["key"],"image_url":"https://images.example.test/key","image_urls":["https://images.example.test/key"]}]`
 	for _, tt := range []struct {
 		method, path, body, want string
 		status                   int
@@ -153,6 +156,8 @@ func TestTasks(t *testing.T) {
 		{"GET", "/tasks?limit=50&offset=10&q=report+%26+%E6%97%A5%E6%9C%AC%E8%AA%9E", "", list, 200},
 		{"GET", "/tasks", "", list, 200},
 		{"GET", "/tasks?limit=999&offset=-10&q=clamped", "", list, 200},
+		{"GET", "/tasks?q=shared&scope=all", "", list, 200},
+		{"GET", "/tasks?scope=someone-else", "", `{"error":"invalid scope"}`, 400},
 		{"POST", "/tasks", `{"title":"new","subject_id":1}`, `{"id":8}`, 201},
 		{"PATCH", "/tasks/8", `{"title":"updated"}`, `{"ok":true}`, 200},
 		{"DELETE", "/tasks/8", "", `{"ok":true}`, 200},
@@ -166,7 +171,7 @@ func TestTasks(t *testing.T) {
 			check(t, request(h, tt.method, tt.path, "allowed", tt.body), tt.status, tt.want)
 		})
 	}
-	if calls.Load() != 6 {
+	if calls.Load() != 7 {
 		t.Fatalf("upstream called %d times", calls.Load())
 	}
 }
