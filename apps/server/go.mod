@@ -8,7 +8,7 @@ require (
 	github.com/aws/aws-sdk-go-v2 v1.50.0
 	github.com/aws/aws-sdk-go-v2/credentials v1.22.0
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.119.0
-	github.com/aws/smithy-go v1.31.0
+	github.com/aws/smithy-go v1.31.2
 	github.com/getsentry/sentry-go v0.50.1
 	github.com/getsentry/sentry-go/fiber v0.50.1
 	github.com/go-sql-driver/mysql v1.11.0
