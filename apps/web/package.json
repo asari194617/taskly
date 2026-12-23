@@ -44,7 +44,7 @@
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
-    "@playwright/test": "^1.66.0",
+    "@playwright/test": "^1.66.1",
     "@storybook/addon-docs": "11.0.7",
     "@storybook/addon-links": "11.0.7",
     "@storybook/react-vite": "11.0.7",
