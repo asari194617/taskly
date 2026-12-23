@@ -15,7 +15,7 @@ jobs:
     name: web-build-and-test
     runs-on: ubuntu-latest
     container:
-      image: mcr.microsoft.com/playwright:v1.66.0-noble
+      image: mcr.microsoft.com/playwright:v1.66.1-noble
     defaults:
       run:
         working-directory: apps/web
