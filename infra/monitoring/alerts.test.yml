@@ -85,3 +85,22 @@ tests:
           - exp_labels: {dag: account_erasure, severity: critical}
             exp_annotations:
               summary: 'Airflow DAG is paused or unavailable: account_erasure'
+  - interval: 1m
+    input_series:
+      - series: 'taskly_notification_deliveries{job="taskly-api",instance="server:9464",outcome="error"}'
+        values: '0 0 0 1 1 1 0'
+      - series: 'taskly_notification_deliveries{job="taskly-api",instance="server:9464",outcome="expired"}'
+        values: '1 1 1 1 1 1 1'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TasklyNotificationDeliveryFailed
+        exp_alerts: []
+      - eval_time: 5m
+        alertname: TasklyNotificationDeliveryFailed
+        exp_alerts:
+          - exp_labels: {job: taskly-api, instance: 'server:9464', outcome: error, severity: warning}
+            exp_annotations:
+              summary: Notification delivery failed
+      - eval_time: 6m
+        alertname: TasklyNotificationDeliveryFailed
+        exp_alerts: []

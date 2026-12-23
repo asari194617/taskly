@@ -43,7 +43,7 @@ groups:
         for: 2m
         labels: {severity: warning}
         annotations:
-          summary: "Day shift notification delivery failed"
+          summary: "Notification delivery failed"
       - alert: TasklyAirflowDAGFailed
         expr: taskly_airflow_dag_last_run_timestamp_seconds{outcome="failed",dag!="backup_mysql"} > on(dag) taskly_airflow_dag_last_run_timestamp_seconds{outcome="success",dag!="backup_mysql"}
         for: 2m
