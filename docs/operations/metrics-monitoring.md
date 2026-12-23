@@ -40,6 +40,8 @@ Grafana は `http://localhost:3067`、Prometheus は `http://localhost:3068`、A
 
 現在の式と継続時間の定義は `alerts.yml` にあります。スクレイプ・プローブの失敗、API の 5xx 比率とレイテンシー、連携ジョブの失敗・滞留、通知の失敗、DAG の失敗・最終成功の古さ・未稼働を検出します。直近の実行結果、滞留、コレクター停止のいずれを示すかはアラート式で確認してください。バックアップの復元と鮮度確認には[バックアップ手順](mysql-backup.md)も参照します。
 
+`TasklyNotificationDeliveryFailed` は、日直・課題通知の配信履歴に残っている `error` を検出します。Web Push の HTTP 404/410 で対象購読が削除された場合は `taskly_notification_deliveries{outcome="expired"}` として集計します。購読の削除に失敗した場合やその他の配信エラーは `outcome="error"` の対象です。元の配信履歴は保持します。
+
 Alertmanager はアラート名、インスタンス、DAG でグループ化し、最初の通知まで 30 秒待機します。未解決のアラートは 4 時間ごとに再通知し、解決時も通知します。起動ラッパーには `DISCORD_WEBHOOK_URL` が必要で、Discord の受信設定用に URL を非公開ファイルへ書き込みます。Webhook の変更時は新しい環境変数でコンテナを再作成してください。
 
 アラートへの対応手順は以下のとおりです。
