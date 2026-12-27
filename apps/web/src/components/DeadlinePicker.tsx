@@ -2,12 +2,9 @@
 import * as React from "react";
 import { Label } from "@/components/ui/label";
 import { Button } from "@/components/ui/button";
-import { ChevronDown } from "lucide-react";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
+import { format, isValid, parseISO } from "date-fns";
+import { enUS, ja } from "react-day-picker/locale";
+import { useLang } from "@/react/LanguageProvider";
 import { Calendar } from "@/components/ui/calendar";
 import {
   Select,
@@ -29,8 +26,7 @@ export type DeadlineMeta =
     };
 
 type Props = {
-  id?: string;
-  inline?: boolean;
+  id: string;
   date: string;
   meta: DeadlineMeta | null;
   onChange: (date: string, meta: DeadlineMeta | null) => void;
@@ -42,13 +38,15 @@ const TWO_OPTIONS = ["1,2", "3,4", "5,6", "7,8", "9,10"] as const;
 
 export function DeadlinePicker({
   id,
-  inline = false,
   date,
   meta,
   onChange,
 }: Props) {
+  const { lang, dict } = useLang();
+  const japanese = lang === "ja";
+  const locale = japanese ? ja : enUS;
   const [open, setOpen] = React.useState(false);
-  const [dateOpen, setDateOpen] = React.useState(false);
+  const triggerRef = React.useRef<HTMLButtonElement>(null);
   const [tab, setTab] = React.useState<"outside" | "one" | "two" | "range">(
     meta?.kind === "outside"
       ? "outside"
@@ -88,10 +86,20 @@ export function DeadlinePicker({
     setStart(meta?.kind === "range" ? meta.start : 1);
     setEnd(meta?.kind === "range" ? meta.end : 2);
   }, [date, meta, open]);
+  const displayedDate = open ? tmpDate : date;
+  const parsedDate = parseISO(displayedDate);
+  const selected = isValid(parsedDate) ? parsedDate : undefined;
+  const weekday = selected?.getDay();
+  const year = selected?.getFullYear() ?? new Date().getFullYear();
   const enums = sinceUntilFromMeta(date, meta);
-  const label = date
-    ? `${date} ${deriveLabelFromEnums(date, enums.deadline_since, enums.deadline_until)}`.trim()
-    : "未設定";
+  const periodLabel = deriveLabelFromEnums(
+    date, enums.deadline_since, enums.deadline_until, lang,
+  );
+
+  function close() {
+    setOpen(false);
+    triggerRef.current?.focus();
+  }
 
   function commit() {
     let m: DeadlineMeta | null = null;
@@ -102,114 +110,113 @@ export function DeadlinePicker({
       if (tab === "range") m = { kind: "range", start, end } as DeadlineMeta;
     }
     onChange(tmpDate, m);
-    setOpen(false);
+    close();
   }
 
   const editor = (
-    <div className="space-y-3">
-      <div>
-        {inline ? (
-          <label className="block space-y-2">
-            <span>日付</span>
-            <input
-              type="date"
-              aria-label="日付"
-              value={tmpDate}
-              className="h-11 w-full min-w-0 rounded-md border bg-background px-3 text-base"
-              onChange={(event) => setTmpDate(event.target.value)}
-            />
-          </label>
-        ) : (
-          <>
-            <Label htmlFor="dp-date">日付</Label>
-            <Button
-              id="dp-date"
-              type="button"
-              variant="outline"
-              aria-expanded={dateOpen}
-              className="mt-2 w-48 justify-between font-normal"
-              onClick={() => setDateOpen((current) => !current)}
-            >
-              {tmpDate || "日付を選択"}
-              <ChevronDown className="h-4 w-4" />
-            </Button>
-            {dateOpen && (
-              <div className="mt-2 w-fit rounded-md border bg-popover shadow-md">
-                <Calendar
-                  mode="single"
-                  selected={tmpDate ? new Date(tmpDate) : undefined}
-                  onSelect={(d: Date | undefined) => {
-                    setTmpDate(
-                      d
-                        ? `${d.getFullYear()}-${String(
-                            d.getMonth() + 1,
-                          ).padStart(2, "0")}-${String(d.getDate()).padStart(
-                            2,
-                            "0",
-                          )}`
-                        : "",
-                    );
-                    setDateOpen(false);
-                  }}
-                />
-              </div>
-            )}
-          </>
-        )}
-      </div>
-      <div className="flex flex-wrap items-center gap-2 text-sm">
+    <div id={`${id}-editor`} className="space-y-3">
+      <Calendar
+        className="mx-auto w-full max-w-sm bg-transparent p-0"
+        locale={locale}
+        weekStartsOn={0}
+        mode="single"
+        required
+        selected={selected}
+        defaultMonth={selected}
+        onSelect={(day) => setTmpDate(format(day, "yyyy-MM-dd"))}
+        showOutsideDays={false}
+        captionLayout="dropdown"
+        navLayout="after"
+        startMonth={new Date(Math.min(1900, year), 0)}
+        endMonth={new Date(Math.max(2100, year), 11)}
+        formatters={{
+          formatMonthDropdown: (month) => format(month, japanese ? "MM月" : "MMM", { locale }),
+        }}
+        modifiers={{
+          sunday: { dayOfWeek: 0 },
+          saturday: { dayOfWeek: 6 },
+        }}
+        modifiersClassNames={{
+          sunday: "[&>button:not([data-selected-single=true])]:text-red-700! dark:[&>button:not([data-selected-single=true])]:text-red-400! [&>button[data-selected-single=true]]:bg-destructive! [&>button[data-selected-single=true]]:text-destructive-foreground!",
+          saturday: "[&>button:not([data-selected-single=true])]:text-primary!",
+        }}
+        classNames={{
+          root: "w-full",
+          month: "flex w-full flex-col gap-2",
+          month_caption: "flex min-h-11 items-center pr-24",
+          dropdowns: "flex items-center gap-2",
+          dropdown_root: "relative rounded-lg focus-within:ring-2 focus-within:ring-ring",
+          dropdown: "absolute inset-0 h-full w-full cursor-pointer bg-popover opacity-0",
+          caption_label: "flex min-h-11 items-center gap-0.5 px-1 text-sm font-semibold tabular-nums [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
+          nav: "absolute top-0 right-0 flex gap-1",
+          button_previous: "flex size-11 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-40",
+          button_next: "flex size-11 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-40",
+          month_grid: "w-full table-fixed",
+          weekdays: "",
+          weekday: "pb-1 text-center text-xs font-medium text-muted-foreground",
+          week: "",
+          day: "text-center align-middle",
+          day_button: "mx-auto max-w-11 rounded-full text-base tabular-nums data-[selected-single=true]:bg-primary! data-[selected-single=true]:text-primary-foreground!",
+          today: "[&>button:not([data-selected-single=true])]:ring-1 [&>button:not([data-selected-single=true])]:ring-inset [&>button:not([data-selected-single=true])]:ring-border",
+        }}
+      />
+      <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
         <button
           type="button"
+          aria-pressed={tab === "outside"}
           onClick={() => setTab("outside")}
           className={`min-h-11 px-2 py-1 rounded ${
             tab === "outside" ? "bg-accent text-accent-foreground" : ""
           }`}
         >
-          授業外
+          {japanese ? "授業外" : "Outside class"}
         </button>
         <button
           type="button"
+          aria-pressed={tab === "one"}
           onClick={() => setTab("one")}
           className={`min-h-11 px-2 py-1 rounded ${
             tab === "one" ? "bg-accent text-accent-foreground" : ""
           }`}
         >
-          1コマ
+          {japanese ? "1コマ" : "1 period"}
         </button>
         <button
           type="button"
+          aria-pressed={tab === "two"}
           onClick={() => setTab("two")}
           className={`min-h-11 px-2 py-1 rounded ${
             tab === "two" ? "bg-accent text-accent-foreground" : ""
           }`}
         >
-          2コマ
+          {japanese ? "2コマ" : "2 periods"}
         </button>
         <button
           type="button"
+          aria-pressed={tab === "range"}
           onClick={() => setTab("range")}
           className={`min-h-11 px-2 py-1 rounded ${
             tab === "range" ? "bg-accent text-accent-foreground" : ""
           }`}
         >
-          範囲選択
+          {japanese ? "範囲選択" : "Period range"}
         </button>
       </div>
       {tab === "outside" && (
         <div>
-          <Label>時間帯</Label>
+          <Label htmlFor={`${id}-time`}>{japanese ? "時間帯" : "Time of day"}</Label>
           <div className="mt-1">
             <Select
               value={outside}
               onValueChange={(v: string) => setOutside(v as any)}
             >
-              <SelectTrigger className={inline ? "min-h-11 w-full text-base" : undefined}>
-                <SelectValue placeholder="選択" />
+              <SelectTrigger id={`${id}-time`} className="min-h-11 w-full text-base">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {OUTSIDE_SLOTS.map((s) => (
                   <SelectItem key={s} value={s}>
-                    {s}
+                    {japanese ? s : { 朝: "Morning", 昼休み: "Lunch", 放課後: "After school" }[s]}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -219,19 +226,19 @@ export function DeadlinePicker({
       )}
       {tab === "one" && (
         <div>
-          <Label>コマ</Label>
+          <Label htmlFor={`${id}-time`}>{japanese ? "コマ" : "Period"}</Label>
           <div className="mt-1">
             <Select
               value={String(one)}
               onValueChange={(v: string) => setOne(parseInt(v, 10) as any)}
             >
-              <SelectTrigger className={inline ? "min-h-11 w-full text-base" : undefined}>
-                <SelectValue placeholder="選択" />
+              <SelectTrigger id={`${id}-time`} className="min-h-11 w-full text-base">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {ONE_OPTIONS.map((s) => (
                   <SelectItem key={s} value={String(s)}>
-                    {s}限
+                    {japanese ? `${s}限` : s}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -241,16 +248,16 @@ export function DeadlinePicker({
       )}
       {tab === "two" && (
         <div>
-          <Label>コマ</Label>
+          <Label htmlFor={`${id}-time`}>{japanese ? "コマ" : "Period"}</Label>
           <div className="mt-1">
             <Select value={two} onValueChange={(v: string) => setTwo(v as any)}>
-              <SelectTrigger className={inline ? "min-h-11 w-full text-base" : undefined}>
-                <SelectValue placeholder="選択" />
+              <SelectTrigger id={`${id}-time`} className="min-h-11 w-full text-base">
+                <SelectValue />
               </SelectTrigger>
               <SelectContent>
                 {TWO_OPTIONS.map((s) => (
                   <SelectItem key={s} value={s}>
-                    {s}限
+                    {japanese ? `${s.replace(",", "〜")}限` : s.replace(",", "–")}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -260,7 +267,7 @@ export function DeadlinePicker({
       )}
       {tab === "range" && (
         <div>
-          <Label>範囲</Label>
+          <Label>{japanese ? "範囲" : "Range"}</Label>
           <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
             {ONE_OPTIONS.map((s) => {
               const selected = s >= start && s <= end;
@@ -287,64 +294,75 @@ export function DeadlinePicker({
                     }
                   }}
                 >
-                  {s}限
+                  {japanese ? `${s}限` : s}
                 </button>
               );
             })}
           </div>
           <div className="text-xs text-muted-foreground mt-1">
-            クリックで開始、もう一度クリックまたは別のコマで終了を設定
+            {japanese
+              ? "開始と終了のコマを順に選択"
+              : "Select the start period, then the end period."}
           </div>
         </div>
       )}
       <div className="flex justify-end gap-2">
-        <Button
-          type="button"
-          variant="secondary"
-          onClick={() => setOpen(false)}
-        >
-          閉じる
+        <Button type="button" variant="secondary" className="min-h-11" onClick={close}>
+          {dict.common.close}
         </Button>
-        <Button type="button" onClick={commit}>
-          適用
+        <Button type="button" className="min-h-11" disabled={!selected} onClick={commit}>
+          {japanese ? "適用" : "Apply"}
         </Button>
       </div>
     </div>
   );
-  const trigger = (
-    <Button
-      id={id}
-      type="button"
-      variant="outline"
-      className="h-11 w-full justify-start text-base md:h-9 md:text-sm"
-      aria-expanded={open}
-      onClick={inline ? () => setOpen(!open) : undefined}
-    >
-      <span className="truncate">{label}</span>
-    </Button>
-  );
-  if (inline)
-    return (
-      <div className="space-y-2">
-        {trigger}
-        {open && (
-          <div className="rounded-xl border bg-muted/20 p-3">{editor}</div>
-        )}
-      </div>
-    );
+
   return (
-    <Popover
-      open={open}
-      onOpenChange={(nextOpen) => {
-        setOpen(nextOpen);
-        if (!nextOpen) setDateOpen(false);
-      }}
-    >
-      <PopoverTrigger asChild>{trigger}</PopoverTrigger>
-      <PopoverContent className="w-96 max-w-[calc(100vw-2rem)] max-h-[var(--radix-popover-content-available-height)] overflow-y-auto">
-        {editor}
-      </PopoverContent>
-    </Popover>
+    <div className="space-y-3">
+      <div className="flex items-center justify-between gap-3">
+        <Label htmlFor={id} className="text-muted-foreground">{dict.tasks.deadline}</Label>
+        <Button
+          ref={triggerRef}
+          id={id}
+          type="button"
+          variant="ghost"
+          aria-expanded={open}
+          aria-controls={open ? `${id}-editor` : undefined}
+          aria-describedby={`${id}-value`}
+          className={`min-h-11 h-auto w-2/3 flex-col gap-0.5 rounded-2xl px-3 py-2 text-base font-semibold tabular-nums ${
+            open
+              ? "aria-expanded:bg-foreground aria-expanded:text-background hover:bg-foreground dark:hover:bg-foreground"
+              : "bg-muted hover:bg-accent"
+          }`}
+          onClick={() => setOpen(!open)}
+        >
+          <span id={`${id}-value`}>
+            {selected ? (
+              <>
+                {format(selected, "yyyy/MM/dd")}{" "}
+                <span className={
+                  weekday === 0
+                    ? (open ? "text-red-400 dark:text-red-700" : "text-red-700 dark:text-red-400")
+                    : weekday === 6
+                      ? (open ? "text-blue-300 dark:text-blue-700" : "text-primary")
+                      : undefined
+                }>
+                  ({format(selected, "EEE", { locale })})
+                </span>
+                {!open && periodLabel && (
+                  <span className="block text-xs font-normal text-muted-foreground">
+                    {periodLabel}
+                  </span>
+                )}
+              </>
+            ) : (
+              japanese ? "日付を選択" : "Choose a date"
+            )}
+          </span>
+        </Button>
+      </div>
+      {open && editor}
+    </div>
   );
 }
 

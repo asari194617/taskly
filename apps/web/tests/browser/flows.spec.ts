@@ -15,6 +15,8 @@ type Task = {
   title: string;
   subject_id: number;
   deadline: string;
+  deadline_since?: string;
+  deadline_until?: string;
   description?: string;
   image_keys?: string[];
   image_urls?: string[];
@@ -140,7 +142,7 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
     if (query.includes("adminSubjects")) return respond({ data: { adminSubjects: subjects } });
     if (query.includes("subjects{")) return respond({ data: { subjects } });
     if (query.includes("createTask(")) {
-      const task = { id: nextId++, title: variables.title, subject_id: variables.subject_id, deadline: variables.deadline, description: variables.description, type: variables.type || "OTHER", is_completion_disabled: variables.completionDisabled ?? completionDefaults[variables.type || "OTHER"], image_keys: variables.image_keys || [], image_urls: (variables.image_keys || []).map((key: string) => `https://r2.example.test/view/${key}`), is_completed: false };
+      const task = { id: nextId++, title: variables.title, subject_id: variables.subject_id, deadline: variables.deadline, deadline_since: variables.deadline_since, deadline_until: variables.deadline_until, description: variables.description, type: variables.type || "OTHER", is_completion_disabled: variables.completionDisabled ?? completionDefaults[variables.type || "OTHER"], image_keys: variables.image_keys || [], image_urls: (variables.image_keys || []).map((key: string) => `https://r2.example.test/view/${key}`), is_completed: false };
       tasks.push(task);
       return respond({ data: { createTask: task } });
     }
@@ -168,6 +170,11 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
   return { tasks, subjects, uploadedKeys, users, restoredIds, notificationSettings, notificationDevices, notificationChanges, holdNextNotificationChange, setFailNotificationLoad: (fail: boolean) => { failNotificationLoad = fail; }, setFailNotificationChange: (fail: boolean) => { failNotificationChange = fail; }, setImageStatus: (status: "ready" | "processing") => { imageStatus = status; } };
 }
 
+async function showOctober2099(page: Page) {
+  await page.getByRole("combobox", { name: "年を選択" }).selectOption("2099");
+  await page.getByRole("combobox", { name: "月を選択" }).selectOption("9");
+}
+
 async function login(page: Page) {
   await page.goto("/login");
   await expect(page).toHaveURL(/\/home$/);
@@ -183,8 +190,7 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await page.getByRole("button", { name: "日付", exact: true }).click();
-  await page.locator(".rdp-today button").click();
+  await dialog.getByRole("button", { name: /^今日、/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await dialog.getByRole("button", { name: "作成" }).click();
   await expect(page.getByText("ブラウザテスト課題")).toBeVisible();
@@ -214,8 +220,7 @@ test("課題作成時に画像をR2へ直接アップロードする", async ({ 
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await page.getByRole("button", { name: "日付", exact: true }).click();
-  await page.locator(".rdp-today button").click();
+  await dialog.getByRole("button", { name: /^今日、/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await dialog.locator('input[type="file"]').setInputFiles({
     name: "proof.png",
@@ -296,8 +301,7 @@ test("課題編集で画像を複数ドラッグ&ドロップして保存する"
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await page.getByRole("button", { name: "日付", exact: true }).click();
-  await page.locator(".rdp-today button").click();
+  await dialog.getByRole("button", { name: /^今日、/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await dialog.getByRole("button", { name: "作成" }).click();
 
@@ -329,8 +333,7 @@ test("課題の詳細に入力した改行を一覧表示でも保持する", as
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await page.getByRole("button", { name: "日付", exact: true }).click();
-  await page.locator(".rdp-today button").click();
+  await dialog.getByRole("button", { name: /^今日、/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await dialog.getByLabel("説明 （任意）").fill("1行目\n2行目");
   await dialog.getByRole("button", { name: "作成" }).click();
@@ -988,17 +991,36 @@ for (const width of [320, 390]) {
     await expect(page.getByRole("button", { name: "新規作成", exact: true })).toBeDisabled();
     await page.getByLabel("サブジェクト").click();
     await page.getByRole("menuitem", { name: "数学" }).click();
-    await page.getByLabel("期限", { exact: true }).click();
-    await page.getByLabel("日付", { exact: true }).fill("2099-10-16");
+    const deadline = page.getByRole("button", { name: "期限", exact: true });
+    await expect(page.getByRole("grid")).toHaveCount(0);
+    await deadline.press("Enter");
+    await expect(deadline).toHaveAttribute("aria-expanded", "true");
+    await showOctober2099(page);
+    await page.getByRole("button", { name: "次の月へ" }).click();
+    await expect(page.getByRole("grid", { name: /2099年11月/ })).toBeVisible();
+    await page.getByRole("button", { name: "前の月へ" }).click();
+    const october = page.getByRole("grid", { name: /2099年10月/ });
+    const saturday = october.getByRole("button", { name: /2099年10月17日/ });
+    await saturday.focus();
+    await saturday.press("ArrowLeft");
+    const friday = october.getByRole("button", { name: /2099年10月16日/ });
+    await expect(friday).toBeFocused();
+    await friday.press("Space");
+    await expect(friday).toHaveAccessibleName(/選択済み/);
+    await expect(deadline).toContainText("2099/10/16 (金)");
+    await expect(page.getByRole("button", { name: "新規作成", exact: true })).toBeDisabled();
     await page.getByRole("button", { name: "範囲選択" }).click();
     await page.getByRole("button", { name: "5限", exact: true }).click();
     await page.getByRole("button", { name: "6限", exact: true }).click();
     await page.getByRole("button", { name: "適用" }).click();
-    await expect(page.getByLabel("期限", { exact: true })).toContainText("5〜6限まで");
-    await page.getByLabel("期限", { exact: true }).click();
-    await page.getByLabel("日付", { exact: true }).fill("2099-10-17");
+    await expect(deadline).toBeFocused();
+    await expect(deadline).toContainText("5〜6限まで");
+    await deadline.click();
+    await expect(friday).toHaveAccessibleName(/選択済み/);
+    await saturday.click();
+    await expect(deadline).toContainText("2099/10/17 (土)");
     await page.getByRole("button", { name: "閉じる", exact: true }).click();
-    await expect(page.getByLabel("期限", { exact: true })).toContainText("2099-10-16");
+    await expect(deadline).toContainText("2099/10/16 (金)");
 
     await page.getByText("詳細を追加（任意）", { exact: true }).click();
     await page.getByLabel("説明 （任意）").fill("長い説明\n".repeat(100));
@@ -1020,6 +1042,11 @@ for (const width of [320, 390]) {
     await expect(page.getByText("Teamsで知らされた課題", { exact: true })).toBeVisible();
     expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
     expect(api.tasks).toHaveLength(1);
+    expect(api.tasks[0]).toMatchObject({
+      deadline: "2099-10-16",
+      deadline_since: "P5",
+      deadline_until: "P6",
+    });
     expect(api.tasks[0].description).toContain("長い説明\n");
     expect(api.uploadedKeys).toHaveLength(1);
   });
@@ -1041,7 +1068,8 @@ test("登録失敗後も入力を保持し、再試行で一件だけ登録す�
   await page.getByLabel("サブジェクト").click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await page.getByLabel("期限", { exact: true }).click();
-  await page.getByLabel("日付", { exact: true }).fill("2099-10-16");
+  await showOctober2099(page);
+  await page.getByRole("button", { name: /2099年10月16日/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await page.getByRole("button", { name: "新規作成", exact: true }).click();
   await expect(page.getByText("temporary outage", { exact: true })).toBeVisible();
@@ -1062,8 +1090,7 @@ test("小テストの完了操作を無効化し、課題ごとに上書きで�
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await page.getByRole("button", { name: "日付", exact: true }).click();
-  await page.locator(".rdp-today button").click();
+  await dialog.getByRole("button", { name: /^今日、/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await dialog.getByLabel("タイプ", { exact: true }).click();
   await page.getByRole("option", { name: "小テスト", exact: true }).click();
@@ -1149,7 +1176,8 @@ test("画像ごとの進捗と失敗を表示し、全転送後に失敗画像�
   await page.getByLabel("サブジェクト").click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await page.getByLabel("期限", { exact: true }).click();
-  await page.getByLabel("日付", { exact: true }).fill("2099-10-16");
+  await showOctober2099(page);
+  await page.getByRole("button", { name: /2099年10月16日/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await page.getByText("詳細を追加（任意）", { exact: true }).click();
   await page.locator('input[type="file"]').setInputFiles([

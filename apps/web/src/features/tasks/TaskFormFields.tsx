@@ -146,7 +146,7 @@ export function TaskFormFields({
           placeholder={dict.tasks.titlePlaceholder}
         />
       </div>
-      <div>
+      <div className="col-span-full">
         <Label htmlFor={`${id}-subject`}>{dict.tasks.subject}</Label>
         <SubjectSelect
           id={`${id}-subject`}
@@ -159,11 +159,9 @@ export function TaskFormFields({
           placeholder={dict.tasks.selectPlaceholder}
         />
       </div>
-      <div>
-        <Label htmlFor={`${id}-date`}>{dict.tasks.deadline}</Label>
+      <div className="col-span-full">
         <DeadlinePicker
           id={`${id}-date`}
-          inline={compact}
           date={values.date}
           meta={values.meta}
           onChange={(date, meta) => {
