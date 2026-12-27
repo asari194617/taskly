@@ -404,6 +404,7 @@ export default function TasksList() {
           </DialogHeader>
           <TaskFormFields
             id="nt-dialog"
+            deadlinePresentation="popover"
             values={createValues}
             set={createSetters}
             subjects={subjects}
