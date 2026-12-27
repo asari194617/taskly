@@ -24,7 +24,7 @@ async function login(page: Page, email: string) {
   expect(profile.errors).toBeUndefined();
   if (!profile.data?.me?.is_agreed_policies) {
     await page.goto("/consent?next=%2Fhome");
-    await expect(page.locator('astro-island[component-url*="ConsentPage"]')).not.toHaveAttribute("ssr", "");
+    await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
     const policies = page.getByRole("checkbox");
     await expect(policies).toHaveCount(3);
     for (let index = 0; index < 3; index++) {
@@ -36,7 +36,7 @@ async function login(page: Page, email: string) {
     await page.goto("/home");
   }
   await expect(page).toHaveURL(/\/home$/);
-  await expect(page.locator('astro-island[component-url*="TasksList"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await expect(page.getByRole("button", { name: "新規作成" }).first()).toBeVisible();
 }
 

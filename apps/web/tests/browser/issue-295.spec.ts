@@ -69,7 +69,7 @@ test("Web Push: 購読・解除と API 失敗時の表示を検証する", async
     return route.fallback();
   });
   await page.goto("/settings/notifications");
-  await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   const push = page.getByRole("switch", { name: "Webプッシュ通知" });
   await push.click();
   await expect(push).toHaveAttribute("aria-checked", "true");
@@ -156,7 +156,7 @@ test("Web Push: 通知を拒否したブラウザでは購読できない", asyn
     return route.fallback();
   });
   await page.goto("/settings/notifications");
-  await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await expect(page.getByRole("switch", { name: "Webプッシュ通知" })).toBeDisabled();
   await expect(page.getByText("通知がブラウザでブロックされています。ブラウザのサイト設定から通知を許可してください。")).toBeVisible();
 });
@@ -176,7 +176,7 @@ test("Web Push: 許可ダイアログで拒否した場合は購読せず、案�
     return route.fallback();
   });
   await page.goto("/settings/notifications");
-  await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   const push = page.getByRole("switch", { name: "Webプッシュ通知" });
   await push.click();
   await expect(page.getByText("通知が許可されていません", { exact: true })).toBeVisible();
@@ -223,7 +223,7 @@ test("モバイル幅で課題作成と完了・設定への移動を操作で�
   await expect(page).toHaveURL(/\/settings$/);
   await page.getByRole("main").getByRole("link", { name: /通知設定/ }).click();
   await expect(page).toHaveURL(/\/settings\/notifications$/);
-  await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await page.getByRole("button", { name: "設定項目" }).click();
   await expect(page.getByRole("menuitem", { name: "セキュリティ設定" })).toBeVisible();
 });

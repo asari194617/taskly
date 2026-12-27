@@ -1,0 +1,78 @@
+import { Suspense, useEffect, useLayoutEffect, type ComponentType } from "react";
+import { useLocation } from "react-router";
+import { redirectIfAuthed, requireAuth } from "@/lib/auth-guard";
+import AdminLayout from "./layouts/AdminLayout";
+import AppLayout from "./layouts/AppLayout";
+import { usePageNavigation } from "./navigation";
+import AppShell from "./react/AppShell";
+import { LanguageProvider, useLang } from "./react/LanguageProvider";
+import { getRoute, pageMetadata } from "./routes";
+
+type InitialPage = { path: string; component: ComponentType };
+
+function PageView({ initial }: { initial: InitialPage }) {
+  const { pathname, key, search, hash } = useLocation();
+  const { lang } = useLang();
+  const route = getRoute(pathname);
+  const { path } = route;
+  const metadata = pageMetadata(pathname);
+  const Page = path === initial.path ? initial.component : route.component;
+  const workspace = Boolean(route.workspace);
+  usePageNavigation();
+
+  useLayoutEffect(() => {
+    document.documentElement.classList.toggle("workspace-page", workspace);
+  }, [workspace]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
+  useEffect(() => {
+    document.title = metadata.title;
+    document.querySelector('meta[name="description"]')?.setAttribute("content", metadata.description);
+    document.querySelector('link[rel="canonical"]')?.setAttribute("href", metadata.canonical);
+    document.querySelector('meta[property="og:url"]')?.setAttribute("content", metadata.canonical);
+    for (const [name, content] of Object.entries({
+      title: metadata.title,
+      description: metadata.description,
+    })) {
+      document.querySelector(`meta[property="og:${name}"]`)?.setAttribute("content", content);
+      document.querySelector(`meta[name="twitter:${name}"]`)?.setAttribute("content", content);
+    }
+  }, [metadata.title, metadata.description, metadata.canonical]);
+
+  useEffect(() => {
+    if (route.requiresAuth) requireAuth();
+    else if (path === "/") redirectIfAuthed("/home");
+  }, [key, path, route.requiresAuth]);
+
+  useEffect(() => {
+    document.getElementById("app")?.setAttribute("data-ready", "true");
+    navigator.serviceWorker?.register("/sw.js", { updateViaCache: "none" }).catch(() => {});
+  }, []);
+
+  const pageKey = pathname + search + hash;
+  const content = (
+    <Suspense fallback={null}>
+      <Page key={pageKey} />
+    </Suspense>
+  );
+
+  return (
+    <>
+      <AppLayout path={path} isWorkspace={workspace}>
+        {route.admin ? <AdminLayout path={path}>{content}</AdminLayout> : content}
+      </AppLayout>
+      <AppShell requiresAuth={Boolean(route.requiresAuth)} />
+    </>
+  );
+}
+
+export default function App({ initial }: { initial: InitialPage }) {
+  return (
+    <LanguageProvider>
+      <PageView initial={initial} />
+    </LanguageProvider>
+  );
+}

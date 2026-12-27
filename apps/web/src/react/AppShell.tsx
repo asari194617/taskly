@@ -1,5 +1,6 @@
 import * as React from "react";
-import { LanguageProvider, useLang } from "./LanguageProvider";
+import { useLocation } from "react-router";
+import { useLang } from "./LanguageProvider";
 import { Toaster } from "@/components/ui/toaster";
 import { gql } from "@/lib/graphql";
 import { currentPathWithQueryAndHash } from "@/lib/auth-guard";
@@ -18,7 +19,8 @@ function PolicyNotice({ effectiveAt, returnPath }: { effectiveAt: string; return
   );
 }
 
-export default function AppShell() {
+export default function AppShell({ requiresAuth }: { requiresAuth: boolean }) {
+  const { key } = useLocation();
   const [policyNotice, setPolicyNotice] = React.useState<{ effectiveAt: string; returnPath: string } | null>(null);
   React.useEffect(() => {
     let controller: AbortController | undefined;
@@ -41,8 +43,8 @@ export default function AppShell() {
         const me = await gql<{ me: { is_agreed_policies: boolean; policy_notice_effective_at: string } }>(
           "query{ me{ is_agreed_policies policy_notice_effective_at } }",
           undefined,
-          // The planner's page guard preserves the return path when signing in.
-          { redirectOnUnauthorized: !isElectivePlanner, signal: request.signal },
+          // The page guard preserves the return path when signing in.
+          { redirectOnUnauthorized: !requiresAuth, signal: request.signal },
         );
         if (request.signal.aborted || currentPathWithQueryAndHash() !== returnPath) return;
         if (!me.me?.is_agreed_policies) {
@@ -58,16 +60,14 @@ export default function AppShell() {
       }
     };
     void refresh();
-    document.addEventListener("astro:page-load", refresh);
     return () => {
       controller?.abort();
-      document.removeEventListener("astro:page-load", refresh);
     };
-  }, []);
+  }, [key, requiresAuth]);
   return (
-    <LanguageProvider>
+    <>
       {policyNotice && <PolicyNotice {...policyNotice} />}
       <Toaster />
-    </LanguageProvider>
+    </>
   );
 }

@@ -8,6 +8,7 @@ test("OAuth ログインへ追加のクリックなしで進み、next を引き
     route.fulfill({ status: 200, contentType: "text/html", body: "OAuth start reached" }),
   );
 
+  await page.addInitScript(() => localStorage.setItem("display_lang", "ja"));
   await page.goto("/");
   await page.getByRole("link", { name: "ログイン", exact: true }).click();
   await expect(page).toHaveURL(oauthStart.toString());

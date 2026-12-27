@@ -157,3 +157,16 @@
     padding-bottom: calc(var(--workspace-navigation-height) + 1.5rem);
   }
 }
+
+.logo {
+  height: 1.5rem;
+  width: auto;
+}
+
+.logo > path {
+  fill: black;
+}
+
+.dark .logo > path {
+  fill: white;
+}

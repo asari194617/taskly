@@ -171,7 +171,7 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
 async function login(page: Page) {
   await page.goto("/login");
   await expect(page).toHaveURL(/\/home$/);
-  await expect(page.locator('astro-island[component-url*="TasksList"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
 }
 
 test("ログイン後に課題を作成・編集・完了し、検索できる", async ({ page }) => {
@@ -321,7 +321,7 @@ test("課題編集で画像を複数ドラッグ&ドロップして保存する"
 test("課題の詳細に入力した改行を一覧表示でも保持する", async ({ page }) => {
   const api = await mockApi(page, { authenticated: true });
   await page.goto("/home");
-  await expect(page.locator('astro-island[component-url*="TasksList"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
 
   await page.getByRole("button", { name: "新規作成" }).first().click();
   const dialog = page.getByRole("dialog");
@@ -345,7 +345,7 @@ test("課題の詳細に入力した改行を一覧表示でも保持する", as
 test("課題検索欄と新規作成ボタンの名前を日本語・英語と両画面幅で取得できる", async ({ page }) => {
   await mockApi(page, { authenticated: true });
   await page.goto("/home");
-  await expect(page.locator('astro-island[component-url*="TasksList"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   const toolbar = page.locator('[data-slot="input-group"]').locator("xpath=../..");
 
   for (const [lang, searchName, createName] of [
@@ -544,7 +544,7 @@ for (const width of [320, 390, 767, 1440]) {
     await expect(page.getByRole("heading", { name: "基本設定", exact: true })).toBeVisible();
 
     if (width < 768) {
-      await expect(page.locator('astro-island[component-url*="Basic"]')).not.toHaveAttribute("ssr", "");
+      await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
       const sections = page.getByRole("button", { name: "設定項目" });
       await sections.focus();
       await page.keyboard.press("Enter");
@@ -620,7 +620,9 @@ test("公開ページから保護ページへの遷移でもログインを要�
   );
   await page.goto("/guide");
   await page.getByRole("link", { name: "設定へ →" }).click();
+  await expect(page.getByText("OAuth start reached")).toBeVisible();
   await expect(page).toHaveURL((url) => url.origin === oauthStart.origin && url.pathname === oauthStart.pathname);
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/settings");
 });
 
 test("公開ページから保護ページへの遷移でも規約同意を要求する", async ({ page }) => {
@@ -656,7 +658,7 @@ test("課題ごとの完了チェックボックスをキーボードで操作�
     { id: 2, title: "英語の課題", subject_id: 1, deadline: "2099-12-01", is_completed: true },
   );
   await page.goto("/home");
-  await expect(page.locator('astro-island[component-url*="TasksList"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
 
   const math = page.getByRole("checkbox", { name: "数学の課題: 完了" });
   const english = page.getByRole("checkbox", { name: "英語の課題: 完了" });
@@ -699,7 +701,7 @@ test("管理者が教科を作成できる", async ({ page }) => {
   const api = await mockApi(page, { admin: true });
   await login(page);
   await page.goto("/admin/subject");
-  await expect(page.locator('astro-island[component-url*="Subjects"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await expect(page.getByRole("heading", { name: "教科管理" })).toBeVisible();
   await page.getByRole("button", { name: "教科を追加" }).click();
   const dialog = page.getByRole("dialog");
@@ -726,7 +728,7 @@ test("通知スイッチの名前・状態が日本語と英語で読み取れ�
   });
   await login(page);
   await page.goto("/settings/notifications");
-  await expect(page.locator('astro-island[component-url*="Notifications"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
 
   for (const [name, checked] of [
     ["メール", true], ["Webプッシュ通知", false], ["期限が近い課題", true],
@@ -765,7 +767,7 @@ test("通知スイッチの名前・状態が日本語と英語で読み取れ�
 });
 
 async function selectLanguage(page: Page, label: string, language: string) {
-  await expect(page.locator('astro-island[component-url*="UserMenu"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await page.getByRole("button", { name: /アカウントメニュー|Account menu/ }).click();
   await page.getByRole("menuitem", { name: label, exact: true }).click();
   await page.getByRole("menuitemradio", { name: language }).click();
@@ -826,7 +828,7 @@ test("未ログインの公開ページでも規約と言語にアクセスで�
   await mockApi(page);
   await page.goto("/");
   await expect(page.locator("footer")).toHaveCount(0);
-  await expect(page.locator('astro-island[component-url*="UserMenu"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await page.getByRole("button", { name: "アカウントメニュー" }).click();
   await expect(page.getByRole("menuitem", { name: "ログイン" })).toHaveAttribute("href", "/login");
   await expect(page.getByRole("menuitem", { name: "規約とポリシー" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/");
@@ -841,7 +843,7 @@ test("通知設定と同意画面が表示言語の切替に追従する", async
   await login(page);
   await page.goto("/settings/notifications");
   await expect(page.getByRole("heading", { name: "通知設定" }).first()).toBeVisible();
-  await expect(page.locator('astro-island[component-url*="AppShell"]:not([ssr])')).toHaveCount(1);
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await selectLanguage(page, "表示言語", "English");
   await expect(page.getByRole("heading", { name: "Notification Settings" }).first()).toBeVisible();
   await expect(page.getByText("Web push notifications", { exact: true })).toBeVisible();
@@ -851,7 +853,7 @@ test("通知設定と同意画面が表示言語の切替に追従する", async
   await page.goto("/consent");
   await expect(page.getByRole("heading", { name: "Before you continue" })).toBeVisible();
   await expect(page.getByText("I agree to the Terms")).toBeVisible();
-  await expect(page.locator('astro-island[component-url*="AppShell"]:not([ssr])')).toHaveCount(1);
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await selectLanguage(page, "Language", "Japanese");
   await expect(page.getByRole("heading", { name: "ご利用にあたって" })).toBeVisible();
 });
@@ -874,7 +876,7 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   });
   await page.goto("/settings/basic");
   await expect(page.getByRole("link", { name: "退会後のデータ取扱い" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/account-data/");
-  await expect(page.locator('astro-island[component-url*="AppShell"]')).not.toHaveAttribute("ssr", "");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await selectLanguage(page, "表示言語", "English");
   await expect(page.getByRole("heading", { name: "Basic Settings" }).first()).toBeVisible();
   await expect(page.getByText("Email language")).toBeVisible();

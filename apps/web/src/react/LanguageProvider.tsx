@@ -52,7 +52,6 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
     try {
       localStorage.setItem("display_lang", l);
       console.log("[LanguageProvider] Saved to localStorage:", l);
-      // カスタムイベントを発火してAstroページも更新
       window.dispatchEvent(new Event("languagechange"));
     } catch (e) {
       console.error("[LanguageProvider] Failed to save to localStorage:", e);

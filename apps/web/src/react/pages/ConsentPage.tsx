@@ -1,11 +1,12 @@
 "use client";
-import { navigate } from "astro:transitions/client";
+import { useNavigate } from "react-router";
 import * as React from "react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { gql } from "@/lib/graphql";
 import { localRedirectTarget } from "@/lib/auth-guard";
+import { isAppPath } from "@/navigation";
 import { useLang } from "@/react/LanguageProvider";
 
 const policyVersion = "2026-09-22.1";
@@ -22,6 +23,7 @@ function PolicyLink({ href, label, lang, agree }: { href: string; label: string;
 }
 
 export default function ConsentPage() {
+  const navigate = useNavigate();
   const { dict, lang } = useLang();
   const [tos, setTos] = React.useState(false);
   const [pp, setPp] = React.useState(false);
@@ -39,7 +41,12 @@ export default function ConsentPage() {
         { terms: policyVersion, privacy: policyVersion, security: policyVersion, language: lang }
       );
       const next = new URLSearchParams(location.search).get("next");
-      await navigate(localRedirectTarget(next) || "/home", { history: "replace" });
+      const target = localRedirectTarget(next) || "/home";
+      if (isAppPath(new URL(target, location.origin).pathname)) {
+        await navigate(target, { replace: true });
+      } else {
+        location.replace(target);
+      }
     } catch {
       setError(true);
     } finally {
