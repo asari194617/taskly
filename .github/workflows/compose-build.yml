@@ -23,6 +23,9 @@ jobs:
       - name: Test batches
         working-directory: batches
         run: go test ./...
+      - name: Test Discord delivery
+        working-directory: batches/notifications/delivery-channels/discord
+        run: go test ./...
 
   plan:
     runs-on: ubuntu-latest

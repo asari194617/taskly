@@ -102,7 +102,7 @@ Queue Manager、Email、Discord に同じ期限の範囲を適用します。メ
 - メール配信（`batches/notifications/delivery-channels/email`）:
   - `notifications` DAG から実行され、ユーザーごとの課題ダイジェストを email-compose の gRPC と SMTP で送信する。`TASK` と実行時刻に応じた `TASK_MORNING`/`TASK_EVENING` を適用する。
 - Discord 配信（`batches/notifications/delivery-channels/discord`）:
-  - `notifications` DAG から実行される。
+  - `notifications` DAG が課題を分割し、JST の日付・朝夕・通番付きで送信する。同じ時間帯の再実行は、成功確認済みの送信を飛ばして再開する。
 
 対象ユーザーと実行順序は [`batches/notifications/README.md`](batches/notifications/README.md) を参照してください。
 
