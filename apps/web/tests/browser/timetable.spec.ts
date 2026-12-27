@@ -61,7 +61,7 @@ async function mockAcademicAPI(page: Page, terms = [term], courses = [course], t
       ...lesson, id: "occurrence-1", lessonId: lesson.id, date: "2026-10-06",
       changed: true, room: "実験室", reason: "火曜へ振替",
     }] : [];
-    const events = url.searchParams.get("from") === "2026-04-01" ? [event] : [];
+    const events = from === "2026-04-01" || (timetable && from === "2026-10-05") ? [event] : [];
     return route.fulfill({
       headers,
       json: {
@@ -117,6 +117,7 @@ for (const width of [390, 1280]) {
     const initialPending = await measure();
     firstWeek.release();
     await expect(week.getByRole("button", { name: /制御工学/ })).toHaveCount(5);
+    await expect(week.getByRole("heading", { name: "この週の行事" })).toBeVisible();
     await expect(rows).toHaveCount(count);
     const initialLoaded = await measure();
     for (const [stage, pending] of Object.entries({ bootstrap, initialPending })) {
@@ -136,6 +137,29 @@ for (const width of [390, 1280]) {
     expect(Math.abs(nextPending.height - nextLoaded.height)).toBeLessThanOrEqual(1);
   });
 }
+
+test("授業のない曜日も読み込みが終わるまでスケルトンを表示する", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 900 });
+  await page.clock.setFixedTime(new Date("2026-10-13T03:00:00Z"));
+  await mockAcademicAPI(page, [term], [course], [lesson]);
+  const nextWeek = deferResponse();
+  await page.route((url) => url.pathname.startsWith(`/academic/terms/${term.id}`) && url.searchParams.get("from") === "2026-10-12", async (route) => {
+    if (route.request().method() === "GET") await nextWeek.wait;
+    await route.fallback();
+  });
+  await page.goto("/timetable?week=2026-10-05");
+  const grid = page.locator('[data-timetable-grid="day"]');
+  await expect(grid.getByRole("button", { name: /制御工学/ })).toBeVisible();
+  await page.getByRole("button", { name: "次の週" }).click();
+  const noClass = grid.getByText("この日の授業はありません。", { exact: true });
+  await expect(grid.locator('[data-slot="skeleton"]').last()).toBeVisible();
+  await expect(noClass).toBeHidden();
+  const pending = (await grid.boundingBox())!;
+  nextWeek.release();
+  await expect(noClass).toBeVisible();
+  const loaded = (await grid.boundingBox())!;
+  expect(Math.abs(pending.height - loaded.height)).toBeLessThanOrEqual(1);
+});
 
 test("時間割の初回表示と週切り替えでスケルトンを表示する", async ({ page }) => {
   await mockAcademicAPI(page);

@@ -240,7 +240,12 @@ function TimetableGrid({ slots, periodsFrom, courses, selectedCodes, onOpen, mon
               );
             })}
           </ol>
-        ) : <p className="px-4 py-6 text-sm text-muted-foreground">{copy.noClass}</p>}
+        ) : (
+          <div className="relative px-4 py-6 text-sm text-muted-foreground">
+            <span className={cn(loading && "invisible")}>{copy.noClass}</span>
+            {loading && <Skeleton className="absolute top-1/2 left-4 h-4 w-44 -translate-y-1/2 animate-none" />}
+          </div>
+        )}
       </div>
 
       <div data-timetable-grid="week" className="hidden overflow-x-auto rounded-lg border bg-card lg:block">

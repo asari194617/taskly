@@ -160,8 +160,8 @@ function TimetableWorkspace({ term, cohort, today, initialCourse, requestedWeek,
           <WeekNavigation monday={monday} today={today} term={term} onMove={setMonday} />
           {weekFresh && view && !state.failed ? (
             <>
-              <WeekEvents events={view.events ?? []} />
               <EffectiveTimetable monday={monday} today={today} lessons={lessons} occurrences={occurrences} {...grid} />
+              <WeekEvents events={view.events ?? []} />
             </>
           ) : loadError ?? <TimetableLoading lessons={view ? lessons : undefined} courses={courses} selectedCodes={selectedCodes} monday={monday} today={today} />}
         </TabsContent>
