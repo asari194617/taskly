@@ -191,11 +191,7 @@ export default function SettingsIcal() {
                 <div className="grid min-w-0 content-start gap-1.5">
                   <label htmlFor="ical-feed-kind">{copy.feedKind}</label>
                   <Select value={kind} disabled={creating} onValueChange={(value) => setKind(selectedFeedKind(value))}>
-                    <SelectTrigger
-                      id="ical-feed-kind"
-                      aria-describedby={kind === "timetable" && supportsKinds ? "ical-timetable-audience" : undefined}
-                      className={selectTriggerClass}
-                    >
+                    <SelectTrigger id="ical-feed-kind" className={selectTriggerClass}>
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent position="popper" align="start">
@@ -205,11 +201,6 @@ export default function SettingsIcal() {
                     </SelectContent>
                   </Select>
                 </div>
-                {kind === "timetable" && supportsKinds && (
-                  <p id="ical-timetable-audience" className="self-end pb-1 text-sm text-muted-foreground">
-                    {copy.timetableAudience}
-                  </p>
-                )}
               </div>
               {!supportsKinds && <p role="status" className="text-sm text-muted-foreground">{copy.kindsUnavailable}</p>}
               <div className="grid gap-3 sm:grid-cols-2">

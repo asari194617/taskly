@@ -1027,7 +1027,6 @@ test("iCal設定で学年・学科の選択なしに3種類のURLを個別に発
   await page.goto("/settings/ical?kind=timetable&cohort=ec5");
   await expect(kind).toHaveText("授業時間割");
   await expect(page.getByRole("combobox")).toHaveCount(1);
-  await expect(kind).toHaveAccessibleDescription(/5年生に進級しても同じURL/);
   await expect(issue).toBeEnabled();
   await issue.click();
   await expect(page.getByRole("cell", { name: "授業時間割", exact: true })).toBeVisible();
