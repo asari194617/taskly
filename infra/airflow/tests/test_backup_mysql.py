@@ -21,13 +21,18 @@ class BackupDagTest(unittest.TestCase):
             dags.mkdir()
             for filename in ("backup_mysql.py", "common.py"):
                 shutil.copyfile(DAGS / filename, dags / filename)
+            # Retain the Python user site from the Airflow image while isolating
+            # all Airflow configuration and integration credentials.
             env = {
-                "PATH": os.environ["PATH"],
-                "HOME": home,
+                key: os.environ[key]
+                for key in ("PATH", "HOME", "PYTHONPATH", "PYTHONUSERBASE")
+                if key in os.environ
+            }
+            env.update({
                 "AIRFLOW_HOME": home,
                 "AIRFLOW__CORE__LOAD_EXAMPLES": "False",
                 "AIRFLOW__LOGGING__LOGGING_LEVEL": "ERROR",
-            }
+            })
             result = subprocess.run(
                 [sys.executable, __file__, "--matrix"],
                 env=env, capture_output=True, text=True, timeout=120,
