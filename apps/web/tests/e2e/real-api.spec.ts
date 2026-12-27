@@ -48,8 +48,7 @@ test("実 API と DB でログイン・課題の作成・一覧・編集・完�
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await page.getByRole("button", { name: "日付", exact: true }).click();
-  await page.locator(".rdp-today button").click();
+  await dialog.getByRole("button", { name: /^今日、/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await dialog.getByRole("button", { name: "作成" }).click();
   await expect(page.getByText("E2E 課題")).toBeVisible();
