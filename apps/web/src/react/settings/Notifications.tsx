@@ -402,7 +402,7 @@ export default function SettingsNotifications() {
   const d = dict.settingsNotifications;
 
   return (
-    <SettingsShell title={d.heading} description={dict.settings.notificationsDesc} path="/settings/notifications">
+    <SettingsShell title={d.heading} path="/settings/notifications">
       <div className="max-w-3xl space-y-7">
         <section aria-labelledby="notification-methods">
           <h2 id="notification-methods" className="mb-3 text-sm font-semibold text-balance">{d.methods}</h2>

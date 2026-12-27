@@ -146,7 +146,6 @@ export default function SettingsApiKeys() {
   return (
     <SettingsShell
       title={dict.settingsApiKeys.heading}
-      description={dict.settings.apiKeysDesc}
       path="/settings/api-keys"
       action={HELP_URL && (
         <TooltipProvider>

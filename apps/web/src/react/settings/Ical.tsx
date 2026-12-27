@@ -190,7 +190,6 @@ export default function SettingsIcal() {
   return (
     <SettingsShell
       title={dict.settingsIcal.heading}
-      description={dict.settings.icalDesc}
       path="/settings/ical"
       action={HELP_URL && (
         <TooltipProvider>

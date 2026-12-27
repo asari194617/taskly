@@ -75,8 +75,6 @@ export const t = (lang: Lang) => ({
   },
   home: {
     title: lang === "ja" ? "課題一覧" : "Task List",
-    description:
-      lang === "ja" ? "期限が近い順に表示します。" : "Sorted by deadline.",
   },
   consent: {
     heading: lang === "ja" ? "ご利用にあたって" : "Before you continue",
@@ -297,10 +295,6 @@ export const t = (lang: Lang) => ({
     sections: lang === "ja" ? "設定項目" : "Settings sections",
     accountAndNotifications: lang === "ja" ? "アカウントと通知" : "Account and notifications",
     integrations: lang === "ja" ? "外部連携" : "Integrations",
-    description:
-      lang === "ja"
-        ? "アカウント、通知、外部サービスとの連携を管理します。"
-        : "Manage your account, notifications, and integrations.",
     profile: lang === "ja" ? "アカウント情報" : "Account profile",
     profileDesc:
       lang === "ja"

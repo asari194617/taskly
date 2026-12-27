@@ -169,7 +169,6 @@ export default function SettingsMcp() {
   return (
     <SettingsShell
       title={dict.settingsMcp.heading}
-      description={dict.settings.mcpDesc}
       path="/settings/mcp"
       action={HELP_URL && (
         <TooltipProvider>
