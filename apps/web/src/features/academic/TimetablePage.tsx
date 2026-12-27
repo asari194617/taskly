@@ -16,6 +16,7 @@ import { EffectiveTimetable, RegularTimetable, type ClassSlot } from "./Timetabl
 
 type Selection = { termId: string; cohortId: string; courseId?: string };
 type Bootstrap = { terms: TermSummary[]; selection: Selection; unlinked: boolean; unavailableCohort: boolean };
+const defaultCohortId = "ec4";
 const blankSelection = { termId: "", cohortId: "" };
 const selectClass = "h-10 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring";
 
@@ -263,17 +264,16 @@ export default function TimetablePage() {
           (!year || year === entry.academicYear) &&
           ((subjectId > 0 && entry.subjectId === subjectId) || (courseCode && entry.courseCode === courseCode))
         ));
-        const requestedCohort = params.get("cohort") ?? destination?.cohortId;
+        const requestedCohort = params.get("cohort");
+        const preferredCohortId = requestedCohort || destination?.cohortId || defaultCohortId;
         const matchingTerm = available.find((term) => term.id === (params.get("term") ?? destination?.termId));
         const matchingYear = year ? available.filter((term) => term.academicYear === year) : available;
-        const matchingCohort = requestedCohort
-          ? matchingYear.filter((term) => term.cohorts.some((entry) => entry.id === requestedCohort))
-          : matchingYear;
+        const matchingCohort = matchingYear.filter((term) => term.cohorts.some((entry) => entry.id === preferredCohortId));
         const term = matchingTerm ?? initialTerm(matchingCohort, today) ?? initialTerm(matchingYear, today) ?? initialTerm(available, today);
         const classes = term?.cohorts ?? [];
-        const explicitCohort = classes.find((candidate) => candidate.id === requestedCohort);
-        const unavailableCohort = Boolean(params.get("cohort") && !explicitCohort);
-        const cohort = explicitCohort ?? (unavailableCohort ? undefined : classes[0]);
+        const preferredCohort = classes.find((candidate) => candidate.id === preferredCohortId);
+        const unavailableCohort = Boolean(requestedCohort && !preferredCohort);
+        const cohort = preferredCohort ?? (unavailableCohort ? undefined : classes[0]);
         const next = {
           termId: term?.id ?? "",
           cohortId: cohort?.id ?? "",
@@ -321,7 +321,8 @@ export default function TimetablePage() {
                     const next = bootstrap.terms.find((entry) => entry.id === event.currentTarget.value);
                     if (!next) return;
                     const preferred = next.cohorts.find((entry) => entry.id === selection.cohortId);
-                    setSelection({ termId: next.id, cohortId: preferred?.id ?? next.cohorts[0]?.id ?? "" });
+                    const fallback = next.cohorts.find((entry) => entry.id === defaultCohortId) ?? next.cohorts[0];
+                    setSelection({ termId: next.id, cohortId: (preferred ?? fallback)?.id ?? "" });
                   }}
                 >
                   {bootstrap.terms.map((entry) => {

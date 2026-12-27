@@ -117,3 +117,21 @@ test("学期に年度を表示し、指定した学年・学科がある学期�
   await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveValue("");
   await expect(page.getByText(/指定された学年・学科はこの学期にありません/)).toBeVisible();
 });
+
+test("初回表示では電子制御工学科4年の現在の学期を日本時間で選ぶ", async ({ page }) => {
+  const ec4 = { id: "ec4", name: "電子制御工学科 4年" };
+  const current = { ...term, cohorts: [cohort, ec4] };
+  const previous = { ...current, id: "2026-undergrad-first", name: "学科 前期", startsOn: "2026-04-01", endsOn: "2026-09-24" };
+  const future = { ...previous, id: "2027-undergrad-first", academicYear: 2027, startsOn: "2027-04-01", endsOn: "2027-09-24" };
+  const advanced = { ...current, id: "2026-advanced-3", name: "専攻科 第3学期", cohorts: [{ id: "em1", name: "専攻科1年" }] };
+  await mockAcademicAPI(page, [future, advanced, current, previous]);
+  await page.clock.setFixedTime(new Date("2026-09-24T15:30:00Z"));
+
+  await page.goto("/timetable");
+  await expect(page.getByRole("combobox", { name: "年度・学期" })).toHaveValue(current.id);
+  await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveValue(ec4.id);
+
+  await page.goto(`/timetable?term=${previous.id}&cohort=${cohort.id}`);
+  await expect(page.getByRole("combobox", { name: "年度・学期" })).toHaveValue(previous.id);
+  await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveValue(cohort.id);
+});
