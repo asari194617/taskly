@@ -15,6 +15,7 @@ import {
 } from "@/components/ui/table";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { gql } from "@/lib/graphql";
 import { toast } from "@/hooks/use-toast";
 import { useLang } from "@/react/LanguageProvider";
@@ -53,7 +54,7 @@ type IItem = {
 
 type CohortState = { status: "loading" | "failed" } | { status: "ready"; cohorts: Cohort[] };
 
-const selectClass = "h-9 w-full rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-2 focus-visible:outline-ring disabled:opacity-50";
+const selectTriggerClass = "w-full min-w-0 data-[size=default]:h-9 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate";
 const tokenFields = "id description url created_at expires_at";
 
 function selectedFeedKind(value: string | null): FeedKind {
@@ -213,29 +214,36 @@ export default function SettingsIcal() {
           <form onSubmit={create}>
             <fieldset disabled={creating} className="min-w-0 space-y-4">
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className="grid gap-1.5">
-                  {copy.feedKind}
-                  <select className={selectClass} value={kind} onChange={(event) => setKind(selectedFeedKind(event.currentTarget.value))}>
-                    <option value="tasks">{copy.kinds.tasks}</option>
-                    <option value="timetable" disabled={!supportsKinds}>{copy.kinds.timetable}</option>
-                    <option value="events" disabled={!supportsKinds}>{copy.kinds.events}</option>
-                  </select>
-                </label>
+                <div className="grid min-w-0 content-start gap-1.5">
+                  <label htmlFor="ical-feed-kind">{copy.feedKind}</label>
+                  <Select value={kind} disabled={creating} onValueChange={(value) => setKind(selectedFeedKind(value))}>
+                    <SelectTrigger id="ical-feed-kind" className={selectTriggerClass}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent position="popper" align="start">
+                      <SelectItem value="tasks">{copy.kinds.tasks}</SelectItem>
+                      <SelectItem value="timetable" disabled={!supportsKinds}>{copy.kinds.timetable}</SelectItem>
+                      <SelectItem value="events" disabled={!supportsKinds}>{copy.kinds.events}</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
                 {kind === "timetable" && supportsKinds && (
-                  <div className="space-y-1.5">
-                    <label className="grid gap-1.5">
-                      {copy.cohort}
-                      <select
-                        className={selectClass}
-                        value={cohort?.id ?? ""}
-                        onChange={(event) => setCohortId(event.currentTarget.value)}
-                        disabled={cohortState.status !== "ready" || !cohorts.length}
-                        required
-                      >
-                        <option value="">{cohortState.status === "loading" ? dict.common.loading : copy.chooseCohort}</option>
-                        {cohorts.map((entry) => <option value={entry.id} key={entry.id}>{entry.name}</option>)}
-                      </select>
-                    </label>
+                  <div className="grid min-w-0 gap-1.5">
+                    <label htmlFor="ical-cohort">{copy.cohort}</label>
+                    <Select
+                      value={cohort?.id ?? ""}
+                      onValueChange={setCohortId}
+                      disabled={creating || cohortState.status !== "ready" || !cohorts.length}
+                      required
+                    >
+                      <SelectTrigger id="ical-cohort" className={selectTriggerClass}>
+                        <SelectValue placeholder={cohortState.status === "loading" ? dict.common.loading : copy.chooseCohort} />
+                      </SelectTrigger>
+                      <SelectContent position="popper" align="start">
+                        <SelectItem value="">{copy.chooseCohort}</SelectItem>
+                        {cohorts.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}
+                      </SelectContent>
+                    </Select>
                     {cohortState.status === "failed" && (
                       <div className="flex flex-wrap items-center gap-2">
                         <p role="alert" className="text-sm text-destructive">{copy.cohortsFailed}</p>
