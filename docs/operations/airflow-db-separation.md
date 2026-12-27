@@ -6,7 +6,7 @@
 
 `MYSQL_DATABASE` / `MYSQL_USER` / `MYSQL_PASSWORD` は Taskly のアプリDB用です。API、MCP、DAG の Python 処理とバッチ、アプリ migration、毎日の暗号化バックアップはこの接続を使います。`AIRFLOW_META_DATABASE` / `AIRFLOW_META_USER` / `AIRFLOW_META_PASSWORD` は Airflow のメタデータ専用です。別のDB名とユーザー名を使い、パスワードは英数字・`_`・`-` で生成してください（例: `openssl rand -hex 32`）。URL に埋め込むため、この文字集合に限定します。両方の資格情報は本番 `PROD_ENV` とローカル `.env` に設定します。
 
-アプリのバックアップはアプリDBだけを含みます。同じ `backup_mysql` DAG の次タスクがメタDBを暗号化し、ローカル `airflow-backups` volume と FTPS の `airflow/` サブディレクトリに保存します。保持期間と最低世代数はDBごとに適用します。移行前の混在バックアップは旧構成を復元する場合の切り戻し用に保管します。メタDBの復元先には `AIRFLOW_META_DATABASE` を指定し、アプリDBの復元先には `MYSQL_DATABASE` を指定します。
+アプリのバックアップはアプリDBだけを含みます。同じ `backup_mysql` DAG の独立したタスクがメタDBを暗号化し、ローカル `airflow-backups` volume と FTPS の `airflow/` サブディレクトリに保存します。保持期間と最低世代数はDBごとに適用します。移行前の混在バックアップは旧構成を復元する場合の切り戻し用に保管します。メタDBの復元先には `AIRFLOW_META_DATABASE` を指定し、アプリDBの復元先には `MYSQL_DATABASE` を指定します。
 
 ## 初回移行
 

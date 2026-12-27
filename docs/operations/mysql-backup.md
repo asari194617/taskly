@@ -10,7 +10,7 @@
 
 バックアップは毎日 03:00 JST に実行されます。転送は最大3回、Airflow は10分間隔で2回再試行します。アップロード後に FTPS で再取得し、ローカルとリモートのサイズ・SHA-256 を比較してから正式名に変更します。リモートは14日間、最低3世代を保持します。ローカルの暗号化ファイルは `infra/ops/disk-maintenance.sh` が同じ期間・最低世代数で整理します。古い平文 `.sql.gz` ファイルはこの処理の対象外なので、移行時に別途安全に削除してください。
 
-Airflow メタDB分離後は同じ DAG の次タスクがメタDBを別途取得します。アプリDBは従来の `FTP_DIR/backup-*.sql.gz.age`、Airflow は `FTP_DIR/airflow/backup-*.sql.gz.age` に保存し、ローカルも別ディレクトリで世代管理します。復元時はそれぞれアプリDBと `AIRFLOW_META_DATABASE` に投入し、Airflow 側は DAG のスケジュール、実行履歴、ユーザーを確認してください。手順は [`airflow-db-separation.md`](airflow-db-separation.md) を参照してください。
+アプリDBと Airflow メタDBは同じ DAG の独立したタスクで取得します。片方でも失敗すると DAG が失敗し、Airflow は失敗通知を送ります。アプリDBは従来の `FTP_DIR/backup-*.sql.gz.age`、Airflow は `FTP_DIR/airflow/backup-*.sql.gz.age` に保存し、ローカルも別ディレクトリで世代管理します。復元時はそれぞれアプリDBと `AIRFLOW_META_DATABASE` に投入し、Airflow 側は DAG のスケジュール、実行履歴、ユーザーを確認してください。手順は [`airflow-db-separation.md`](airflow-db-separation.md) を参照してください。
 
 Airflow イメージ内の `mysqldump` は MySQL 8.4 版であることを `mysqldump --version` で確認します。異なるクライアントで生成したバックアップは、gzip 検査だけで復元可能と判断せず、隔離 DB への SQL 投入とアプリ操作が最後まで成功してから利用可能と判定してください。
 
