@@ -27,11 +27,11 @@ export function TimetableLoading({ initialControls, ...grid }: ComponentProps<ty
         <div className="flex flex-wrap gap-3 border-b pb-4">
           <div className="min-w-36 flex-1 space-y-1 sm:max-w-52">
             <Placeholder className="h-4 w-16" />
-            <Placeholder className="h-10 w-full" />
+            <Placeholder className="h-10 w-full rounded-2xl" />
           </div>
           <div className="min-w-36 flex-1 space-y-1 sm:max-w-60">
             <Placeholder className="h-4 w-16" />
-            <Placeholder className="h-10 w-full" />
+            <Placeholder className="h-10 w-full rounded-2xl" />
           </div>
         </div>
       )}
