@@ -7,7 +7,7 @@ export default function SettingsPage() {
   const { dict } = useLang();
 
   return (
-    <SettingsShell title={dict.settings.title} description={dict.settings.description}>
+    <SettingsShell title={dict.settings.title}>
       <div className="space-y-7">
         {settingsNavigation(dict).map(({ label, items }) => (
           <section key={label}>

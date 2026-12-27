@@ -3,7 +3,6 @@ import type { Lang } from "@/lib/i18n";
 export function academicCopy(lang: Lang) {
   const t = (ja: string, en: string) => lang === "ja" ? ja : en;
   return {
-    description: t("授業時間、科目ごとの課題、年間行事を確認できます。", "Find class times, assignments by course, and school events."),
     term: t("年度・学期", "Year and term"),
     cohort: t("学年・学科", "Class"),
     chooseCohort: t("学年・学科を選択", "Choose a class"),

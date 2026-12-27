@@ -239,10 +239,7 @@ export default function TimetablePage() {
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
-        <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{dict.common.timetable}</h1>
-          <p className="text-sm text-muted-foreground">{copy.description}</p>
-        </div>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{dict.common.timetable}</h1>
         <div className="flex flex-wrap gap-2">
           <SyllabusLink url={SYLLAGET_URL} fallback />
           {cohort && <IcalSettingsLink kind="timetable" cohortId={cohort.id} />}

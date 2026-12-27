@@ -8,10 +8,7 @@ export default function HomePage() {
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
-      <div className="space-y-2">
-        <h1 className="text-2xl font-semibold">{d.title}</h1>
-        <p className="text-sm text-muted-foreground">{d.description}</p>
-      </div>
+      <h1 className="text-2xl font-semibold">{d.title}</h1>
       <div>
         <TasksList />
       </div>
