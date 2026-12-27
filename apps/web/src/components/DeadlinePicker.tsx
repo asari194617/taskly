@@ -7,6 +7,11 @@ import { enUS, ja } from "react-day-picker/locale";
 import { useLang } from "@/react/LanguageProvider";
 import { Calendar } from "@/components/ui/calendar";
 import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
+import {
   Select,
   SelectContent,
   SelectItem,
@@ -27,6 +32,7 @@ export type DeadlineMeta =
 
 type Props = {
   id: string;
+  presentation?: "inline" | "popover";
   date: string;
   meta: DeadlineMeta | null;
   onChange: (date: string, meta: DeadlineMeta | null) => void;
@@ -38,11 +44,13 @@ const TWO_OPTIONS = ["1,2", "3,4", "5,6", "7,8", "9,10"] as const;
 
 export function DeadlinePicker({
   id,
+  presentation = "inline",
   date,
   meta,
   onChange,
 }: Props) {
   const { lang, dict } = useLang();
+  const floating = presentation === "popover";
   const japanese = lang === "ja";
   const locale = japanese ? ja : enUS;
   const [open, setOpen] = React.useState(false);
@@ -98,7 +106,7 @@ export function DeadlinePicker({
 
   function close() {
     setOpen(false);
-    triggerRef.current?.focus();
+    if (!floating) triggerRef.current?.focus();
   }
 
   function commit() {
@@ -113,54 +121,66 @@ export function DeadlinePicker({
     close();
   }
 
-  const editor = (
-    <div id={`${id}-editor`} className="space-y-3">
-      <Calendar
-        className="mx-auto w-full max-w-sm bg-transparent p-0"
-        locale={locale}
-        weekStartsOn={0}
-        mode="single"
-        required
-        selected={selected}
-        defaultMonth={selected}
-        onSelect={(day) => setTmpDate(format(day, "yyyy-MM-dd"))}
-        showOutsideDays={false}
-        captionLayout="dropdown"
-        navLayout="after"
-        startMonth={new Date(Math.min(1900, year), 0)}
-        endMonth={new Date(Math.max(2100, year), 11)}
-        formatters={{
-          formatMonthDropdown: (month) => format(month, japanese ? "MM月" : "MMM", { locale }),
-        }}
-        modifiers={{
-          sunday: { dayOfWeek: 0 },
-          saturday: { dayOfWeek: 6 },
-        }}
-        modifiersClassNames={{
-          sunday: "[&>button:not([data-selected-single=true])]:text-red-700! dark:[&>button:not([data-selected-single=true])]:text-red-400! [&>button[data-selected-single=true]]:bg-destructive! [&>button[data-selected-single=true]]:text-destructive-foreground!",
-          saturday: "[&>button:not([data-selected-single=true])]:text-primary!",
-        }}
-        classNames={{
-          root: "w-full",
-          month: "flex w-full flex-col gap-2",
-          month_caption: "flex min-h-11 items-center pr-24",
-          dropdowns: "flex items-center gap-2",
-          dropdown_root: "relative rounded-lg focus-within:ring-2 focus-within:ring-ring",
-          dropdown: "absolute inset-0 h-full w-full cursor-pointer bg-popover opacity-0",
-          caption_label: "flex min-h-11 items-center gap-0.5 px-1 text-sm font-semibold tabular-nums [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
-          nav: "absolute top-0 right-0 flex gap-1",
-          button_previous: "flex size-11 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-40",
-          button_next: "flex size-11 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-40",
-          month_grid: "w-full table-fixed",
-          weekdays: "",
-          weekday: "pb-1 text-center text-xs font-medium text-muted-foreground",
-          week: "",
-          day: "text-center align-middle",
-          day_button: "mx-auto max-w-11 rounded-full text-base tabular-nums data-[selected-single=true]:bg-primary! data-[selected-single=true]:text-primary-foreground!",
-          today: "[&>button:not([data-selected-single=true])]:ring-1 [&>button:not([data-selected-single=true])]:ring-inset [&>button:not([data-selected-single=true])]:ring-border",
-        }}
-      />
-      <div className="flex flex-wrap items-center gap-2 border-t pt-3 text-sm">
+  const calendar = (
+    <Calendar
+      className="mx-auto w-full max-w-sm bg-transparent p-0"
+      locale={locale}
+      weekStartsOn={0}
+      mode="single"
+      required
+      selected={selected}
+      defaultMonth={selected}
+      onSelect={(day) => setTmpDate(format(day, "yyyy-MM-dd"))}
+      showOutsideDays={false}
+      captionLayout="dropdown"
+      navLayout="after"
+      startMonth={new Date(Math.min(1900, year), 0)}
+      endMonth={new Date(Math.max(2100, year), 11)}
+      formatters={{
+        formatMonthDropdown: (month) => format(month, japanese ? "MM月" : "MMM", { locale }),
+      }}
+      modifiers={{
+        sunday: { dayOfWeek: 0 },
+        saturday: { dayOfWeek: 6 },
+      }}
+      modifiersClassNames={{
+        sunday: "[&>button:not([data-selected-single=true])]:text-red-700! dark:[&>button:not([data-selected-single=true])]:text-red-400! [&>button[data-selected-single=true]]:bg-destructive! [&>button[data-selected-single=true]]:text-destructive-foreground!",
+        saturday: "[&>button:not([data-selected-single=true])]:text-primary!",
+      }}
+      classNames={{
+        root: "w-full",
+        month: "flex w-full flex-col gap-2",
+        month_caption: "flex min-h-11 items-center pr-24",
+        dropdowns: "flex items-center gap-2",
+        dropdown_root: "relative rounded-lg focus-within:ring-2 focus-within:ring-ring",
+        dropdown: "absolute inset-0 h-full w-full cursor-pointer bg-popover opacity-0",
+        caption_label: "flex min-h-11 items-center gap-0.5 px-1 text-sm font-semibold tabular-nums [&>svg]:size-3.5 [&>svg]:text-muted-foreground",
+        nav: "absolute top-0 right-0 flex gap-1",
+        button_previous: "flex size-11 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-40",
+        button_next: "flex size-11 items-center justify-center rounded-full hover:bg-muted focus-visible:outline-2 focus-visible:outline-ring aria-disabled:opacity-40",
+        month_grid: "w-full table-fixed",
+        weekdays: "",
+        weekday: "pb-1 text-center text-xs font-medium text-muted-foreground",
+        week: "",
+        day: "text-center align-middle",
+        day_button: "mx-auto max-w-11 rounded-full text-base tabular-nums data-[selected-single=true]:bg-primary! data-[selected-single=true]:text-primary-foreground!",
+        today: "[&>button:not([data-selected-single=true])]:ring-1 [&>button:not([data-selected-single=true])]:ring-inset [&>button:not([data-selected-single=true])]:ring-border",
+      }}
+    />
+  );
+
+  const periods = (
+    <div className="min-w-0 space-y-3">
+      {floating && (
+        <div className="text-sm font-semibold">
+          {japanese ? "時間帯・時限" : "Time of day or period"}
+        </div>
+      )}
+      <div className={
+        floating
+          ? "grid grid-cols-2 gap-1 rounded-xl bg-muted/50 p-1 text-sm [&>button]:rounded-lg [&>button[aria-pressed=true]]:bg-background [&>button[aria-pressed=true]]:shadow-sm"
+          : "flex flex-wrap items-center gap-2 border-t pt-3 text-sm"
+      }>
         <button
           type="button"
           aria-pressed={tab === "outside"}
@@ -268,7 +288,9 @@ export function DeadlinePicker({
       {tab === "range" && (
         <div>
           <Label>{japanese ? "範囲" : "Range"}</Label>
-          <div className="mt-2 grid grid-cols-2 sm:grid-cols-4 gap-2">
+          <div className={`mt-2 grid ${
+            floating ? "grid-cols-5 gap-1 [&>button]:px-0" : "grid-cols-2 gap-2 sm:grid-cols-4"
+          }`}>
             {ONE_OPTIONS.map((s) => {
               const selected = s >= start && s <= end;
               return (
@@ -306,62 +328,102 @@ export function DeadlinePicker({
           </div>
         </div>
       )}
-      <div className="flex justify-end gap-2">
-        <Button type="button" variant="secondary" className="min-h-11" onClick={close}>
-          {dict.common.close}
-        </Button>
-        <Button type="button" className="min-h-11" disabled={!selected} onClick={commit}>
-          {japanese ? "適用" : "Apply"}
-        </Button>
-      </div>
     </div>
   );
 
+  const actions = (
+    <div className={`flex justify-end gap-2 ${floating ? "border-t pt-3" : ""}`}>
+      <Button type="button" variant="secondary" className="min-h-11" onClick={close}>
+        {dict.common.close}
+      </Button>
+      <Button type="button" className="min-h-11" disabled={!selected} onClick={commit}>
+        {japanese ? "適用" : "Apply"}
+      </Button>
+    </div>
+  );
+
+  const trigger = (
+    <Button
+      ref={triggerRef}
+      id={id}
+      type="button"
+      variant="ghost"
+      {...(!floating && {
+        "aria-expanded": open,
+        "aria-controls": open ? `${id}-editor` : undefined,
+      })}
+      aria-describedby={`${id}-value`}
+      className={`min-h-11 h-auto w-2/3 flex-col gap-0.5 rounded-2xl px-3 py-2 text-base font-semibold tabular-nums ${
+        open
+          ? "aria-expanded:bg-foreground aria-expanded:text-background hover:bg-foreground dark:hover:bg-foreground"
+          : "bg-muted hover:bg-accent"
+      }`}
+      onClick={floating ? undefined : () => setOpen(!open)}
+    >
+      <span id={`${id}-value`}>
+        {selected ? (
+          <>
+            {format(selected, "yyyy/MM/dd")}{" "}
+            <span className={
+              weekday === 0
+                ? (open ? "text-red-400 dark:text-red-700" : "text-red-700 dark:text-red-400")
+                : weekday === 6
+                  ? (open ? "text-blue-300 dark:text-blue-700" : "text-primary")
+                  : undefined
+            }>
+              ({format(selected, "EEE", { locale })})
+            </span>
+            {!open && periodLabel && (
+              <span className="block text-xs font-normal text-muted-foreground">
+                {periodLabel}
+              </span>
+            )}
+          </>
+        ) : (
+          japanese ? "日付を選択" : "Choose a date"
+        )}
+      </span>
+    </Button>
+  );
+
+  const row = (
+    <div className="flex items-center justify-between gap-3">
+      <Label htmlFor={id} className="text-muted-foreground">{dict.tasks.deadline}</Label>
+      {floating ? <PopoverTrigger asChild>{trigger}</PopoverTrigger> : trigger}
+    </div>
+  );
+
+  if (floating) {
+    return (
+      <Popover open={open} onOpenChange={setOpen}>
+        {row}
+        <PopoverContent
+          aria-label={dict.tasks.deadline}
+          align="start"
+          sideOffset={8}
+          collisionPadding={16}
+          className="w-[min(35rem,var(--radix-popover-content-available-width))] max-h-(--radix-popover-content-available-height) gap-3 overflow-y-auto rounded-2xl border border-border p-4 shadow-xl ring-0 dark:bg-[color-mix(in_oklch,var(--popover),var(--foreground)_5%)]"
+        >
+          <div className="grid grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] gap-4">
+            {calendar}
+            <div className="min-w-0 border-l pl-4">{periods}</div>
+          </div>
+          {actions}
+        </PopoverContent>
+      </Popover>
+    );
+  }
+
   return (
     <div className="space-y-3">
-      <div className="flex items-center justify-between gap-3">
-        <Label htmlFor={id} className="text-muted-foreground">{dict.tasks.deadline}</Label>
-        <Button
-          ref={triggerRef}
-          id={id}
-          type="button"
-          variant="ghost"
-          aria-expanded={open}
-          aria-controls={open ? `${id}-editor` : undefined}
-          aria-describedby={`${id}-value`}
-          className={`min-h-11 h-auto w-2/3 flex-col gap-0.5 rounded-2xl px-3 py-2 text-base font-semibold tabular-nums ${
-            open
-              ? "aria-expanded:bg-foreground aria-expanded:text-background hover:bg-foreground dark:hover:bg-foreground"
-              : "bg-muted hover:bg-accent"
-          }`}
-          onClick={() => setOpen(!open)}
-        >
-          <span id={`${id}-value`}>
-            {selected ? (
-              <>
-                {format(selected, "yyyy/MM/dd")}{" "}
-                <span className={
-                  weekday === 0
-                    ? (open ? "text-red-400 dark:text-red-700" : "text-red-700 dark:text-red-400")
-                    : weekday === 6
-                      ? (open ? "text-blue-300 dark:text-blue-700" : "text-primary")
-                      : undefined
-                }>
-                  ({format(selected, "EEE", { locale })})
-                </span>
-                {!open && periodLabel && (
-                  <span className="block text-xs font-normal text-muted-foreground">
-                    {periodLabel}
-                  </span>
-                )}
-              </>
-            ) : (
-              japanese ? "日付を選択" : "Choose a date"
-            )}
-          </span>
-        </Button>
-      </div>
-      {open && editor}
+      {row}
+      {open && (
+        <div id={`${id}-editor`} className="space-y-3">
+          {calendar}
+          {periods}
+          {actions}
+        </div>
+      )}
     </div>
   );
 }

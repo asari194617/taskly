@@ -189,12 +189,38 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   await dialog.getByLabel("タイトル").fill("ブラウザテスト課題");
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
-  await dialog.getByLabel("期限", { exact: true }).click();
-  await dialog.getByRole("button", { name: /^今日、/ }).click();
-  await page.getByRole("button", { name: "適用" }).click();
+  const deadlineTrigger = dialog.getByRole("button", { name: "期限", exact: true });
+  const typeBefore = await dialog.getByLabel("タイプ", { exact: true }).boundingBox();
+  const deadline = page.getByRole("dialog", { name: "期限", exact: true });
+  await deadlineTrigger.press("Enter");
+  await expect(deadline).toBeVisible();
+  await expect(deadlineTrigger).toHaveAttribute("aria-expanded", "true");
+  const calendar = await deadline.getByRole("grid").boundingBox();
+  const periods = await deadline.getByRole("button", { name: "1コマ", exact: true }).boundingBox();
+  expect(calendar!.x + calendar!.width).toBeLessThan(periods!.x);
+  expect(periods!.y).toBeLessThan(calendar!.y + calendar!.height);
+  const typeWhileOpen = await dialog.getByLabel("タイプ", { exact: true }).boundingBox();
+  expect(typeWhileOpen!.y).toBeCloseTo(typeBefore!.y, 0);
+
+  await deadline.getByRole("button", { name: /^今日、/ }).click();
+  await page.keyboard.press("Escape");
+  await expect(deadline).toBeHidden();
+  await expect(dialog).toBeVisible();
+  await expect(deadlineTrigger).toBeFocused();
+  await expect(deadlineTrigger).toHaveText("日付を選択");
+
+  await deadlineTrigger.click();
+  await deadline.getByRole("button", { name: /^今日、/ }).click();
+  await deadline.getByRole("button", { name: "1コマ", exact: true }).click();
+  await deadline.getByRole("combobox", { name: "コマ", exact: true }).click();
+  await page.getByRole("option", { name: "3限", exact: true }).click();
+  await deadline.getByRole("button", { name: "適用" }).click();
+  await expect(deadlineTrigger).toBeFocused();
+  await expect(deadlineTrigger).toContainText("3限まで");
   await dialog.getByRole("button", { name: "作成" }).click();
   await expect(page.getByText("ブラウザテスト課題")).toBeVisible();
   await expect.poll(() => api.tasks.length).toBe(1);
+  expect(api.tasks[0]).toMatchObject({ deadline_since: "P3", deadline_until: "P3" });
 
   await page.getByRole("button", { name: "アクション" }).click();
   await page.getByRole("button", { name: "編集" }).click();
@@ -211,6 +237,28 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   await expect(page.getByText("検索結果がありません")).toBeVisible();
 });
 
+test("高さが低いPC画面でも期限パネル内をスクロールして適用できる", async ({ page }) => {
+  await page.setViewportSize({ width: 768, height: 430 });
+  await mockApi(page, { authenticated: true });
+  await page.goto("/home");
+  await page.getByRole("button", { name: "新規作成" }).first().click();
+  const form = page.getByRole("dialog", { name: "新規課題の作成" });
+  const trigger = form.getByRole("button", { name: "期限", exact: true });
+  await trigger.click();
+  const deadline = page.getByRole("dialog", { name: "期限", exact: true });
+  await expect(deadline).toBeInViewport({ ratio: 1 });
+  await deadline.getByRole("button", { name: /^今日、/ }).click();
+  await deadline.evaluate((panel) => { panel.scrollTop = 0; });
+  await deadline.hover();
+  await page.mouse.wheel(0, 500);
+  await expect.poll(() => deadline.evaluate((panel) => panel.scrollTop)).toBeGreaterThan(0);
+  const apply = deadline.getByRole("button", { name: "適用" });
+  await expect(apply).toBeInViewport();
+  await apply.click();
+  await expect(deadline).toBeHidden();
+  await expect(trigger).toBeFocused();
+});
+
 test("課題作成時に画像をR2へ直接アップロードする", async ({ page }) => {
   const api = await mockApi(page, { authenticated: true });
   await page.goto("/home");
@@ -220,8 +268,9 @@ test("課題作成時に画像をR2へ直接アップロードする", async ({ 
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await dialog.getByRole("button", { name: /^今日、/ }).click();
-  await page.getByRole("button", { name: "適用" }).click();
+  const deadline = page.getByRole("dialog", { name: "期限", exact: true });
+  await deadline.getByRole("button", { name: /^今日、/ }).click();
+  await deadline.getByRole("button", { name: "適用" }).click();
   await dialog.locator('input[type="file"]').setInputFiles({
     name: "proof.png",
     mimeType: "image/png",
@@ -301,8 +350,9 @@ test("課題編集で画像を複数ドラッグ&ドロップして保存する"
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await dialog.getByRole("button", { name: /^今日、/ }).click();
-  await page.getByRole("button", { name: "適用" }).click();
+  const deadline = page.getByRole("dialog", { name: "期限", exact: true });
+  await deadline.getByRole("button", { name: /^今日、/ }).click();
+  await deadline.getByRole("button", { name: "適用" }).click();
   await dialog.getByRole("button", { name: "作成" }).click();
 
   await page.getByRole("button", { name: "アクション" }).click();
@@ -333,8 +383,9 @@ test("課題の詳細に入力した改行を一覧表示でも保持する", as
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await dialog.getByRole("button", { name: /^今日、/ }).click();
-  await page.getByRole("button", { name: "適用" }).click();
+  const deadline = page.getByRole("dialog", { name: "期限", exact: true });
+  await deadline.getByRole("button", { name: /^今日、/ }).click();
+  await deadline.getByRole("button", { name: "適用" }).click();
   await dialog.getByLabel("説明 （任意）").fill("1行目\n2行目");
   await dialog.getByRole("button", { name: "作成" }).click();
 
@@ -1090,8 +1141,9 @@ test("小テストの完了操作を無効化し、課題ごとに上書きで�
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
-  await dialog.getByRole("button", { name: /^今日、/ }).click();
-  await page.getByRole("button", { name: "適用" }).click();
+  const deadline = page.getByRole("dialog", { name: "期限", exact: true });
+  await deadline.getByRole("button", { name: /^今日、/ }).click();
+  await deadline.getByRole("button", { name: "適用" }).click();
   await dialog.getByLabel("タイプ", { exact: true }).click();
   await page.getByRole("option", { name: "小テスト", exact: true }).click();
   await expect(dialog.getByRole("switch", { name: "完了マークを無効にする" })).toBeChecked();

@@ -85,6 +85,7 @@ export function TaskFormFields({
   subjects,
   mode = "create",
   compact = false,
+  deadlinePresentation = "inline",
 }: {
   id: string;
   values: TaskFormValues;
@@ -92,6 +93,7 @@ export function TaskFormFields({
   subjects: Subject[];
   mode?: "create" | "edit";
   compact?: boolean;
+  deadlinePresentation?: "inline" | "popover";
 }) {
   const { lang, dict } = useLang();
   const [imageError, setImageError] = React.useState("");
@@ -162,6 +164,7 @@ export function TaskFormFields({
       <div className="col-span-full">
         <DeadlinePicker
           id={`${id}-date`}
+          presentation={deadlinePresentation}
           date={values.date}
           meta={values.meta}
           onChange={(date, meta) => {
