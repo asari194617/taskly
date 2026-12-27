@@ -24,6 +24,8 @@ type Occurrence struct {
 	Reason   string `json:"reason,omitempty"`
 }
 
+const calendarInstant = "20060102T150405Z"
+
 // Occurrences expands the selected cohort's schedule between inclusive dates in JST.
 // A zero boundary leaves that side of the range unrestricted.
 func Occurrences(term Term, cohortID string, from, to time.Time) []Occurrence {
@@ -84,12 +86,7 @@ func Occurrences(term Term, cohortID string, from, to time.Time) []Occurrence {
 	return result
 }
 
-func BuildICalendar(publications []Publication, cohortID string) string {
-	var calendar strings.Builder
-	writeCalendarLine(&calendar, "BEGIN:VCALENDAR")
-	writeCalendarLine(&calendar, "VERSION:2.0")
-	writeCalendarLine(&calendar, "PRODID:-//Taskly//Academic Calendar//JA")
-	writeCalendarLine(&calendar, "CALSCALE:GREGORIAN")
+func buildTimetableICalendar(publications []Publication, cohortID string) (string, bool) {
 	var cohortName string
 	for _, publication := range publications {
 		if cohort, found := findCohort(publication.Term.Cohorts, cohortID); found {
@@ -97,15 +94,18 @@ func BuildICalendar(publications []Publication, cohortID string) string {
 			break
 		}
 	}
-	writeCalendarLine(&calendar, "X-WR-CALNAME:"+calendarText(strings.TrimSpace("Taskly 授業時間表 "+cohortName)))
+	if cohortName == "" {
+		return "", false
+	}
+	var calendar strings.Builder
+	writeCalendarHeader(&calendar, "Taskly 授業時間表 "+cohortName)
 
-	const instant = "20060102T150405Z"
 	for _, publication := range publications {
 		term := publication.Term
 		if _, found := findCohort(term.Cohorts, cohortID); !found {
 			continue
 		}
-		stamp := publication.UpdatedAt.UTC().Format(instant)
+		stamp := publication.UpdatedAt.UTC().Format(calendarInstant)
 		sequence := strconv.Itoa(publication.Revision)
 		courses := make(map[string]Course, len(term.Courses))
 		for _, course := range term.Courses {
@@ -120,8 +120,8 @@ func BuildICalendar(publications []Publication, cohortID string) string {
 			}
 			writeCalendarEventStart(&calendar, "lesson-"+occurrence.ID, stamp)
 			writeCalendarLine(&calendar, "SEQUENCE:"+sequence)
-			writeCalendarLine(&calendar, "DTSTART:"+start.UTC().Format(instant))
-			writeCalendarLine(&calendar, "DTEND:"+end.UTC().Format(instant))
+			writeCalendarLine(&calendar, "DTSTART:"+start.UTC().Format(calendarInstant))
+			writeCalendarLine(&calendar, "DTEND:"+end.UTC().Format(calendarInstant))
 			writeCalendarLine(&calendar, "SUMMARY:"+calendarText(course.Name))
 			if occurrence.Room != "" {
 				writeCalendarLine(&calendar, "LOCATION:"+calendarText(occurrence.Room))
@@ -135,7 +135,14 @@ func BuildICalendar(publications []Publication, cohortID string) string {
 			writeCalendarLine(&calendar, "END:VEVENT")
 		}
 	}
-	for _, event := range publishedSchoolEvents(publications, cohortID, time.Time{}, time.Time{}) {
+	writeCalendarLine(&calendar, "END:VCALENDAR")
+	return calendar.String(), true
+}
+
+func buildSchoolEventsICalendar(publications []Publication) string {
+	var calendar strings.Builder
+	writeCalendarHeader(&calendar, "Taskly 年間行事予定")
+	for _, event := range annualSchoolEvents(publications) {
 		start, startErr := time.Parse(time.DateOnly, event.StartsOn)
 		end, endErr := time.Parse(time.DateOnly, firstNonEmpty(event.EndsOn, event.StartsOn))
 		if startErr != nil || endErr != nil || end.Before(start) {
@@ -143,7 +150,7 @@ func BuildICalendar(publications []Publication, cohortID string) string {
 		}
 		// School events retain their identity across terms. A term revision is
 		// unsuitable for SEQUENCE because it can decrease on relocation.
-		writeCalendarEventStart(&calendar, "school-"+event.feedID, event.updatedAt.UTC().Format(instant))
+		writeCalendarEventStart(&calendar, "school-"+event.feedID, event.updatedAt.UTC().Format(calendarInstant))
 		writeCalendarLine(&calendar, "DTSTART;VALUE=DATE:"+start.Format("20060102"))
 		writeCalendarLine(&calendar, "DTEND;VALUE=DATE:"+end.AddDate(0, 0, 1).Format("20060102"))
 		writeCalendarLine(&calendar, "SUMMARY:"+calendarText(event.Name))
@@ -159,6 +166,64 @@ type schoolEventPublication struct {
 	feedID    string
 	updatedAt time.Time
 	revision  int
+}
+
+func (event schoolEventPublication) newerThan(previous schoolEventPublication) bool {
+	return cmp.Or(event.updatedAt.Compare(previous.updatedAt), cmp.Compare(event.revision, previous.revision)) > 0
+}
+
+func sortSchoolEvents(events []schoolEventPublication) {
+	slices.SortFunc(events, func(a, b schoolEventPublication) int {
+		return cmp.Or(cmp.Compare(a.StartsOn, b.StartsOn), cmp.Compare(a.Name, b.Name), cmp.Compare(a.feedID, b.feedID))
+	})
+}
+
+// First apply publication revisions independently to each event and cohort.
+// Then collapse copies of the same entry created for different cohorts.
+func annualSchoolEvents(publications []Publication) []schoolEventPublication {
+	type identity struct {
+		year       int
+		cohort, id string
+	}
+	latest := make(map[identity]schoolEventPublication)
+	for _, publication := range publications {
+		year := publication.Term.AcademicYear
+		for _, event := range publication.Term.Events {
+			key := identity{year, event.CohortID, event.ID}
+			id := strconv.Itoa(year) + "/" + event.ID
+			if event.CohortID != "" {
+				id += "/" + event.CohortID
+			}
+			entry := schoolEventPublication{event, id, publication.UpdatedAt, publication.Revision}
+			if previous, found := latest[key]; !found || entry.newerThan(previous) {
+				latest[key] = entry
+			}
+		}
+	}
+	type occurrence struct {
+		year             int
+		name, start, end string
+	}
+	unique := make(map[occurrence]schoolEventPublication)
+	for identity, event := range latest {
+		key := occurrence{identity.year, event.Name, event.StartsOn, firstNonEmpty(event.EndsOn, event.StartsOn)}
+		if previous, found := unique[key]; found {
+			// Choose an identity independent of iteration order and preserve the
+			// newest publication stamp even if it belongs to a different copy.
+			event.feedID = min(event.feedID, previous.feedID)
+			if previous.newerThan(event) {
+				event.updatedAt = previous.updatedAt
+				event.revision = previous.revision
+			}
+		}
+		unique[key] = event
+	}
+	events := make([]schoolEventPublication, 0, len(unique))
+	for _, event := range unique {
+		events = append(events, event)
+	}
+	sortSchoolEvents(events)
+	return events
 }
 
 // School events may appear in multiple terms of the same academic year.
@@ -188,11 +253,10 @@ func publishedSchoolEvents(publications []Publication, cohortID string, from, to
 				continue
 			}
 			id := idPrefix + event.ID
-			previous, found := latest[id]
-			if found && cmp.Or(publication.UpdatedAt.Compare(previous.updatedAt), cmp.Compare(publication.Revision, previous.revision)) <= 0 {
-				continue
+			entry := schoolEventPublication{event, id, publication.UpdatedAt, publication.Revision}
+			if previous, found := latest[id]; !found || entry.newerThan(previous) {
+				latest[id] = entry
 			}
-			latest[id] = schoolEventPublication{event, id, publication.UpdatedAt, publication.Revision}
 		}
 	}
 	for _, event := range latest {
@@ -200,10 +264,16 @@ func publishedSchoolEvents(publications []Publication, cohortID string, from, to
 			result = append(result, event)
 		}
 	}
-	slices.SortFunc(result, func(a, b schoolEventPublication) int {
-		return cmp.Or(cmp.Compare(a.StartsOn, b.StartsOn), cmp.Compare(a.Name, b.Name), cmp.Compare(a.feedID, b.feedID))
-	})
+	sortSchoolEvents(result)
 	return result
+}
+
+func writeCalendarHeader(calendar *strings.Builder, name string) {
+	writeCalendarLine(calendar, "BEGIN:VCALENDAR")
+	writeCalendarLine(calendar, "VERSION:2.0")
+	writeCalendarLine(calendar, "PRODID:-//Taskly//Academic Calendar//JA")
+	writeCalendarLine(calendar, "CALSCALE:GREGORIAN")
+	writeCalendarLine(calendar, "X-WR-CALNAME:"+calendarText(name))
 }
 
 func writeCalendarEventStart(calendar *strings.Builder, id, stamp string) {

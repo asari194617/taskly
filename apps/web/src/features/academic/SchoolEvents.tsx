@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { CalendarDays } from "lucide-react";
+import { IcalSettingsLink } from "@/components/IcalSettingsLink";
 import { Button } from "@/components/ui/button";
 import { useLang } from "@/react/LanguageProvider";
 import { loadTermView, type Cohort, type SchoolEvent, type TermSummary } from "./api";
@@ -59,7 +60,10 @@ export function AnnualEvents({ term, cohort }: { term: TermSummary; cohort: Coho
   }
   return (
     <section className="space-y-4 pt-3">
-      <h2 className="text-base font-semibold">{copy.eventYear(term.academicYear)}</h2>
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h2 className="text-base font-semibold">{copy.eventYear(term.academicYear)}</h2>
+        <IcalSettingsLink kind="events" />
+      </header>
       {state.failed ? (
         <div className="flex flex-wrap items-center gap-2">
           <p role="alert" className="text-destructive">{copy.eventsFailed}</p>

@@ -1,13 +1,16 @@
 package gqlMutation
 
 import (
+	"errors"
 	"fmt"
 	"strings"
 	"time"
 
 	"github.com/asari194617/taskly/apps/server/internal/domain"
 	gqlH "github.com/asari194617/taskly/apps/server/internal/handler/graphql/shared"
+	"github.com/asari194617/taskly/apps/server/internal/icalfeed"
 	utils "github.com/asari194617/taskly/apps/server/internal/utils"
+	"github.com/gofiber/fiber/v2"
 	graphql "github.com/graphql-go/graphql"
 )
 
@@ -142,6 +145,8 @@ func (h *Handler) mutationFieldsKeys() graphql.Fields {
 		Args: graphql.FieldConfigArgument{
 			"description": &graphql.ArgumentConfig{Type: graphql.String},
 			"expires_at":  &graphql.ArgumentConfig{Type: graphql.String},
+			"kind":        &graphql.ArgumentConfig{Type: graphql.String},
+			"cohort_id":   &graphql.ArgumentConfig{Type: graphql.String},
 		},
 		Resolve: func(p graphql.ResolveParams) (any, error) {
 			h := h.withContext(p.Context)
@@ -149,16 +154,11 @@ func (h *Handler) mutationFieldsKeys() graphql.Fields {
 				if !utils.UserFromSession(c, h.db, h.rdb) {
 					return nil, fmt.Errorf("unauthorized")
 				}
+				c.Set(fiber.HeaderCacheControl, "private, no-store")
 				u := c.Locals("user").(*domain.User)
 				desc, _ := p.Args["description"].(string)
-				var descPtr *string
-				if strings.TrimSpace(desc) != "" {
-					descPtr = &desc
-				}
-				tok, err := utils.GenerateIcalToken()
-				if err != nil {
-					return nil, fmt.Errorf("server")
-				}
+				kind, _ := p.Args["kind"].(string)
+				cohortID, _ := p.Args["cohort_id"].(string)
 				var expPtr *time.Time
 				if s, ok := p.Args["expires_at"].(string); ok && strings.TrimSpace(s) != "" {
 					if t, err := time.Parse(time.RFC3339, s); err == nil {
@@ -167,12 +167,14 @@ func (h *Handler) mutationFieldsKeys() graphql.Fields {
 						return nil, fmt.Errorf("invalid expires_at")
 					}
 				}
-				rec := domain.IcalKey{UserID: u.ID, Token: tok, Description: descPtr, ExpiresAt: expPtr}
-				if err := h.db.Create(&rec).Error; err != nil {
-					return nil, fmt.Errorf("db")
+				rec, err := icalfeed.Issue(p.Context, h.db, u.ID, icalfeed.Scope{Kind: kind, CohortID: cohortID}, &desc, expPtr)
+				if errors.Is(err, icalfeed.ErrInvalidScope) || errors.Is(err, icalfeed.ErrInvalidDescription) {
+					return nil, err
 				}
-				base := strings.TrimRight(utils.Env("ICAL_BASE_URL", utils.Env("API_PUBLIC_URL", "http://localhost:8080")+"/ical"), "/")
-				return map[string]any{"id": rec.ID, "url": fmt.Sprintf("%s/%s.ics", base, rec.Token)}, nil
+				if err != nil {
+					return nil, fmt.Errorf("server")
+				}
+				return map[string]any{"id": rec.ID, "url": icalfeed.URL(rec)}, nil
 			}
 			return nil, fmt.Errorf("context missing")
 		},
@@ -230,9 +232,10 @@ func (h *Handler) mutationFieldsKeys() graphql.Fields {
 							return false, fmt.Errorf("invalid expires_at")
 						}
 					}
-				}
-				if err := h.db.Save(&rec).Error; err != nil {
-					return false, fmt.Errorf("db")
+					if err := h.db.Model(&domain.IcalKey{}).Where("id = ? AND user_id = ?", id, u.ID).
+						Update("expires_at", rec.ExpiresAt).Error; err != nil {
+						return false, fmt.Errorf("db")
+					}
 				}
 				return true, nil
 			}

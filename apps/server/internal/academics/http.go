@@ -21,7 +21,6 @@ type HTTP struct {
 
 func RegisterRoutes(app fiber.Router, db *gorm.DB, auth, adminOnly, audit fiber.Handler) {
 	h := &HTTP{db: db, store: NewStore(db)}
-	app.Get("/academic/calendar/:cohort.ics", h.calendar)
 	app.Get("/academic/terms", auth, h.terms)
 	app.Get("/academic/terms/:id", auth, h.timetable)
 	app.Get("/academic/links", auth, h.links)
@@ -33,7 +32,7 @@ func RegisterRoutes(app fiber.Router, db *gorm.DB, auth, adminOnly, audit fiber.
 
 func (h *HTTP) terms(c *fiber.Ctx) error {
 	c.Set(fiber.HeaderCacheControl, "no-store")
-	terms, err := h.list(c.UserContext())
+	terms, err := h.store.listPublished(c.UserContext())
 	if err != nil {
 		return err
 	}
@@ -123,7 +122,7 @@ type timetable struct {
 func (h *HTTP) timetable(c *fiber.Ctx) error {
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	ctx := c.UserContext()
-	summaries, err := h.list(ctx)
+	summaries, err := h.store.listPublished(ctx)
 	if err != nil {
 		return err
 	}
@@ -137,7 +136,7 @@ func (h *HTTP) timetable(c *fiber.Ctx) error {
 	if err != nil {
 		return httpError(err)
 	}
-	documents, err := h.publications(ctx, documentsForYear(summaries, summary.AcademicYear))
+	documents, err := h.store.publishedDocuments(ctx, documentsForYear(summaries, summary.AcademicYear))
 	if err != nil {
 		return err
 	}
@@ -255,11 +254,11 @@ type destination struct {
 func (h *HTTP) links(c *fiber.Ctx) error {
 	c.Set(fiber.HeaderCacheControl, "no-store")
 	ctx := c.UserContext()
-	summaries, err := h.list(ctx)
+	summaries, err := h.store.listPublished(ctx)
 	if err != nil {
 		return err
 	}
-	documents, err := h.publications(ctx, summaries)
+	documents, err := h.store.publishedDocuments(ctx, summaries)
 	if err != nil {
 		return err
 	}
@@ -299,35 +298,6 @@ func (h *HTTP) links(c *fiber.Ctx) error {
 		}
 	}
 	return c.JSON(fiber.Map{"subjects": subjects, "courses": catalog, "destinations": destinations})
-}
-
-func (h *HTTP) calendar(c *fiber.Ctx) error {
-	cohortID := c.Params("cohort")
-	if !validID.MatchString(cohortID) {
-		return fiber.ErrNotFound
-	}
-	ctx := c.UserContext()
-	summaries, err := h.list(ctx)
-	if err != nil {
-		return err
-	}
-	years := make(map[int]bool)
-	for _, summary := range summaries {
-		if _, found := findCohort(summary.Cohorts, cohortID); found {
-			years[summary.AcademicYear] = true
-		}
-	}
-	if len(years) == 0 {
-		return fiber.ErrNotFound
-	}
-	summaries = slices.DeleteFunc(summaries, func(summary TermSummary) bool { return !years[summary.AcademicYear] })
-	documents, err := h.publications(ctx, summaries)
-	if err != nil {
-		return err
-	}
-	c.Set(fiber.HeaderContentType, "text/calendar; charset=utf-8")
-	c.Set(fiber.HeaderCacheControl, "public, max-age=300")
-	return c.SendString(BuildICalendar(documents, cohortID))
 }
 
 func httpError(err error) error {
