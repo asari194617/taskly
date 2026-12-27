@@ -90,7 +90,3 @@ export function loadTermView(termId: string, cohort: string, from: string, to: s
   const params = new URLSearchParams({ cohort, from, to });
   return get<TermView>(`/academic/terms/${encodeURIComponent(termId)}?${params}`, signal);
 }
-
-export function calendarURL(cohortId: string) {
-  return `${getApiBase()}/academic/calendar/${encodeURIComponent(cohortId)}.ics`;
-}

@@ -1,6 +1,7 @@
 package server
 
 import (
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -10,7 +11,9 @@ import (
 	"testing"
 	"time"
 
+	"github.com/asari194617/taskly/apps/server/internal/academics"
 	"github.com/asari194617/taskly/apps/server/internal/domain"
+	"github.com/asari194617/taskly/apps/server/internal/icalfeed"
 	"github.com/asari194617/taskly/apps/server/internal/legal"
 	"github.com/asari194617/taskly/apps/server/internal/utils"
 	"github.com/gofiber/fiber/v2"
@@ -178,6 +181,87 @@ func TestIcalFeedRoute_NotFound(t *testing.T) {
 
 	if resp.StatusCode != http.StatusNotFound {
 		t.Fatalf("status = %d, want %d", resp.StatusCode, http.StatusNotFound)
+	}
+}
+
+func TestIcalFeedRoute_SeparateOwnerBoundCalendars(t *testing.T) {
+	db := newTestIcalDB(t)
+	if err := db.Exec(`CREATE TABLE academic_terms (
+		id TEXT PRIMARY KEY, academic_year INTEGER NOT NULL, name TEXT NOT NULL,
+		starts_on DATE NOT NULL, ends_on DATE NOT NULL, revision INTEGER NOT NULL,
+		document JSON NOT NULL, updated_at DATETIME NOT NULL
+	)`).Error; err != nil {
+		t.Fatal(err)
+	}
+	owner := domain.User{Email: "calendar-owner@example.test"}
+	if err := db.Create(&owner).Error; err != nil {
+		t.Fatal(err)
+	}
+	seedPolicyConsent(t, db, owner.ID)
+	subject := domain.Subject{NameJa: "数学"}
+	if err := db.Create(&subject).Error; err != nil {
+		t.Fatal(err)
+	}
+	if err := db.Create(&domain.Task{AddedUserID: owner.ID, SubjectID: subject.ID, Title: "宿題", Deadline: time.Now()}).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	app := fiber.New()
+	registerIcalFeedRoute(app, db)
+	academics.RegisterRoutes(app, db, (*fiber.Ctx).Next, (*fiber.Ctx).Next, (*fiber.Ctx).Next)
+	request := func(path string, status int) string {
+		t.Helper()
+		resp, err := app.Test(httptest.NewRequest(http.MethodGet, path, nil))
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer resp.Body.Close()
+		body, err := io.ReadAll(resp.Body)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if resp.StatusCode != status {
+			t.Fatalf("status = %d, want %d: %s", resp.StatusCode, status, body)
+		}
+		if status == http.StatusOK && resp.Header.Get("Cache-Control") != "private, no-store" {
+			t.Fatal("personal calendar can be cached")
+		}
+		return string(body)
+	}
+	request("/academic/calendar/ec4.ics", http.StatusNotFound)
+	if _, err := icalfeed.Issue(t.Context(), db, owner.ID, icalfeed.Scope{Kind: icalfeed.Timetable, CohortID: "missing-cohort"}, nil, nil); !errors.Is(err, icalfeed.ErrInvalidScope) {
+		t.Fatalf("issuing for an unknown cohort: %v", err)
+	}
+
+	markers := []string{"UID:tsk-", "UID:lesson-", "UID:school-"}
+	for i, scope := range []icalfeed.Scope{
+		{Kind: icalfeed.Tasks}, {Kind: icalfeed.Timetable, CohortID: "ec4"}, {Kind: icalfeed.Events},
+	} {
+		key, err := icalfeed.Issue(t.Context(), db, owner.ID, scope, nil, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := icalfeed.ScopeOf(key.Token); got != scope {
+			t.Fatalf("token scope = %+v, want %+v", got, scope)
+		}
+		path := "/ical/" + key.Token + ".ics"
+		body := request(path+"?kind=events&cohort=ec5", http.StatusOK)
+		for j, marker := range markers {
+			if strings.Contains(body, marker) != (i == j) {
+				t.Errorf("%s: unexpected presence of %s", scope.Kind, marker)
+			}
+		}
+		if scope.Kind == icalfeed.Timetable && !strings.Contains(body, "電子制御工学科 4年") {
+			t.Error("issued class should take precedence over URL parameters")
+		}
+		if err := db.Model(&key).Update("expires_at", time.Now().Add(-time.Hour)).Error; err != nil {
+			t.Fatal(err)
+		}
+		request(path, http.StatusNotFound)
+		if err := db.Delete(&key).Error; err != nil {
+			t.Fatal(err)
+		}
+		request(path, http.StatusNotFound)
 	}
 }
 

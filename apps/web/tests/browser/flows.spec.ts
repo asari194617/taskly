@@ -867,9 +867,14 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
     if (query.includes("apiKeys{")) return respond({ apiKeys: [
       { id: 1, description: "CI", is_valid: true, created_at: "2026-01-01T00:00:00Z", expires_at: "2027-01-01T00:00:00Z" },
     ] });
-    if (query.includes("icalTokens{")) return respond({ icalTokens: [
-      { id: 2, description: "Personal", url: "https://example.test/calendar", created_at: "2026-01-01T00:00:00Z", expires_at: "2027-01-01T00:00:00Z" },
-    ] });
+    if (query.includes("icalTokens{")) {
+      if (query.includes("cohort_id")) {
+        return route.fulfill({ json: { errors: [{ message: 'Cannot query field "kind" on type "IcalToken".' }] } });
+      }
+      return respond({ icalTokens: [
+        { id: 2, description: "Personal", url: "https://example.test/calendar", created_at: "2026-01-01T00:00:00Z", expires_at: "2027-01-01T00:00:00Z" },
+      ] });
+    }
     if (query.includes("mcpInfo{")) return respond({ mcpInfo: { enabled: true, has_token: true, expires_at: "2027-01-01T00:00:00Z" } });
     if (query.includes("myLogs(")) return respond({ myLogs: [] });
     return route.fallback();
@@ -892,6 +897,7 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
 
   await page.goto("/settings/ical");
   await expect(page.getByRole("button", { name: "Update expiration" })).toBeVisible();
+  await expect(page.getByRole("row").filter({ hasText: "Personal" }).getByRole("cell", { name: "Tasks", exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Delete" }).last().click();
   await expect(page.getByRole("dialog").getByText("Delete this iCal URL?")).toBeVisible();
 
@@ -914,6 +920,63 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   await expect(page.getByText("接続できないとき", { exact: true })).toBeVisible();
 });
 
+
+test("iCal設定で課題・クラス別時間割・年間行事のURLを個別に発行できる", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  const cohorts = [{ id: "ec4", name: "電子制御工学科 4年" }];
+  await page.route("http://localhost:3063/academic/terms", (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders });
+    return route.fulfill({ json: [{ id: "2026-first", cohorts }, { id: "2026-second", cohorts }], headers: corsHeaders });
+  });
+  const issued: Array<{ id: number; kind: string; cohort_id: string | null; url: string; created_at: string }> = [];
+  await page.route("http://localhost:3063/graphql", async (route) => {
+    if (route.request().method() !== "POST") return route.fallback();
+    const { query, variables = {} } = route.request().postDataJSON();
+    if (query.includes("icalTokens{")) return route.fulfill({ json: { data: { icalTokens: issued } }, headers: corsHeaders });
+    if (query.includes("icalCreate(")) {
+      const id = issued.length + 1;
+      const issue = {
+        id,
+        kind: variables.k ?? "tasks",
+        cohort_id: variables.c ?? null,
+        url: `https://example.test/ical/${id}.ics`,
+        created_at: "2026-12-01T00:00:00Z",
+      };
+      issued.push(issue);
+      return route.fulfill({ json: { data: { icalCreate: issue } }, headers: corsHeaders });
+    }
+    return route.fallback();
+  });
+
+  await page.goto("/settings/ical");
+  const kind = page.getByRole("combobox", { name: "カレンダーの種類" });
+  const cohort = page.getByRole("combobox", { name: "学年・学科" });
+  const issue = page.getByRole("button", { name: "URLを発行" });
+  await expect(kind).toHaveValue("tasks");
+  await issue.click();
+  await expect(page.getByRole("cell", { name: "課題", exact: true })).toBeVisible();
+
+  await kind.selectOption("timetable");
+  await expect(issue).toBeDisabled();
+  await expect(page.getByRole("option", { name: "電子制御工学科 4年" })).toHaveCount(1);
+  await cohort.selectOption("ec4");
+  await issue.click();
+  await expect(page.getByRole("row").filter({ hasText: "授業時間割" })).toContainText("電子制御工学科 4年");
+
+  await page.goto("/settings/ical?kind=events");
+  await expect(kind).toHaveValue("events");
+  await expect(cohort).toHaveCount(0);
+  await issue.click();
+  await expect(page.getByRole("cell", { name: "年間行事予定", exact: true })).toBeVisible();
+
+  await page.goto("/settings/ical?kind=timetable&cohort=ec4");
+  await expect(kind).toHaveValue("timetable");
+  await expect(cohort).toHaveValue("ec4");
+  await page.setViewportSize({ width: 390, height: 800 });
+  await expect(issue).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  expect(issued.map((item) => [item.kind, item.cohort_id])).toEqual([["tasks", null], ["timetable", "ec4"], ["events", null]]);
+});
 
 for (const width of [320, 390]) {
   test(`スマホ${width}pxで長い課題をスクロールして登録できる`, async ({ page }) => {

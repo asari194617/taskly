@@ -1,14 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router";
-import { CalendarPlus, ChevronLeft, ChevronRight, Clipboard, ExternalLink } from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { IcalSettingsLink } from "@/components/IcalSettingsLink";
 import { Button } from "@/components/ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useLang } from "@/react/LanguageProvider";
-import { calendarURL, loadDestinations, loadTerms, loadTermView, type Cohort, type Course, type TermSummary, type TermView } from "./api";
+import { loadDestinations, loadTerms, loadTermView, type Cohort, type Course, type TermSummary, type TermView } from "./api";
 import { academicCopy } from "./copy";
-import { copyAcademicLink, CourseDetails, SyllabusLink, SYLLAGET_URL } from "./CourseDetails";
+import { CourseDetails, SyllabusLink, SYLLAGET_URL } from "./CourseDetails";
 import { CourseSearch } from "./CourseSearch";
 import { addDays, schoolDateRange, todayInJapan, weekStart } from "./dates";
 import { AnnualEvents, WeekEvents } from "./SchoolEvents";
@@ -34,64 +33,6 @@ function initialWeek(term: TermSummary, today: string, requested: string | null)
   if (today < term.startsOn) return weekStart(term.startsOn);
   if (today > term.endsOn) return weekStart(term.endsOn);
   return weekStart(today);
-}
-
-function Subscribe({ cohort }: { cohort: Cohort }) {
-  const { lang, dict } = useLang();
-  const copy = academicCopy(lang);
-  const url = calendarURL(cohort.id);
-  return (
-    <Dialog>
-      <DialogTrigger asChild>
-        <Button type="button" variant="outline" className="min-h-9"><CalendarPlus aria-hidden="true" /> {copy.calendar}</Button>
-      </DialogTrigger>
-      <DialogContent className="motion-reduce:animate-none">
-        <DialogHeader className="pr-8">
-          <DialogTitle>{copy.calendar}</DialogTitle>
-          <DialogDescription>{copy.calendarScope(cohort.name)}</DialogDescription>
-        </DialogHeader>
-        <div className="space-y-3">
-          <Input readOnly value={url} aria-label={copy.calendarURL} onFocus={(event) => event.currentTarget.select()} />
-          <div className="flex flex-wrap gap-2">
-            <Button type="button" className="min-h-9" onClick={() => void copyAcademicLink(url, dict.common.copied, copy.clipboardFailed)}>
-              <Clipboard aria-hidden="true" /> {copy.calendarCopy}
-            </Button>
-            <Button variant="outline" asChild className="min-h-9"><a href="/guide/calendar">{copy.calendarGuide}</a></Button>
-          </div>
-        </div>
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-function TermSources({ view }: { view: TermView }) {
-  const { lang } = useLang();
-  const copy = academicCopy(lang);
-  const notes = view.notes ?? [];
-  const sources = view.sources ?? [];
-  if (!sources.length && !notes.length) return null;
-  return (
-    <details className="rounded-md border px-3 py-2 text-xs text-muted-foreground">
-      <summary className="cursor-pointer font-medium focus-visible:outline-2 focus-visible:outline-ring">{copy.source}</summary>
-      <ul className="mt-2 space-y-1 leading-relaxed">
-        {sources.map((source) => (
-          <li key={`${source.name}/${source.url ?? ""}`}>
-            {source.url ? (
-              <a
-                href={source.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="underline underline-offset-3 hover:text-foreground focus-visible:outline-2 focus-visible:outline-ring"
-              >
-                {source.name} <ExternalLink aria-hidden="true" className="inline size-3" /><span className="sr-only">{copy.newTab}</span>
-              </a>
-            ) : source.name}
-          </li>
-        ))}
-        {notes.map((note) => <li key={note}>{note}</li>)}
-      </ul>
-    </details>
-  );
 }
 
 function TimetableWorkspace({ term, cohort, today, initialCourse, requestedWeek, onChooseCohort }: {
@@ -216,7 +157,6 @@ function TimetableWorkspace({ term, cohort, today, initialCourse, requestedWeek,
           </div>
         ) : <p role="status" className="px-1 py-2 text-sm text-muted-foreground">{dict.common.loading}…</p>
       )}
-      {view && <TermSources view={view} />}
       {view && activeCourse && (
         <CourseDetails
           course={activeCourse}
@@ -305,7 +245,7 @@ export default function TimetablePage() {
         </div>
         <div className="flex flex-wrap gap-2">
           <SyllabusLink url={SYLLAGET_URL} fallback />
-          {cohort && <Subscribe cohort={cohort} />}
+          {cohort && <IcalSettingsLink kind="timetable" cohortId={cohort.id} />}
         </div>
       </header>
       {bootstrap ? (

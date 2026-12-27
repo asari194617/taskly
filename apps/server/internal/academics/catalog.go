@@ -46,12 +46,12 @@ func readBaseline() (map[string]Publication, error) {
 	return items, nil
 }
 
-func (h *HTTP) list(ctx context.Context) ([]TermSummary, error) {
+func (s *Store) listPublished(ctx context.Context) ([]TermSummary, error) {
 	bundled, err := baseline()
 	if err != nil {
 		return nil, err
 	}
-	terms, err := h.store.List(ctx)
+	terms, err := s.List(ctx)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (h *HTTP) list(ctx context.Context) ([]TermSummary, error) {
 	return terms, nil
 }
 
-func (h *HTTP) publications(ctx context.Context, summaries []TermSummary) ([]Publication, error) {
+func (s *Store) publishedDocuments(ctx context.Context, summaries []TermSummary) ([]Publication, error) {
 	bundled, err := baseline()
 	if err != nil {
 		return nil, err
@@ -87,7 +87,7 @@ func (h *HTTP) publications(ctx context.Context, summaries []TermSummary) ([]Pub
 		// A bundled publication can have been updated since we read the term list.
 		ids = append(ids, summary.ID)
 	}
-	stored, err := h.store.ListPublications(ctx, ids)
+	stored, err := s.ListPublications(ctx, ids)
 	if err != nil {
 		return nil, err
 	}

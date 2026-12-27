@@ -8,7 +8,9 @@ import (
 
 	"github.com/asari194617/taskly/apps/server/internal/domain"
 	gqlH "github.com/asari194617/taskly/apps/server/internal/handler/graphql/shared"
+	"github.com/asari194617/taskly/apps/server/internal/icalfeed"
 	"github.com/asari194617/taskly/apps/server/internal/utils"
+	"github.com/gofiber/fiber/v2"
 	graphql "github.com/graphql-go/graphql"
 	"gorm.io/gorm"
 )
@@ -64,18 +66,21 @@ func (h *Handler) QueryFieldsSettings(t *gqlH.GqlTypes) graphql.Fields {
 					if !utils.UserFromSession(c, h.db, h.rdb) {
 						return nil, fmt.Errorf("unauthorized")
 					}
+					c.Set(fiber.HeaderCacheControl, "private, no-store")
 					u := c.Locals("user").(*domain.User)
 					var items []domain.IcalKey
 					if err := h.db.Where("user_id = ?", u.ID).Order("id DESC").Find(&items).Error; err != nil {
 						return nil, err
 					}
-					base := strings.TrimRight(utils.Env("ICAL_BASE_URL", utils.Env("API_PUBLIC_URL", "http://localhost:8080")+"/ical"), "/")
 					out := make([]map[string]any, 0, len(items))
 					for _, it := range items {
+						scope := icalfeed.ScopeOf(it.Token)
 						out = append(out, map[string]any{
 							"id":          it.ID,
 							"description": it.Description,
-							"url":         fmt.Sprintf("%s/%s.ics", base, it.Token),
+							"url":         icalfeed.URL(it),
+							"kind":        scope.Kind,
+							"cohort_id":   scope.CohortID,
 							"created_at":  it.CreatedAt.Format(time.RFC3339),
 							"expires_at": func() any {
 								if it.ExpiresAt != nil {
