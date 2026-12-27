@@ -9,8 +9,8 @@
 | 旧ログイン、2FA、パスキーの開始・完了 | REST（所有権フラグで制限） | 手順に応じた Cookie / challenge |
 | Web Push の購読・解除、VAPID 公開鍵、通知端末管理 | REST `/push` | セッション Cookie（一部公開） |
 | 授業時間表・シラバスの参照、学期単位の編集 | REST `/academic`・`/admin/academic` | セッション Cookie（編集は admin / manager） |
-| クラス別の授業時間表・学校行事 iCal | REST `/academic/calendar/:cohort.ics` | なし |
-| iCal フィード、Webhook、Teams とメールの受信 | REST | 専用トークンまたは署名 |
+| 課題・授業時間割・年間行事予定の iCal | REST `/ical/{token}.ics` | アカウント固有の購読トークン |
+| Webhook、Teams とメールの受信 | REST | 専用トークンまたは署名 |
 | ヘルスチェック | REST | なし |
 | MCP ツール | MCP サーバーの Streamable HTTP `/mcp`・互換 REST | MCP トークン／Taskly 専用 OAuth |
 

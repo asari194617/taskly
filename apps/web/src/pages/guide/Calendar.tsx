@@ -7,7 +7,7 @@ export default function CalendarPage() {
       <header className="space-y-3">
         <h1 className="text-3xl font-bold tracking-tight">カレンダー連携</h1>
         <p className="text-muted-foreground">
-          iCal の購読 URL を使うと、対応する予定表アプリで Taskly の予定を確認できます。
+          課題・授業時間割・年間行事予定を、対応する予定表アプリで個別に購読できます。
         </p>
       </header>
       <section className="space-y-4" aria-labelledby="calendar-steps">
@@ -19,8 +19,9 @@ export default function CalendarPage() {
             <a href="/settings/ical" className="font-medium text-primary underline-offset-4 hover:underline">
               設定 → iCal
             </a>{" "}
-            を開きます。ログインが必要です。
+            を開きます。課題一覧・課題登録からも移動できます。ログインが必要です。
           </li>
+          <li>種類を選びます。「授業時間割」の場合はクラスも選びます。</li>
           <li>必要なら説明や有効期限を入力し、「URLを発行」を押します。</li>
           <li>発行した URL をコピーし、利用する予定表アプリに購読カレンダーとして追加します。</li>
         </ol>

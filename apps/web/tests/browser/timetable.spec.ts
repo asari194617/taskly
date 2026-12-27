@@ -18,7 +18,7 @@ const lesson = {
 };
 const event = { id: "festival", name: "未工祭", startsOn: "2026-10-31", endsOn: "2026-11-01" };
 
-async function mockAcademicAPI(page: Page, terms = [term]) {
+async function mockAcademicAPI(page: Page, terms = [term], courses = [course]) {
   let assignmentFilter: Record<string, unknown> | undefined;
   await page.addInitScript(() => localStorage.setItem("display_lang", "ja"));
   await page.route("**/graphql", async (route) => {
@@ -59,18 +59,24 @@ async function mockAcademicAPI(page: Page, terms = [term]) {
     const events = url.searchParams.get("from") === "2026-04-01" ? [event] : [];
     return route.fulfill({
       headers,
-      json: { term, cohort, courses: [course], lessons: [lesson], occurrences, events, sources: [], selectedCourseCodes: [] },
+      json: {
+        term, cohort, courses, lessons: [lesson], occurrences, events, selectedCourseCodes: [],
+        sources: [{ name: "授業時間割の出典", url: "https://example.test/timetable" }],
+        notes: ["試験日程の注記"],
+      },
     });
   });
   return () => assignmentFilter;
 }
 
-test("授業変更からシラバスと課題へ移動し、年間行事と iCal の購読先を開ける", async ({ page }) => {
+test("授業変更からシラバスと課題へ移動し、時間割と年間行事の iCal 設定を開ける", async ({ page }) => {
   const assignmentFilter = await mockAcademicAPI(page);
   await page.goto("/timetable?week=2026-10-05");
 
   await expect(page.getByRole("link", { name: "時間割", exact: true })).toHaveAttribute("aria-current", "page");
   await expect(page.getByRole("cell", { name: /制御工学/ })).toHaveAttribute("rowspan", "2");
+  await expect(page.getByText("出典", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: /Syllagetでシラバスを探す/ })).toHaveAttribute("href", "https://syllaget.crystaworld.dev/");
   await page.getByRole("button", { name: /制御工学.*実験室/ }).click();
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByRole("heading", { name: "制御工学" })).toBeVisible();
@@ -90,8 +96,28 @@ test("授業変更からシラバスと課題へ移動し、年間行事と iCal
 
   await page.getByRole("tab", { name: "年間行事", exact: true }).click();
   await expect(page.getByText("未工祭")).toBeVisible();
-  await page.getByRole("button", { name: "iCalを購読" }).click();
-  await expect(page.getByRole("textbox", { name: "購読URL" })).toHaveValue(/\/academic\/calendar\/ec5\.ics$/);
+  await expect(page.getByRole("link", { name: "時間割のiCal設定" })).toHaveAttribute("href", "/settings/ical?kind=timetable&cohort=ec5");
+  await page.getByRole("link", { name: "年間行事のiCal設定" }).click();
+  await expect(page).toHaveURL(/\/settings\/ical\?kind=events$/);
+});
+
+test("課題一覧と課題登録から課題の iCal 設定を開ける", async ({ page }) => {
+  await mockAcademicAPI(page);
+  const href = "/settings/ical?kind=tasks";
+
+  await page.goto("/home");
+  await expect(page.getByRole("link", { name: "課題のiCal設定" })).toHaveAttribute("href", href);
+  await page.getByRole("button", { name: "新規作成", exact: true }).first().click();
+  const dialogLink = page.getByRole("dialog").getByRole("link", { name: /課題のiCal設定/ });
+  await expect(dialogLink).toHaveAttribute("href", href);
+  await expect(dialogLink).toHaveAttribute("target", "_blank");
+
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto("/tasks/new");
+  const pageLink = page.getByRole("link", { name: /課題のiCal設定/ });
+  await expect(pageLink).toHaveAttribute("href", href);
+  await expect(pageLink).toHaveAttribute("target", "_blank");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
 test("課題からのリンクがモバイルでも科目の詳細を開く", async ({ page }) => {
@@ -134,4 +160,36 @@ test("初回表示では電子制御工学科4年の現在の学期を日本時�
   await page.goto(`/timetable?term=${previous.id}&cohort=${cohort.id}`);
   await expect(page.getByRole("combobox", { name: "年度・学期" })).toHaveValue(previous.id);
   await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveValue(cohort.id);
+});
+
+test("科目の検索結果はスクロールで続きが表示され、絞り込みで先頭の件数に戻る", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 700 });
+  const courses = Array.from({ length: 67 }, (_, index) => ({
+    ...course,
+    id: `course-${index + 1}`,
+    name: `スクロール演習 ${String(index + 1).padStart(2, "0")}`,
+    cohortIds: index === 66 ? [] : [cohort.id],
+  }));
+  await mockAcademicAPI(page, [term], courses);
+  await page.goto(`/timetable?term=${term.id}&cohort=${cohort.id}`);
+  await page.getByRole("tab", { name: "科目を探す", exact: true }).click();
+
+  const searchPanel = page.getByRole("tabpanel", { name: "科目を探す" });
+  const results = searchPanel.getByRole("list").getByRole("button");
+  await expect(results).toHaveCount(32);
+  await expect(searchPanel.getByRole("button", { name: "さらに表示", exact: true })).toHaveCount(0);
+
+  await searchPanel.getByRole("button", { name: /スクロール演習 32/ }).scrollIntoViewIfNeeded();
+  await expect(results).toHaveCount(64);
+  await searchPanel.getByRole("button", { name: /スクロール演習 64/ }).scrollIntoViewIfNeeded();
+  await expect(results).toHaveCount(67);
+
+  const classFilter = searchPanel.getByRole("checkbox", { name: "この学年・学科のみ" });
+  await classFilter.scrollIntoViewIfNeeded();
+  await classFilter.check();
+  await expect(searchPanel.getByText("66件の科目")).toBeVisible();
+  await expect(results).toHaveCount(32);
+  await searchPanel.getByRole("searchbox").fill("スクロール演習 66");
+  await expect(results).toHaveCount(1);
+  await expect(results.first()).toHaveText(/スクロール演習 66/);
 });

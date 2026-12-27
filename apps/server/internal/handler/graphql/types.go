@@ -183,6 +183,8 @@ func (h *Handler) createGQLTypes() *gqlShared.GqlTypes {
 			"id":          &graphql.Field{Type: graphql.Int},
 			"description": &graphql.Field{Type: graphql.String},
 			"url":         &graphql.Field{Type: graphql.String},
+			"kind":        &graphql.Field{Type: graphql.String},
+			"cohort_id":   &graphql.Field{Type: graphql.String},
 			"created_at":  &graphql.Field{Type: graphql.String},
 			"expires_at":  &graphql.Field{Type: graphql.String},
 		},

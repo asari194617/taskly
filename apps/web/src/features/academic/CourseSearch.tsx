@@ -1,6 +1,5 @@
-import { useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpen, ChevronRight, Search } from "lucide-react";
-import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useLang } from "@/react/LanguageProvider";
 import type { Cohort, Course, Lesson } from "./api";
@@ -22,13 +21,36 @@ export function CourseSearch({ courses, cohorts, cohortId, lessons, selectedCode
   const [query, setQuery] = useState("");
   const [cohortOnly, setCohortOnly] = useState(false);
   const [limit, setLimit] = useState(PAGE_SIZE);
-  const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
-  const scheduledCourses = new Set(lessons.map((lesson) => lesson.courseId));
-  const matches = courses.filter((course) => {
-    if (cohortOnly && !course.cohortIds?.includes(cohortId) && !scheduledCourses.has(course.id)) return false;
-    const searchable = normalize([course.name, course.courseCode, ...(course.aliases ?? []), ...(course.instructors ?? [])].join(" "));
-    return terms.every((term) => searchable.includes(term));
-  }).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  const sentinel = useRef<HTMLDivElement>(null);
+  const matches = useMemo(() => {
+    const terms = normalize(query).trim().split(/\s+/).filter(Boolean);
+    const scheduledCourses = new Set(lessons.map((lesson) => lesson.courseId));
+    return courses.filter((course) => {
+      if (cohortOnly && !course.cohortIds?.includes(cohortId) && !scheduledCourses.has(course.id)) return false;
+      const searchable = normalize([course.name, course.courseCode, ...(course.aliases ?? []), ...(course.instructors ?? [])].join(" "));
+      return terms.every((term) => searchable.includes(term));
+    }).sort((a, b) => a.name.localeCompare(b.name, "ja"));
+  }, [cohortId, cohortOnly, courses, lessons, query]);
+
+  useEffect(() => {
+    const tail = sentinel.current;
+    if (!tail) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setLimit(matches.length);
+      return;
+    }
+    let active = true;
+    const observer = new IntersectionObserver((entries) => {
+      if (!active || !entries.some((entry) => entry.isIntersecting)) return;
+      observer.disconnect();
+      setLimit(Math.min(limit + PAGE_SIZE, matches.length));
+    }, { rootMargin: "0px 0px 240px 0px" });
+    observer.observe(tail);
+    return () => {
+      active = false;
+      observer.disconnect();
+    };
+  }, [limit, matches]);
   return (
     <div className="space-y-4 pt-3">
       <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
@@ -81,11 +103,7 @@ export function CourseSearch({ courses, cohorts, cohortId, lessons, selectedCode
           })}
         </ul>
       ) : <p className="rounded-lg border px-4 py-6 text-sm text-muted-foreground">{copy.noCourses}</p>}
-      {matches.length > limit && (
-        <Button type="button" variant="outline" onClick={() => setLimit(limit + PAGE_SIZE)}>
-          {lang === "ja" ? "さらに表示" : "Show more"}
-        </Button>
-      )}
+      {matches.length > limit && <div ref={sentinel} aria-hidden="true" className="h-px" />}
     </div>
   );
 }

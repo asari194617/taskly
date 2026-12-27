@@ -12,6 +12,7 @@ import (
 	"github.com/asari194617/taskly/apps/server/internal/handler"
 	adminH "github.com/asari194617/taskly/apps/server/internal/handler/admin"
 	gqlH "github.com/asari194617/taskly/apps/server/internal/handler/graphql"
+	"github.com/asari194617/taskly/apps/server/internal/icalfeed"
 	"github.com/asari194617/taskly/apps/server/internal/legal"
 	mw "github.com/asari194617/taskly/apps/server/internal/middleware"
 	utils "github.com/asari194617/taskly/apps/server/internal/utils"
@@ -181,6 +182,7 @@ func newServerApp(db *gorm.DB, rdb *redis.Client, wAuth *webauthn.WebAuthn, serv
 
 func registerIcalFeedRoute(app fiber.Router, db *gorm.DB) {
 	app.Get("/ical/:token.ics", func(c *fiber.Ctx) error {
+		c.Set(fiber.HeaderCacheControl, "private, no-store")
 		token := c.Params("token")
 		var key domain.IcalKey
 		if err := db.Joins("JOIN users ON users.id = ical_keys.user_id").Where("ical_keys.token = ? AND users.is_deleted = 0", token).First(&key).Error; err != nil {
@@ -189,8 +191,7 @@ func registerIcalFeedRoute(app fiber.Router, db *gorm.DB) {
 			}
 			return fmt.Errorf("load iCal token: %w", err)
 		}
-		// enforce expiry if set
-		if key.ExpiresAt != nil && key.ExpiresAt.Before(time.Now()) {
+		if key.Token != token || (key.ExpiresAt != nil && !time.Now().Before(*key.ExpiresAt)) {
 			return c.Status(404).SendString("not found")
 		}
 		current, err := legal.Current(db, key.UserID)
@@ -200,7 +201,19 @@ func registerIcalFeedRoute(app fiber.Router, db *gorm.DB) {
 		if !current {
 			return c.Status(403).SendString("policy consent required")
 		}
-		ics, err := utils.BuildICSForUser(key.UserID, db)
+		scope := icalfeed.ScopeOf(key.Token)
+		var ics string
+		switch scope.Kind {
+		case icalfeed.Timetable:
+			ics, err = academics.BuildTimetableFeed(c.UserContext(), db, scope.CohortID)
+		case icalfeed.Events:
+			ics, err = academics.BuildSchoolEventsFeed(c.UserContext(), db)
+		default:
+			ics, err = utils.BuildICSForUser(key.UserID, db)
+		}
+		if errors.Is(err, academics.ErrNotFound) {
+			return c.Status(404).SendString("not found")
+		}
 		if err != nil {
 			return fmt.Errorf("build iCal feed: %w", err)
 		}

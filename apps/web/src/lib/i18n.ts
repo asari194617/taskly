@@ -414,6 +414,19 @@ export const t = (lang: Lang) => ({
   },
   settingsIcal: {
     heading: "iCal",
+    feedKind: lang === "ja" ? "カレンダーの種類" : "Calendar type",
+    kinds: {
+      tasks: lang === "ja" ? "課題" : "Tasks",
+      timetable: lang === "ja" ? "授業時間割" : "Class timetable",
+      events: lang === "ja" ? "年間行事予定" : "School events",
+    },
+    cohort: lang === "ja" ? "学年・学科" : "Class",
+    chooseCohort: lang === "ja" ? "クラスを選択してください" : "Select a class",
+    cohortsFailed: lang === "ja" ? "クラスの一覧を取得できませんでした。" : "Could not load classes.",
+    noCohorts: lang === "ja" ? "選択できるクラスがありません。" : "No classes are available.",
+    kindsUnavailable: lang === "ja"
+      ? "授業時間割と年間行事予定のURLはサーバーの更新後に発行できます。"
+      : "Class timetable and school event URLs will be available after the API is updated.",
     descOptional: lang === "ja" ? "説明（任意）" : "Description (optional)",
     exampleDescription: lang === "ja" ? "例: 個人用" : "e.g. Personal",
     createFailed: lang === "ja" ? "作成に失敗しました" : "Failed to create iCal URL",

@@ -1,5 +1,6 @@
 import { useNavigate } from "react-router";
 import * as React from "react";
+import { IcalSettingsLink } from "@/components/IcalSettingsLink";
 import { Button } from "@/components/ui/button";
 import { TaskFormFields } from "@/features/tasks/TaskFormFields";
 import { useTaskActions } from "@/features/tasks/useTaskActions";
@@ -40,9 +41,10 @@ export default function TaskCreatePage() {
       >
         {lang === "ja" ? "← 課題一覧に戻る" : "← Back to tasks"}
       </a>
-      <div className="space-y-2">
+      <header className="flex flex-wrap items-center justify-between gap-3">
         <h1 className="text-2xl font-semibold">{dict.tasks.createTaskTitle}</h1>
-      </div>
+        <IcalSettingsLink kind="tasks" newTab />
+      </header>
       {error && (
         <div role="alert" className="space-y-2">
           <p>{error}</p>

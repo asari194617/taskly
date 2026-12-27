@@ -60,7 +60,7 @@ func TestSchoolEventsIncludesOverlappingRangesAndCohort(t *testing.T) {
 	}
 }
 
-func TestBuildICalendarEscapesFoldsAndPublishesOnlyKnownTimes(t *testing.T) {
+func TestTimetableCalendarEscapesFoldsAndPublishesOnlyKnownLessons(t *testing.T) {
 	longName := strings.Repeat("工学", 22)
 	term := Term{
 		ID: "2026-first", AcademicYear: 2026, StartsOn: "2026-04-06", EndsOn: "2026-04-06",
@@ -79,7 +79,10 @@ func TestBuildICalendarEscapesFoldsAndPublishesOnlyKnownTimes(t *testing.T) {
 		},
 	}
 	publication := Publication{Term: term, Revision: 0, UpdatedAt: time.Date(2026, 3, 1, 12, 0, 0, 0, time.UTC)}
-	ics := BuildICalendar([]Publication{publication}, "ec1")
+	ics, found := buildTimetableICalendar([]Publication{publication}, "ec1")
+	if !found {
+		t.Fatal("published cohort was not found")
+	}
 	for _, line := range strings.Split(ics, "\r\n") {
 		if len(line) > 75 || !utf8.ValidString(line) || strings.ContainsAny(line, "\r\n") {
 			t.Errorf("invalid content line: %q", line)
@@ -91,21 +94,38 @@ func TestBuildICalendarEscapesFoldsAndPublishesOnlyKnownTimes(t *testing.T) {
 		"UID:lesson-2026-first/math/2026-04-06@taskly", "DTSTAMP:20260301T120000Z", "SEQUENCE:0",
 		"DTSTART:20260405T234000Z", "DTEND:20260406T011000Z", "SUMMARY:" + longName,
 		`LOCATION:実験室\,東\;本館\\2階`, "URL:https://syllaget.crystaworld.dev/example",
-		"UID:school-2026/holiday@taskly", "DTSTART;VALUE=DATE:20260406", "DTEND;VALUE=DATE:20260408", `SUMMARY:行事\nATTACH:偽のプロパティ`, "TRANSP:TRANSPARENT",
 	} {
 		if !strings.Contains(unfolded, line+"\r\n") {
 			t.Errorf("calendar missing %q", line)
 		}
 	}
-	if count := strings.Count(ics, "BEGIN:VEVENT"); count != 2 {
-		t.Fatalf("calendar has %d events, want 2:\n%s", count, ics)
+	if count := strings.Count(ics, "BEGIN:VEVENT"); count != 1 {
+		t.Fatalf("calendar has %d events, want 1:\n%s", count, ics)
+	}
+	if strings.Contains(ics, "DTSTART;VALUE=DATE:") {
+		t.Fatal("timetable must not include school-wide dates")
 	}
 	if occurrences := Occurrences(term, "ec1", time.Time{}, time.Time{}); len(occurrences) != 2 {
 		t.Fatalf("schedule should include the undocumented period: %+v", occurrences)
 	}
+
+	events := buildSchoolEventsICalendar([]Publication{publication})
+	for _, line := range []string{
+		"X-WR-CALNAME:Taskly 年間行事予定", "UID:school-2026/holiday@taskly",
+		"DTSTART;VALUE=DATE:20260406", "DTEND;VALUE=DATE:20260408",
+		`SUMMARY:行事\nATTACH:偽のプロパティ`, "TRANSP:TRANSPARENT",
+		"UID:school-2026/other/ec2@taskly",
+	} {
+		if !strings.Contains(events, line+"\r\n") {
+			t.Errorf("school calendar missing %q", line)
+		}
+	}
+	if count := strings.Count(events, "BEGIN:VEVENT"); count != 2 || strings.Contains(events, "DTSTART:") {
+		t.Fatalf("school calendar must only include 2 all-day events:\n%s", events)
+	}
 }
 
-func TestBuildICalendarMergesSchoolEventsAcrossTerms(t *testing.T) {
+func TestSchoolEventsCalendarCombinesTermsAndDeduplicatesCohortCopies(t *testing.T) {
 	publications := []Publication{
 		{
 			Term: Term{
@@ -120,6 +140,7 @@ func TestBuildICalendarMergesSchoolEventsAcrossTerms(t *testing.T) {
 				Events: []SchoolEvent{
 					{ID: "festival", Name: "新日程", StartsOn: "2026-10-31", EndsOn: "2026-11-01"},
 					{ID: "for-ec2", Name: "2年生のみ", StartsOn: "2026-10-31", EndsOn: "2026-10-31", CohortID: "ec2"},
+					{ID: "trip-b", Name: "見学旅行", StartsOn: "2026-11-06", EndsOn: "2026-11-06", CohortID: "ec2"},
 				},
 			},
 			Revision: 1, UpdatedAt: time.Date(2026, 9, 1, 12, 0, 0, 0, time.UTC),
@@ -127,7 +148,11 @@ func TestBuildICalendarMergesSchoolEventsAcrossTerms(t *testing.T) {
 		{
 			Term: Term{
 				ID: "2026-ec2", AcademicYear: 2026, Cohorts: []Cohort{{ID: "ec2", Name: "電子制御工学科 2年"}},
-				Events: []SchoolEvent{{ID: "festival", Name: "2年生のみ", StartsOn: "2026-11-02", EndsOn: "2026-11-02", CohortID: "ec2"}},
+				Events: []SchoolEvent{
+					{ID: "festival", Name: "2年生のみ", StartsOn: "2026-11-02", EndsOn: "2026-11-02", CohortID: "ec2"},
+					{ID: "trip-a", Name: "見学旅行", StartsOn: "2026-11-06", EndsOn: "2026-11-06", CohortID: "ec1"},
+					{ID: "trip-c", Name: "見学旅行", StartsOn: "2026-11-13", EndsOn: "2026-11-13", CohortID: "ec1"},
+				},
 			},
 			Revision: 2, UpdatedAt: time.Date(2026, 10, 1, 12, 0, 0, 0, time.UTC),
 		},
@@ -139,14 +164,21 @@ func TestBuildICalendarMergesSchoolEventsAcrossTerms(t *testing.T) {
 			Revision: 2, UpdatedAt: time.Date(2027, 4, 1, 12, 0, 0, 0, time.UTC),
 		},
 	}
-	ics := BuildICalendar(publications, "ec1")
-	if count := strings.Count(ics, "BEGIN:VEVENT"); count != 1 {
-		t.Fatalf("calendar has %d events, want 1:\n%s", count, ics)
+	ics := buildSchoolEventsICalendar(publications)
+	if count := strings.Count(ics, "BEGIN:VEVENT"); count != 6 {
+		t.Fatalf("calendar has %d events, want 6:\n%s", count, ics)
 	}
-	for _, line := range []string{"UID:school-2026/festival@taskly", "DTSTAMP:20260901T120000Z", "DTSTART;VALUE=DATE:20261031", "DTEND;VALUE=DATE:20261102", "SUMMARY:新日程"} {
+	for _, line := range []string{
+		"UID:school-2026/festival@taskly", "DTSTAMP:20260901T120000Z", "DTSTART;VALUE=DATE:20261031",
+		"DTEND;VALUE=DATE:20261102", "SUMMARY:新日程", "UID:school-2026/festival/ec2@taskly",
+		"UID:school-2026/trip-a/ec1@taskly", "UID:school-2026/trip-c/ec1@taskly", "SUMMARY:別年度の日程",
+	} {
 		if !strings.Contains(ics, line+"\r\n") {
 			t.Errorf("calendar missing %q", line)
 		}
+	}
+	if strings.Contains(ics, "SUMMARY:旧日程") || strings.Contains(ics, "UID:school-2026/trip-b/ec2@taskly") {
+		t.Fatal("older version or duplicate cohort event was published")
 	}
 	oldDate := time.Date(2026, 10, 30, 0, 0, 0, 0, jst)
 	if got := relevantEvents(publications, "ec1", oldDate, oldDate); len(got) != 0 {
