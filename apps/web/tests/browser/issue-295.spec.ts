@@ -221,9 +221,11 @@ test("モバイル幅で課題作成と完了・設定への移動を操作で�
   await completion.click();
   await expect(completion).toBeChecked();
   await expect.poll(() => tasks[0]?.is_completed, { timeout: 8_000 }).toBe(true);
-  await page.getByRole("navigation", { name: "メインナビゲーション" }).getByRole("link", { name: "設定" }).click();
+  await page.getByRole("navigation", { name: "メインナビゲーション" }).getByRole("link", { name: "もっと見る", exact: true }).click();
   await expect(page).toHaveURL(/\/settings$/);
-  await page.getByRole("main").getByRole("link", { name: /通知設定/ }).click();
+  const main = page.getByRole("main");
+  await main.getByRole("link", { name: "設定", exact: true }).click();
+  await main.getByRole("link", { name: /通知設定/ }).click();
   await expect(page).toHaveURL(/\/settings\/notifications$/);
   await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
   await page.getByRole("button", { name: "設定項目" }).click();

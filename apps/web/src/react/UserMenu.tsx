@@ -135,7 +135,7 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
                   <a href="/timetable"><CalendarDays aria-hidden="true" /> {d.timetable}</a>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className={itemClass}>
-                  <a href="/settings"><Settings aria-hidden="true" /> {d.settings}</a>
+                  <a href="/settings/overview"><Settings aria-hidden="true" /> {d.settings}</a>
                 </DropdownMenuItem>
               </>
             )}

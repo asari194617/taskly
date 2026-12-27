@@ -290,6 +290,12 @@ export const t = (lang: Lang) => ({
         ? "タイトル・サブジェクト・期限（日付）は必須です"
         : "Title, subject, and deadline are required",
   },
+  more: {
+    title: lang === "ja" ? "もっと見る" : "More",
+    learnDescription: lang === "ja" ? "科学技術英語の英作文を練習できます。" : "Practice writing in scientific and technical English.",
+    guidanceTitle: lang === "ja" ? "企業ガイダンス" : "Company Guidance",
+    guidanceDescription: lang === "ja" ? "参加企業・スケジュール・会場マップを確認できます。" : "Browse participating companies, the schedule, and the venue map.",
+  },
   settings: {
     title: lang === "ja" ? "設定" : "Settings",
     sections: lang === "ja" ? "設定項目" : "Settings sections",

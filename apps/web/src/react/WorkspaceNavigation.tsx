@@ -1,4 +1,4 @@
-import { ArrowUpRight, CalendarDays, ListTodo, Settings2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, Ellipsis, ListTodo } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "./LanguageProvider";
 import { settingsNavigation } from "./settings/navigation";
@@ -7,12 +7,13 @@ const linkClass = "flex min-h-11 min-w-0 items-center gap-2 rounded-md px-3 text
 
 export default function WorkspaceNavigation({ path }: { path: string }) {
   const { dict } = useLang();
-  const isSettings = path === "/settings" || path.startsWith("/settings/");
+  const isSettings = path.startsWith("/settings/");
+  const isMore = path === "/settings" || isSettings;
   const isTimetable = path === "/timetable";
   const links = [
-    { href: "/home", label: dict.home.title, icon: ListTodo, selected: !isSettings && !isTimetable },
+    { href: "/home", label: dict.home.title, icon: ListTodo, selected: !isMore && !isTimetable },
     { href: "/timetable", label: dict.common.timetable, icon: CalendarDays, selected: isTimetable },
-    { href: "/settings", label: dict.settings.title, icon: Settings2, selected: isSettings },
+    { href: "/settings", label: dict.more.title, icon: Ellipsis, selected: isMore },
   ];
 
   return (

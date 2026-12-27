@@ -15,7 +15,7 @@ export default function LandingPage() {
             {dict.landing.hero.loginCta}
           </a>
           <a
-            href="/settings"
+            href="/settings/overview"
             className="inline-flex h-9 items-center justify-center rounded-2xl border border-border bg-background px-4 text-sm font-medium transition-colors hover:bg-muted"
           >
             {dict.landing.hero.settingsCta}

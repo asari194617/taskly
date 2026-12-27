@@ -20,7 +20,7 @@ export default function WindowsPage() {
           <a href="/" className="inline-flex">
             <Button>今すぐ Web 版で試す</Button>
           </a>
-          <a href="/settings" className="inline-flex">
+          <a href="/settings/overview" className="inline-flex">
             <Button variant="outline">通知設定を確認</Button>
           </a>
         </div>
