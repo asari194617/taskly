@@ -6,6 +6,7 @@ import { useLang } from "@/react/LanguageProvider";
 import { loadTermView, type Cohort, type SchoolEvent, type TermSummary } from "./api";
 import { academicCopy } from "./copy";
 import { dayLabel, schoolDateRange } from "./dates";
+import { AcademicListLoading } from "./TimetableLoading";
 
 function EventRange({ event }: { event: SchoolEvent }) {
   const { lang } = useLang();
@@ -88,7 +89,7 @@ export function AnnualEvents({ term, cohort }: { term: TermSummary; cohort: Coho
             ))}
           </div>
         ) : <p className="rounded-lg border px-4 py-6 text-muted-foreground">{copy.noEvents}</p>
-      ) : <p role="status" className="px-1 py-2 text-muted-foreground">{dict.common.loading}…</p>}
+      ) : <AcademicListLoading />}
     </section>
   );
 }

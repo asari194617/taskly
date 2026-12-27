@@ -12,6 +12,7 @@ import { CourseSearch } from "./CourseSearch";
 import { addDays, schoolDateRange, todayInJapan, weekStart } from "./dates";
 import { AnnualEvents, WeekEvents } from "./SchoolEvents";
 import { EffectiveTimetable, RegularTimetable, type ClassSlot } from "./TimetableGrid";
+import { AcademicListLoading, TimetableLoading } from "./TimetableLoading";
 
 type Selection = { termId: string; cohortId: string; courseId?: string };
 type Bootstrap = { terms: TermSummary[]; selection: Selection; unlinked: boolean; unavailableCohort: boolean };
@@ -95,6 +96,12 @@ function TimetableWorkspace({ term, cohort, today, initialCourse, requestedWeek,
   }
 
   const grid = { courses, selectedCodes, onOpen: openCourse };
+  const loadError = state.failed && weekFresh ? (
+    <div className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
+      <p role="alert" className="text-destructive">{copy.loadFailed}</p>
+      <Button type="button" variant="outline" onClick={() => { setState({ view }); setRetry(retry + 1); }}>{dict.common.reload}</Button>
+    </div>
+  ) : null;
 
   return (
     <div ref={anchor} tabIndex={-1} className="space-y-4 outline-none">
@@ -132,31 +139,25 @@ function TimetableWorkspace({ term, cohort, today, initialCourse, requestedWeek,
               </Button>
             </div>
           </div>
-          {weekFresh && !state.failed && view && (
+          {weekFresh && view && !state.failed ? (
             <>
               <WeekEvents events={view.events ?? []} />
               <EffectiveTimetable monday={monday} today={today} lessons={lessons} occurrences={occurrences} {...grid} />
             </>
-          )}
+          ) : loadError ?? <TimetableLoading />}
         </TabsContent>
         <TabsContent value="regular" className="pt-3">
-          {view && <RegularTimetable lessons={lessons} {...grid} />}
+          {view ? <RegularTimetable lessons={lessons} {...grid} /> : loadError ?? <TimetableLoading />}
         </TabsContent>
         <TabsContent value="courses">
-          {view && <CourseSearch courses={view.courses ?? []} cohorts={term.cohorts} cohortId={cohort.id} lessons={view.lessons ?? []} selectedCodes={selectedCodes} onOpen={openCourse} />}
+          {view ? (
+            <CourseSearch courses={view.courses ?? []} cohorts={term.cohorts} cohortId={cohort.id} lessons={view.lessons ?? []} selectedCodes={selectedCodes} onOpen={openCourse} />
+          ) : <div className="pt-3">{loadError ?? <AcademicListLoading search />}</div>}
         </TabsContent>
         <TabsContent value="events">
           <AnnualEvents term={term} cohort={cohort} />
         </TabsContent>
       </Tabs>
-      {tab !== "events" && (!view || (tab === "week" && (!weekFresh || state.failed))) && (
-        state.failed && weekFresh ? (
-          <div className="flex flex-wrap items-center gap-2 rounded-md border px-3 py-2 text-sm">
-            <p role="alert" className="text-destructive">{copy.loadFailed}</p>
-            <Button type="button" variant="outline" onClick={() => { setState({ view }); setRetry(retry + 1); }}>{dict.common.reload}</Button>
-          </div>
-        ) : <p role="status" className="px-1 py-2 text-sm text-muted-foreground">{dict.common.loading}…</p>
-      )}
       {view && activeCourse && (
         <CourseDetails
           course={activeCourse}
@@ -310,7 +311,7 @@ export default function TimetablePage() {
           <p role="alert" className="text-destructive">{copy.loadFailed}</p>
           <Button type="button" variant="outline" onClick={() => { setFailed(false); setRetry(retry + 1); }}>{dict.common.reload}</Button>
         </div>
-      ) : <p role="status" className="text-sm text-muted-foreground">{dict.common.loading}…</p>}
+      ) : <TimetableLoading initial />}
     </div>
   );
 }
