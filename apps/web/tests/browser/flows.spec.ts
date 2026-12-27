@@ -967,6 +967,11 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   await page.goto("/settings/ical");
   await expect(page.getByRole("button", { name: "Update expiration" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Personal" }).getByRole("cell", { name: "Tasks", exact: true })).toBeVisible();
+  const calendarType = page.getByRole("combobox", { name: "Calendar type" });
+  await calendarType.click();
+  await expect(page.getByRole("option", { name: "Class timetable" })).toBeDisabled();
+  await expect(page.getByRole("option", { name: "School events" })).toBeDisabled();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Delete" }).last().click();
   await expect(page.getByRole("dialog").getByText("Delete this iCal URL?")).toBeVisible();
 
@@ -992,7 +997,9 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
 
 test("iCal設定で課題・クラス別時間割・年間行事のURLを個別に発行できる", async ({ page }) => {
   await mockApi(page, { authenticated: true });
-  const cohorts = [{ id: "ec4", name: "電子制御工学科 4年" }];
+  const ec4 = { id: "ec4", name: "電子制御工学科 4年" };
+  const ec5 = { id: "ec5", name: "電子制御工学科 5年" };
+  const cohorts = [ec4, ec5];
   await page.route("http://localhost:3063/academic/terms", (route) => {
     if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: corsHeaders });
     return route.fulfill({ json: [{ id: "2026-first", cohorts }, { id: "2026-second", cohorts }], headers: corsHeaders });
@@ -1021,30 +1028,48 @@ test("iCal設定で課題・クラス別時間割・年間行事のURLを個別�
   const kind = page.getByRole("combobox", { name: "カレンダーの種類" });
   const cohort = page.getByRole("combobox", { name: "学年・学科" });
   const issue = page.getByRole("button", { name: "URLを発行" });
-  await expect(kind).toHaveValue("tasks");
+  await expect(kind).toHaveText("課題");
   await issue.click();
   await expect(page.getByRole("cell", { name: "課題", exact: true })).toBeVisible();
 
-  await kind.selectOption("timetable");
+  await kind.click();
+  await page.getByRole("option", { name: "授業時間割", exact: true }).click();
+  await expect(cohort).toHaveText("クラスを選択してください");
   await expect(issue).toBeDisabled();
-  await expect(page.getByRole("option", { name: "電子制御工学科 4年" })).toHaveCount(1);
-  await cohort.selectOption("ec4");
-  await issue.click();
-  await expect(page.getByRole("row").filter({ hasText: "授業時間割" })).toContainText("電子制御工学科 4年");
+  await cohort.click();
+  const fourthYear = page.getByRole("option", { name: ec4.name });
+  await expect(fourthYear).toHaveCount(1);
+  await fourthYear.click();
+  await expect(issue).toBeEnabled();
 
-  await page.goto("/settings/ical?kind=events");
-  await expect(kind).toHaveValue("events");
+  await cohort.click();
+  await page.getByRole("option", { name: "クラスを選択してください" }).click();
+  await expect(issue).toBeDisabled();
+
+  await cohort.press("ArrowDown");
+  await expect(page.getByRole("option", { name: "クラスを選択してください" })).toBeFocused();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("option", { name: ec5.name })).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(cohort).toHaveText(ec5.name);
+  await expect(cohort).toBeFocused();
+  await issue.click();
+  await expect(page.getByRole("row").filter({ hasText: "授業時間割" })).toContainText(ec5.name);
+
+  await kind.click();
+  await page.getByRole("option", { name: "年間行事予定", exact: true }).click();
+  await expect(kind).toHaveText("年間行事予定");
   await expect(cohort).toHaveCount(0);
   await issue.click();
   await expect(page.getByRole("cell", { name: "年間行事予定", exact: true })).toBeVisible();
 
   await page.goto("/settings/ical?kind=timetable&cohort=ec4");
-  await expect(kind).toHaveValue("timetable");
-  await expect(cohort).toHaveValue("ec4");
+  await expect(kind).toHaveText("授業時間割");
+  await expect(cohort).toHaveText(ec4.name);
   await page.setViewportSize({ width: 390, height: 800 });
   await expect(issue).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
-  expect(issued.map((item) => [item.kind, item.cohort_id])).toEqual([["tasks", null], ["timetable", "ec4"], ["events", null]]);
+  expect(issued.map((item) => [item.kind, item.cohort_id])).toEqual([["tasks", null], ["timetable", ec5.id], ["events", null]]);
 });
 
 for (const width of [320, 390]) {
