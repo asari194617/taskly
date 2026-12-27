@@ -265,9 +265,9 @@ export default function TimetablePage() {
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{dict.common.timetable}</h1>
         <div className="flex flex-wrap gap-2">
           <SyllabusLink url={SYLLAGET_URL} fallback />
-          {cohort ? <IcalSettingsLink kind="timetable" cohortId={cohort.id} /> : !bootstrap && !failed && (
+          {cohort ? <IcalSettingsLink kind="timetable" /> : !bootstrap && !failed && (
             <div inert aria-hidden="true" className="relative">
-              <div className="invisible flex"><IcalSettingsLink kind="timetable" cohortId={defaultCohortId} /></div>
+              <div className="invisible flex"><IcalSettingsLink kind="timetable" /></div>
               <Skeleton className="absolute inset-0 animate-none" />
             </div>
           )}

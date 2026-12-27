@@ -86,24 +86,24 @@ func Occurrences(term Term, cohortID string, from, to time.Time) []Occurrence {
 	return result
 }
 
-func buildTimetableICalendar(publications []Publication, cohortID string) (string, bool) {
-	var cohortName string
-	for _, publication := range publications {
-		if cohort, found := findCohort(publication.Term.Cohorts, cohortID); found {
-			cohortName = cohort.Name
-			break
-		}
-	}
-	if cohortName == "" {
-		return "", false
-	}
+func buildTimetableICalendar(publications []Publication, legacyCohortID string) (string, bool) {
 	var calendar strings.Builder
-	writeCalendarHeader(&calendar, "Taskly 授業時間表 "+cohortName)
+	wroteHeader := false
 
 	for _, publication := range publications {
 		term := publication.Term
-		if _, found := findCohort(term.Cohorts, cohortID); !found {
+		cohortID := timetableFeedCohort(term.AcademicYear, legacyCohortID)
+		cohort, found := findCohort(term.Cohorts, cohortID)
+		if !found {
 			continue
+		}
+		if !wroteHeader {
+			name := "Taskly 授業時間表 電子制御工学科"
+			if legacyCohortID != "" {
+				name = "Taskly 授業時間表 " + cohort.Name
+			}
+			writeCalendarHeader(&calendar, name)
+			wroteHeader = true
 		}
 		stamp := publication.UpdatedAt.UTC().Format(calendarInstant)
 		sequence := strconv.Itoa(publication.Revision)
@@ -134,6 +134,9 @@ func buildTimetableICalendar(publications []Publication, cohortID string) (strin
 			}
 			writeCalendarLine(&calendar, "END:VEVENT")
 		}
+	}
+	if !wroteHeader {
+		return "", false
 	}
 	writeCalendarLine(&calendar, "END:VCALENDAR")
 	return calendar.String(), true

@@ -228,7 +228,7 @@ test("授業変更からシラバスと課題へ移動し、時間割と年間�
 
   await page.getByRole("tab", { name: "年間行事", exact: true }).click();
   await expect(page.getByText("未工祭")).toBeVisible();
-  await expect(page.getByRole("link", { name: "時間割のiCal設定" })).toHaveAttribute("href", "/settings/ical?kind=timetable&cohort=ec5");
+  await expect(page.getByRole("link", { name: "時間割のiCal設定" })).toHaveAttribute("href", "/settings/ical?kind=timetable");
   await page.getByRole("link", { name: "年間行事のiCal設定" }).click();
   await expect(page).toHaveURL(/\/settings\/ical\?kind=events$/);
 });
@@ -292,7 +292,7 @@ test("学期に年度を表示し、指定した学年・学科がある学期�
   await page.keyboard.press("Enter");
   await expect(cohortSelect).toHaveText(advancedCohort.name);
   await expect(cohortSelect).toBeFocused();
-  await expect(page.getByRole("link", { name: "時間割のiCal設定" })).toHaveAttribute("href", `/settings/ical?kind=timetable&cohort=${advancedCohort.id}`);
+  await expect(page.getByRole("link", { name: "時間割のiCal設定" })).toHaveAttribute("href", "/settings/ical?kind=timetable");
 });
 
 test("初回表示では電子制御工学科4年の現在の学期を日本時間で選ぶ", async ({ page }) => {

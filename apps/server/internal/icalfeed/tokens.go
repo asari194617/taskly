@@ -9,7 +9,6 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"github.com/asari194617/taskly/apps/server/internal/academics"
 	"github.com/asari194617/taskly/apps/server/internal/domain"
 	"github.com/asari194617/taskly/apps/server/internal/utils"
 	"gorm.io/gorm"
@@ -26,7 +25,7 @@ const (
 )
 
 var (
-	ErrInvalidScope       = errors.New("invalid iCal feed type or class")
+	ErrInvalidScope       = errors.New("invalid iCal feed type or class selection")
 	ErrInvalidDescription = errors.New("iCal description is too long")
 )
 
@@ -39,8 +38,11 @@ type Scope struct {
 // Task tokens predate the reserved prefixes and keep their existing URLs.
 func ScopeOf(token string) Scope {
 	if rest, found := strings.CutPrefix(token, timetablePrefix); found {
-		cohort, _, _ := strings.Cut(rest, "_")
-		return Scope{Kind: Timetable, CohortID: cohort}
+		// Only legacy timetable tokens encode a class before the random suffix.
+		if cohort, _, legacy := strings.Cut(rest, "_"); legacy {
+			return Scope{Kind: Timetable, CohortID: cohort}
+		}
+		return Scope{Kind: Timetable}
 	}
 	if strings.HasPrefix(token, eventsPrefix) {
 		return Scope{Kind: Events}
@@ -65,24 +67,16 @@ func Issue(ctx context.Context, db *gorm.DB, userID uint, scope Scope, descripti
 		}
 	}
 
+	if scope.CohortID != "" {
+		return domain.IcalKey{}, ErrInvalidScope
+	}
 	prefix := tokenPrefix
 	switch scope.Kind {
-	case "", Tasks, Events:
-		if scope.CohortID != "" {
-			return domain.IcalKey{}, ErrInvalidScope
-		}
-		if scope.Kind == Events {
-			prefix = eventsPrefix
-		}
+	case "", Tasks:
+	case Events:
+		prefix = eventsPrefix
 	case Timetable:
-		found, err := academics.CohortPublished(ctx, db, scope.CohortID)
-		if err != nil {
-			return domain.IcalKey{}, fmt.Errorf("find iCal class: %w", err)
-		}
-		if !found {
-			return domain.IcalKey{}, ErrInvalidScope
-		}
-		prefix = timetablePrefix + scope.CohortID + "_"
+		prefix = timetablePrefix
 	default:
 		return domain.IcalKey{}, ErrInvalidScope
 	}

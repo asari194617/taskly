@@ -55,13 +55,13 @@ MCP からの表示名更新は HTTP 409 になり、通知言語の更新は利
 | `academic_timetable` | `term_id?`, `cohort_id?`, `from?`, `to?` | クラスの授業日・時限・教室と関連行事。休講、振替、教室変更を反映 |
 | `academic_search_courses` | `term_id?`, `cohort_id?`, `search?`, `subject_id?`, `limit?`, `offset?` | 科目の検索結果。登録済みのシラバスへのリンクや関連する Taskly の教科 ID を含む |
 | `academic_events` | `cohort_id?`, `from?`, `to?`, `limit?`, `offset?` | 年間行事予定。クラスを指定するとそのクラスに関係する行事 |
-| `ical_settings` | `kind`, `cohort_id?` | 種類を選択した Taskly の iCal 設定画面へのリンク |
+| `ical_settings` | `kind` | 種類を選択した Taskly の iCal 設定画面へのリンク |
 
 `academic_timetable` は、既定で電子制御工学科4年（`ec4`）を優先し、日本時間の現在の学期と週を選びます。別の学期やクラスを指定する場合は `academic_terms` で ID を確認できます。応答の期間は選んだ学期の範囲内です。`academic_events` の既定の範囲は日本時間の当月です。`from` と `to` は `YYYY-MM-DD` で、両端の日付を含みます。片方だけを指定すると、その日だけを取得します。時間割は最大31日間、年間行事は最大366日間を指定できます。
 
 `academic_search_courses` は公開済みの学期をまとめて検索でき、学期やクラスで絞り込めます。`search` は科目名・科目コード・別名・担当教員名を検索します。結果に関連する `subjectId` がある場合は、`tasks_list` の `subject_id` に指定できます。例えば `{"subject_id":42,"scope":"all"}` は、教科 ID `42` の閲覧可能な課題を返します。科目と年間行事は既定で20件ずつ、最大50件ずつ取得できます。続きがある場合は応答の `nextOffset` を次回の `offset` に指定します。
 
-`ical_settings` の `kind` は課題の `tasks`、授業時間割の `timetable`、年間行事予定の `events` です。`cohort_id` は `timetable` を指定したときに使えます。例えば `{"kind":"timetable","cohort_id":"ec4"}` で電子制御工学科4年を選択した設定画面を開けます。ユーザー固有の購読 URL は、リンク先でログインしたうえで発行します。[iCal フィード](ical-feed.md)
+`ical_settings` の `kind` は課題の `tasks`、授業時間割の `timetable`、年間行事予定の `events` です。授業時間割は2026年度の電子制御工学科4年生が対象で、5年生に進級しても同じ URL を使えます。ユーザー固有の購読 URL は、リンク先でログインしたうえで発行します。[iCal フィード](ical-feed.md)
 
 HTTP API の詳細は [MCP README](../apps/mcp/README.md) を参照してください。
 

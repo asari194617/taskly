@@ -229,13 +229,15 @@ func TestIcalFeedRoute_SeparateOwnerBoundCalendars(t *testing.T) {
 		return string(body)
 	}
 	request("/academic/calendar/ec4.ics", http.StatusNotFound)
-	if _, err := icalfeed.Issue(t.Context(), db, owner.ID, icalfeed.Scope{Kind: icalfeed.Timetable, CohortID: "missing-cohort"}, nil, nil); !errors.Is(err, icalfeed.ErrInvalidScope) {
-		t.Fatalf("issuing for an unknown cohort: %v", err)
+	for _, cohortID := range []string{"ec4", "ec5", "missing-cohort"} {
+		if _, err := icalfeed.Issue(t.Context(), db, owner.ID, icalfeed.Scope{Kind: icalfeed.Timetable, CohortID: cohortID}, nil, nil); !errors.Is(err, icalfeed.ErrInvalidScope) {
+			t.Fatalf("issuing with explicit class %s: %v", cohortID, err)
+		}
 	}
 
 	markers := []string{"UID:tsk-", "UID:lesson-", "UID:school-"}
 	for i, scope := range []icalfeed.Scope{
-		{Kind: icalfeed.Tasks}, {Kind: icalfeed.Timetable, CohortID: "ec4"}, {Kind: icalfeed.Events},
+		{Kind: icalfeed.Tasks}, {Kind: icalfeed.Timetable}, {Kind: icalfeed.Events},
 	} {
 		key, err := icalfeed.Issue(t.Context(), db, owner.ID, scope, nil, nil)
 		if err != nil {
@@ -251,8 +253,32 @@ func TestIcalFeedRoute_SeparateOwnerBoundCalendars(t *testing.T) {
 				t.Errorf("%s: unexpected presence of %s", scope.Kind, marker)
 			}
 		}
-		if scope.Kind == icalfeed.Timetable && !strings.Contains(body, "電子制御工学科 4年") {
-			t.Error("issued class should take precedence over URL parameters")
+		if scope.Kind == icalfeed.Timetable {
+			const name = "X-WR-CALNAME:Taskly 授業時間表 電子制御工学科"
+			if !strings.Contains(body, name) || !strings.Contains(body, "UID:lesson-2026-undergrad-second/ec4-") ||
+				strings.Contains(body, "UID:lesson-2026-undergrad-second/ec5-") {
+				t.Fatal("initial subscription should include only 2026 Ec4 lessons")
+			}
+			for _, year := range []int{2027, 2028} {
+				term := academics.Term{
+					ID: fmt.Sprintf("%d-test", year), AcademicYear: year, Name: "Test term",
+					StartsOn: fmt.Sprintf("%d-04-01", year), EndsOn: fmt.Sprintf("%d-04-07", year),
+					Cohorts: []academics.Cohort{{ID: "ec4", Name: "Ec4"}, {ID: "ec5", Name: "Ec5"}},
+					Courses: []academics.Course{{ID: "course", Name: "Test lesson"}},
+					Lessons: []academics.Lesson{
+						{ID: "ec4-class", CohortID: "ec4", CourseID: "course", Weekday: 1, Period: "1", StartsAt: "08:50", EndsAt: "09:40"},
+						{ID: "ec5-class", CohortID: "ec5", CourseID: "course", Weekday: 1, Period: "1", StartsAt: "08:50", EndsAt: "09:40"},
+					},
+				}
+				if _, err := academics.NewStore(db).Save(t.Context(), term, 0); err != nil {
+					t.Fatal(err)
+				}
+			}
+			body = request(path, http.StatusOK)
+			if !strings.Contains(body, name) || !strings.Contains(body, "UID:lesson-2027-test/ec5-class/") ||
+				strings.Contains(body, "UID:lesson-2027-test/ec4-class/") || strings.Contains(body, "UID:lesson-2028-test/") {
+				t.Fatal("the original URL should follow the same students into 2027 and exclude later classes")
+			}
 		}
 		if err := db.Model(&key).Update("expires_at", time.Now().Add(-time.Hour)).Error; err != nil {
 			t.Fatal(err)

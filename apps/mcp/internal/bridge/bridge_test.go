@@ -67,8 +67,9 @@ func checkTools(t *testing.T, session *mcp.ClientSession) {
 		}
 		if tool.Name == "ical_settings" {
 			input := tool.InputSchema.(map[string]any)
-			kind := input["properties"].(map[string]any)["kind"].(map[string]any)
-			if !reflect.DeepEqual(input["required"], []any{"kind"}) ||
+			properties := input["properties"].(map[string]any)
+			kind := properties["kind"].(map[string]any)
+			if len(properties) != 1 || !reflect.DeepEqual(input["required"], []any{"kind"}) ||
 				!reflect.DeepEqual(kind["enum"], []any{"tasks", "timetable", "events"}) {
 				t.Errorf("unexpected ical_settings schema: %v", input)
 			}
@@ -99,8 +100,8 @@ func TestBridge(t *testing.T) {
 			fmt.Fprint(w, `{"items":[{"name":"C++ 演習","subjectId":25}],"nextOffset":25}`)
 		case "GET /mcp/academic/mcp/events?cohort_id=ec4&from=2026-12-01&limit=5&offset=20&to=2026-12-31":
 			fmt.Fprint(w, `{"items":[{"name":"冬季休業"}]}`)
-		case "GET /mcp/academic/mcp/ical-settings?cohort_id=ec4&kind=timetable":
-			fmt.Fprint(w, `{"url":"https://taskly.example.test/settings/ical?cohort=ec4&kind=timetable"}`)
+		case "GET /mcp/academic/mcp/ical-settings?kind=timetable":
+			fmt.Fprint(w, `{"url":"https://taskly.example.test/settings/ical?kind=timetable"}`)
 		case "POST /mcp/tasks":
 			if string(body) != `{"is_completion_disabled":true,"title":"new"}` {
 				t.Errorf("unexpected create body %s", body)
@@ -159,7 +160,7 @@ func TestBridge(t *testing.T) {
 		{"academic_search_courses", map[string]any{"limit": "5"}, "invalid limit", true},
 		{"academic_events", map[string]any{"cohort_id": "ec4", "from": "2026-12-01", "limit": 5, "offset": 20, "to": "2026-12-31"}, `{"items":[{"name":"冬季休業"}]}`, false},
 		{"academic_events", map[string]any{"user_id": 42}, `unexpected argument "user_id"`, true},
-		{"ical_settings", map[string]any{"kind": "timetable", "cohort_id": "ec4"}, `{"url":"https://taskly.example.test/settings/ical?cohort=ec4&kind=timetable"}`, false},
+		{"ical_settings", map[string]any{"kind": "timetable"}, `{"url":"https://taskly.example.test/settings/ical?kind=timetable"}`, false},
 		{"ical_settings", nil, "missing kind", true},
 		{"tasks_create", map[string]any{"title": "new", "is_completion_disabled": true}, `{"id":42}`, false},
 		{"tasks_update", map[string]any{"id": 42, "patch": map[string]any{"deadline": nil, "is_require_hand_in": false}}, `{"ok":true}`, false},
