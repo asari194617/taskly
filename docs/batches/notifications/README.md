@@ -48,7 +48,7 @@
 
 Airflow の予定時刻に対応する日付・朝夕を再実行でも使います。予定実行を手動で復旧するときは、元の DAG run の失敗した `discord_delivery` だけをクリアしてください。CLI から直接送る場合は `DISCORD_SCHEDULED_AT` に元の予定時刻を RFC3339 形式で指定します。
 
-送信内容と進捗は scheduler の永続 volume にある `/opt/airflow/backups/discord-delivery` に保存します。Webhook の `wait=true` 応答でメッセージ ID を確認した通は再送しません。429 では Discord の指定時間を尊重して再試行します。通信タイムアウト、5xx、確認 ID がない応答、送信途中のプロセス停止では自動再送を止め、対象の通を結果不明として記録します。
+送信内容と進捗は scheduler の永続 volume にある `/opt/airflow/backups/discord-delivery` に保存します。`DISCORD_DELIVERY_STATE_DIR` で変更する場合も永続 volume 内の専用ディレクトリを指定してください。Webhook の `wait=true` 応答でメッセージ ID を確認した通は再送しません。429 では Discord の指定時間を尊重して再試行します。通信タイムアウト、5xx、確認 ID がない応答、送信途中のプロセス停止では自動再送を止め、対象の通を結果不明として記録します。
 
 ### 結果不明の照合
 

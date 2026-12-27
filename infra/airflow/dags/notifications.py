@@ -149,6 +149,7 @@ with DAG(
             "MYSQL_DATABASE": os.environ.get("MYSQL_DATABASE", "taskly"),
             "TIMEZONE": "Asia/Tokyo",
             "DISCORD_WEBHOOK_URL": os.environ.get("DISCORD_WEBHOOK_URL", ""),
+            "DISCORD_DELIVERY_STATE_DIR": os.environ.get("DISCORD_DELIVERY_STATE_DIR", ""),
             "DISCORD_SCHEDULED_AT": (
                 "{{ (dag_run.run_after if dag_run.run_type == 'scheduled' "
                 "else ((logical_date | default(none)) or dag_run.run_after)).isoformat() }}"
