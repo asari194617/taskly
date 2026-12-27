@@ -7,7 +7,7 @@ import {
   createTaskRevalidation,
 } from "./task-revalidation";
 
-export function useTaskSearch(loadFailed: string, enrolledElectivesOnly: boolean) {
+export function useTaskSearch(loadFailed: string, enrolledElectivesOnly: boolean, subjectId?: number) {
   const [items, updateItems] = React.useState<Task[] | null>(null);
   const [nextCursor, setNextCursor] = React.useState<TaskCursor | null>(null);
   const [loadingMore, setLoadingMore] = React.useState(false);
@@ -58,13 +58,13 @@ export function useTaskSearch(loadFailed: string, enrolledElectivesOnly: boolean
         !loadingMoreRef.current &&
         refreshGuard.current!.idle(),
       cursors: () => loadedCursors.current,
-      fetchPage: (signal, cursor) => searchTasks(q, signal, cursor, enrolledElectivesOnly),
+      fetchPage: (signal, cursor) => searchTasks(q, signal, cursor, enrolledElectivesOnly, subjectId),
       publish: updateItems,
     });
     revalidation.current = refresh;
     void (async () => {
       try {
-        const page = await searchTasks(q, ac.signal, undefined, enrolledElectivesOnly);
+        const page = await searchTasks(q, ac.signal, undefined, enrolledElectivesOnly, subjectId);
         if (ac.signal.aborted) return;
         loadedCursors.current = [undefined];
         updateItems(page.items);
@@ -79,7 +79,7 @@ export function useTaskSearch(loadFailed: string, enrolledElectivesOnly: boolean
       refresh.stop();
       if (revalidation.current === refresh) revalidation.current = null;
     };
-  }, [q, loadFailed, enrolledElectivesOnly]);
+  }, [q, loadFailed, enrolledElectivesOnly, subjectId]);
 
   const loadMore = React.useCallback(async () => {
     const ac = requestController.current;
@@ -90,7 +90,7 @@ export function useTaskSearch(loadFailed: string, enrolledElectivesOnly: boolean
     setLoadingMore(true);
     setLoadMoreError(false);
     try {
-      const page = await searchTasks(q, ac.signal, nextCursor, enrolledElectivesOnly);
+      const page = await searchTasks(q, ac.signal, nextCursor, enrolledElectivesOnly, subjectId);
       if (ac.signal.aborted || requestController.current !== ac) return;
       loadedCursors.current.push(nextCursor);
       updateItems((current) => appendTaskPage(current, page.items));
@@ -104,7 +104,7 @@ export function useTaskSearch(loadFailed: string, enrolledElectivesOnly: boolean
         setLoadingMore(false);
       }
     }
-  }, [nextCursor, q, enrolledElectivesOnly]);
+  }, [nextCursor, q, enrolledElectivesOnly, subjectId]);
 
   React.useEffect(() => {
     const id = setTimeout(() => setQ(normalizeTaskSearch(qInput)), 500);

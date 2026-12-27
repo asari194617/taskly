@@ -47,6 +47,7 @@ export function TaskCard({
   isEditing,
   canManage,
   subjects,
+  hasTimetable,
   editValues,
   editSetters,
   toggleWithPending,
@@ -61,6 +62,7 @@ export function TaskCard({
   isEditing: boolean;
   canManage: boolean;
   subjects: Subject[];
+  hasTimetable?: boolean;
   editValues: TaskFormValues;
   editSetters: TaskFormSetters;
   toggleWithPending: (task: Task) => void;
@@ -156,7 +158,15 @@ export function TaskCard({
                 : `${dict.tasks.subjectId}: ${t.subject_id}`;
               return (
                 <div className="text-sm text-muted-foreground">
-                  {subjectTitle}
+                  {hasTimetable ? (
+                    <a
+                      href={`/timetable?subject=${t.subject_id}`}
+                      aria-label={dict.tasks.subjectTimetable(subjectTitle)}
+                      className="text-primary underline underline-offset-4"
+                    >
+                      {subjectTitle}
+                    </a>
+                  ) : subjectTitle}
                   {deadlineLabel && ` ${deadlineLabel}`}
                 </div>
               );

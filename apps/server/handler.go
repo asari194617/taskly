@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/asari194617/taskly/apps/server/internal/academics"
 	"github.com/asari194617/taskly/apps/server/internal/domain"
 	"github.com/asari194617/taskly/apps/server/internal/guidancebridge"
 	"github.com/asari194617/taskly/apps/server/internal/handler"
@@ -173,6 +174,7 @@ func newServerApp(db *gorm.DB, rdb *redis.Client, wAuth *webauthn.WebAuthn, serv
 
 	/* iCal */
 	registerIcalFeedRoute(app, db)
+	academics.RegisterRoutes(app, db, middleware.AuthRequired, middleware.AdminOnly, middleware.Audit)
 
 	return app
 }

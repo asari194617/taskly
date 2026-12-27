@@ -25,6 +25,7 @@ export const routes = new Map([
   ["/admin/reports", admin("通報管理", () => import("./react/AdminReports"))],
   ["/admin/subject", admin("教科管理", () => import("./react/admin/Subjects"))],
   ["/admin/task-defaults", admin("課題タイプの初期設定", () => import("./react/admin/TaskDefaults"))],
+  ["/admin/timetable", admin("授業時間割の管理", () => import("./features/academic-admin/AcademicAdminPage"))],
   ["/admin/users", admin("ユーザー管理", () => import("./react/admin/Users"))],
   ["/consent", page("Consent", () => import("./pages/Consent"))],
   [
@@ -88,6 +89,7 @@ export const routes = new Map([
   ],
   ["/settings/security", page("Security", () => import("./react/settings/Security"), workspace)],
   ["/tasks/new", page("New task | Taskly", () => import("./react/TaskCreatePage"), workspace)],
+  ["/timetable", page("時間割 | Taskly", () => import("./features/academic/TimetablePage"), workspace)],
 ]);
 
 export function routePath(pathname: string) {

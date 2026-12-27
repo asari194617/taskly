@@ -16,6 +16,23 @@ SQL の型・NULL・既定値・生成列・キー定義を記載します。DB�
 
 ## テーブル一覧
 
+### `academic_terms`
+
+授業時間表を期ごとに保存します。時間割、科目との関連、年間行事、授業日の変更は同じ版の JSON 文書に含まれ、更新時にまとめて保存されます。
+
+| カラム | SQL 型 | 属性 | 用途 |
+| --- | --- | --- | --- |
+| `id` | `varchar(64)` | `NOT NULL`、`ascii_bin` | 期の識別子 |
+| `academic_year` | `smallint unsigned` | `NOT NULL` | 年度 |
+| `name` | `varchar(255)` | `NOT NULL` | 表示名 |
+| `starts_on` | `date` | `NOT NULL` | 開始日 |
+| `ends_on` | `date` | `NOT NULL` | 終了日 |
+| `revision` | `int unsigned` | `NOT NULL` | 更新時に照合する版番号 |
+| `document` | `json` | `NOT NULL` | 期の授業時間表と関連データ |
+| `updated_at` | `datetime(6)` | `NOT NULL` | 最終保存日時 |
+
+キーは `PRIMARY KEY (id)` と `idx_academic_terms_starts_on (starts_on DESC, id)` です。
+
 ### `api_action_logs`: API アクションログ
 
 | カラム | SQL 型 | 属性・既定値 | 用途 |

@@ -56,7 +56,9 @@ func (h *Handler) QueryFieldsTasks(t *gqlH.GqlTypes) graphql.Fields {
 			Args: graphql.FieldConfigArgument{
 				"limit":                   &graphql.ArgumentConfig{Type: graphql.Int},
 				"overdue":                 &graphql.ArgumentConfig{Type: graphql.Boolean},
+				"upcoming_only":           &graphql.ArgumentConfig{Type: graphql.Boolean},
 				"q":                       &graphql.ArgumentConfig{Type: graphql.String},
+				"subject_id":              &graphql.ArgumentConfig{Type: graphql.Int},
 				"enrolled_electives_only": &graphql.ArgumentConfig{Type: graphql.Boolean},
 				"cursor_deadline":         &graphql.ArgumentConfig{Type: graphql.String},
 				"cursor_id":               &graphql.ArgumentConfig{Type: graphql.String},
@@ -74,13 +76,19 @@ func (h *Handler) QueryFieldsTasks(t *gqlH.GqlTypes) graphql.Fields {
 						return nil, fmt.Errorf("forbidden")
 					}
 					overdue, _ := p.Args["overdue"].(bool)
+					upcomingOnly, _ := p.Args["upcoming_only"].(bool)
 					search, _ := p.Args["q"].(string)
+					subjectID, hasSubject := p.Args["subject_id"].(int)
+					if hasSubject && subjectID <= 0 {
+						return nil, fmt.Errorf("invalid subject_id")
+					}
 					limit, _ := p.Args["limit"].(int)
 					cursorDeadline, _ := p.Args["cursor_deadline"].(string)
 					cursorID, _ := p.Args["cursor_id"].(string)
 					enrolledOnly, _ := p.Args["enrolled_electives_only"].(bool)
 					items, nextCursor, err := tasklist.List(h.db, u.ID, tasklist.Options{
-						Limit: limit, Overdue: overdue, Search: search,
+						Limit: limit, Overdue: overdue, Search: search, SubjectID: uint(subjectID),
+						UpcomingOnly:   upcomingOnly,
 						CursorDeadline: cursorDeadline, CursorID: cursorID,
 						EnrolledElectivesOnly: enrolledOnly,
 					})

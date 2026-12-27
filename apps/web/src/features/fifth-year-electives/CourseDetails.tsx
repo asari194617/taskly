@@ -1,7 +1,7 @@
-import { ExternalLink } from "lucide-react";
+import { CalendarDays, ExternalLink } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import type { Course } from "./plan";
+import { ELECTIVE_PLAN_YEAR, type Course } from "./plan";
 
 const PROGRAMS = {
   vanguard: "ヴァンガード・エンジニア育成",
@@ -15,7 +15,9 @@ const enrollmentNotes: Record<string, string> = {
   "16-0105": "定員を超えた場合、環境都市工学科の5年生が優先されます。",
 };
 
-export function CourseDetails({ course }: { course: Course }) {
+export type TimetableLink = { year: number; href: string };
+
+export function CourseDetails({ course, timetable }: { course: Course; timetable?: TimetableLink }) {
   const { syllabus } = course;
   const note = enrollmentNotes[course.id];
   return (
@@ -54,11 +56,21 @@ export function CourseDetails({ course }: { course: Course }) {
           </section>
         )}
       </div>
-      <Button asChild variant="outline" className="justify-self-start">
-        <a href={syllabus.url} target="_blank" rel="noopener noreferrer">
-          公式シラバス <ExternalLink aria-hidden="true" /><span className="sr-only">（別タブ）</span>
-        </a>
-      </Button>
+      <div className="flex flex-wrap gap-2">
+        <Button asChild variant="outline">
+          <a href={syllabus.url} target="_blank" rel="noopener noreferrer">
+            公式シラバス <ExternalLink aria-hidden="true" /><span className="sr-only">（別タブ）</span>
+          </a>
+        </Button>
+        {timetable && (
+          <Button asChild variant="outline">
+            <a href={timetable.href}>
+              <CalendarDays aria-hidden="true" />
+              {timetable.year === ELECTIVE_PLAN_YEAR ? "時間割を見る" : `${timetable.year}年度の時間割（参考）`}
+            </a>
+          </Button>
+        )}
+      </div>
     </div>
   );
 }

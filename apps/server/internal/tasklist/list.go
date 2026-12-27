@@ -17,7 +17,9 @@ type Options struct {
 	EnrolledElectivesOnly bool
 	Limit                 int
 	Overdue               bool
+	UpcomingOnly          bool
 	Search                string
+	SubjectID             uint
 	CursorDeadline        string
 	CursorID              string
 	MCP                   bool
@@ -66,6 +68,9 @@ func List(db *gorm.DB, userID uint, options Options) ([]domain.Task, *Cursor, er
 	}
 
 	query := db.Model(&domain.Task{})
+	if options.SubjectID != 0 {
+		query = query.Where("subject_id = ?", options.SubjectID)
+	}
 	if options.EnrolledElectivesOnly {
 		query = query.Where(`
 			NOT EXISTS (
@@ -96,7 +101,7 @@ func List(db *gorm.DB, userID uint, options Options) ([]domain.Task, *Cursor, er
 		// MCP includes tasks regardless of deadline, with ID-descending offset pagination.
 	} else if options.Overdue {
 		query = query.Where("effective_deadline < ?", today)
-	} else if search == "" {
+	} else if options.UpcomingOnly || (search == "" && options.SubjectID == 0) {
 		query = query.Where("effective_deadline >= ?", today)
 	}
 	if search != "" {

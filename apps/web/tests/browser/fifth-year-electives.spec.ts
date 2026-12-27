@@ -42,6 +42,36 @@ async function mockSession(
   return mock;
 }
 
+test("時間割から開いた選択科目だけを表示し、同じ年度の時間割に戻れる", async ({ page }) => {
+  await mockSession(page, () => 1);
+  await page.route("**/academic/links", (route) => {
+    const headers = {
+      "Access-Control-Allow-Origin": new URL(page.url()).origin,
+      "Access-Control-Allow-Credentials": "true",
+      "Access-Control-Allow-Headers": "X-Client-Platform",
+      "Access-Control-Allow-Methods": "GET, OPTIONS",
+    };
+    if (route.request().method() === "OPTIONS") return route.fulfill({ headers, status: 204 });
+    return route.fulfill({
+      headers,
+      json: { subjects: [], destinations: [
+        { academicYear: 2027, courseCode: "14-0113", termId: "2027-first", cohortId: "ec5", courseId: "data-comms" },
+        { academicYear: 2026, courseCode: "14-0113", termId: "2026-first", cohortId: "ec5", courseId: "data-comms" },
+        { academicYear: 2026, courseCode: "14-0098", termId: "2026-first", cohortId: "ec5", courseId: "economics" },
+      ] },
+    });
+  });
+  await page.goto("/fifth-year-electives?course_code=14-0113");
+  await expect(page.getByRole("button", { name: "データ通信工学の詳細" })).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: "哲学を第1希望にする" })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "時間割を見る" })).toHaveAttribute("href", "/timetable?courseCode=14-0113&year=2027&term=2027-first&cohort=ec5&course=data-comms");
+  await page.getByRole("button", { name: "すべての選択科目を表示" }).click();
+  await expect(page).toHaveURL(/\/fifth-year-electives$/);
+  await expect(page.getByRole("button", { name: "哲学を第1希望にする" })).toBeVisible();
+  await page.getByRole("button", { name: "経済学の詳細" }).click();
+  await expect(page.getByRole("link", { name: "2026年度の時間割（参考）" })).toHaveAttribute("href", "/timetable?courseCode=14-0098&year=2026&term=2026-first&cohort=ec5&course=economics");
+});
+
 test("希望順位と開講枠を反映し、履修プランをアカウント別に復元する", async ({ page }) => {
   let account = 1;
   const database = new Map<number, StoredPlan>();

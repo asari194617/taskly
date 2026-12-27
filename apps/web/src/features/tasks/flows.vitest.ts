@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 vi.mock("@/lib/graphql", () => ({ gql: vi.fn() }));
 
 import { gql } from "@/lib/graphql";
-import { createTask, deleteTask, reportTask, searchTasks, updateTask, setTaskCompleted, uploadTaskImage, TASK_IMAGE_MAX_BYTES } from "./api";
+import { createTask, deleteTask, loadTasks, reportTask, searchTasks, updateTask, setTaskCompleted, uploadTaskImage, TASK_IMAGE_MAX_BYTES } from "./api";
 import { appendTaskPage, visibleTasks } from "./list-model";
 import { runOptimisticMutation, scheduleTaskCompletion } from "./state.mjs";
 
@@ -159,6 +159,15 @@ describe("task search and update", () => {
     query.mockResolvedValueOnce({ tasks: { items: [{ id: 2, title: "later" }], next_cursor: null } });
     expect(await searchTasks("report", signal, cursor)).toEqual({ items: [{ id: 2, title: "later" }], nextCursor: null });
     expect(query).toHaveBeenLastCalledWith(expect.stringContaining("cursor_deadline:$cursor_deadline"), { q: "report", ...cursor }, { signal });
+  });
+
+  it("passes the exact subject and limit and shows older assignments for the selected subject", async () => {
+    const signal = new AbortController().signal;
+    const olderTask = { id: 1, title: "report", subject_id: 7, deadline: "2026-09-20" };
+    query.mockResolvedValueOnce({ tasks: { items: [olderTask] } });
+    expect(await loadTasks({ subjectId: 7, limit: 4, signal })).toEqual({ items: [olderTask], nextCursor: null });
+    expect(query).toHaveBeenCalledWith(expect.stringContaining("subject_id:$subject_id"), { q: undefined, subject_id: 7, limit: 4 }, { signal });
+    expect(visibleTasks([olderTask, { ...olderTask, id: 2, subject_id: 8 }], "", "all", new Date(2026, 9, 1), 7)).toEqual([olderTask]);
   });
 
   it("shows expired title and description matches across search pages", async () => {

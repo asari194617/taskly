@@ -21,13 +21,16 @@ export function visibleTasks(
   query: string,
   filter: CompletionFilter,
   now = new Date(),
+  subjectId?: number,
 ): Task[] {
   const today = startOfDay(now);
   return items.filter((task) => {
+    if (subjectId !== undefined && task.subject_id !== subjectId) return false;
     const completed = !task.is_completion_disabled && task.is_completed;
     if (filter === "incomplete" && completed) return false;
     if (filter === "completed" && !completed) return false;
     return (
+      subjectId !== undefined ||
       !!query.trim() ||
       !task.deadline ||
       startOfDay(new Date(task.deadline)) >= today

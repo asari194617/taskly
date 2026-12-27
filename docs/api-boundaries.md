@@ -8,6 +8,8 @@
 | 認証方法・プロフィール・セキュリティ設定 | taskly-auth の画面と API | 認証サービスのセッション |
 | 旧ログイン、2FA、パスキーの開始・完了 | REST（所有権フラグで制限） | 手順に応じた Cookie / challenge |
 | Web Push の購読・解除、VAPID 公開鍵、通知端末管理 | REST `/push` | セッション Cookie（一部公開） |
+| 授業時間表・シラバスの参照、学期単位の編集 | REST `/academic`・`/admin/academic` | セッション Cookie（編集は admin / manager） |
+| クラス別の授業時間表・学校行事 iCal | REST `/academic/calendar/:cohort.ics` | なし |
 | iCal フィード、Webhook、Teams とメールの受信 | REST | 専用トークンまたは署名 |
 | ヘルスチェック | REST | なし |
 | MCP ツール | MCP サーバーの Streamable HTTP `/mcp`・互換 REST | MCP トークン／Taskly 専用 OAuth |
@@ -27,6 +29,7 @@ API は認証後のセッションを管理し、ユーザー投影を同期し�
 
 - Go サーバーの REST と GraphQL は同じ一覧処理を使う。通常ユーザーに非表示課題は返さず、admin / manager は取得できる。更新・削除にも同じ閲覧条件と権限判定を適用する。
 - 一覧の標準件数は20、最大200。`cursor_deadline` は `YYYY-MM-DD`、`cursor_id` は正の整数文字列。日付カーソルを指定する場合は ID も必要。
+- REST・GraphQL の `subject_id` は教科IDで完全一致し、期限切れも対象にします。`overdue` や検索語を併用すると該当条件も適用します。
 - 通常一覧（`q` なし、`overdue=false`）は期限が今日以降の課題を返す。空白だけの `q` も通常一覧と同じ。検索語がある場合はタイトルまたは説明に一致する課題を期限日に関係なく返し、`effective_deadline ASC, id ASC` で並べる。`next_cursor` の期限日と ID を次ページへ渡す。明示的な `overdue=true` は期限切れだけを期限日・ID の降順で返す。どの場合も閲覧権限と非表示条件を先に適用する。
 - GraphQL の `tasks(enrolled_electives_only: true)` は、令和9年度以降の選択科目について、本人の同年度履修プランに希望が入力済みのとき、希望した科目だけを表示対象にします。未入力の年度は全科目が対象です。この引数を省略した場合は科目による絞り込みを行いません。
 - MCP の一覧は ID 降順の offset/limit ページング（最大500件）を使う。既定の `scope=own` は本人が登録した課題、`scope=all` は他のユーザーが登録した課題も含み、いずれも非表示課題は返さない。科目名・添付画像情報・本人の完了状況も返す。更新・削除は所有者の課題に限定する。

@@ -17,6 +17,7 @@ import {
 } from "../components/ui/dropdown-menu";
 import {
   BookOpen,
+  CalendarDays,
   ChevronDown,
   FileCode2,
   GitBranch,
@@ -129,6 +130,9 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
               <>
                 <DropdownMenuItem asChild className={itemClass}>
                   <a href="/home"><ListTodo aria-hidden="true" /> {dict.home.title}</a>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className={itemClass}>
+                  <a href="/timetable"><CalendarDays aria-hidden="true" /> {d.timetable}</a>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild className={itemClass}>
                   <a href="/settings"><Settings aria-hidden="true" /> {d.settings}</a>
