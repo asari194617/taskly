@@ -40,7 +40,14 @@ npm run build
 npm run deploy:assets -- --dry-run
 ```
 
-本番は `taskly-web` Worker の `taskly.iy0306.com/*` ルートで配信します。旧 Pages のドメイン設定とプロキシ済み CNAME は切り戻し用に保持します。切り替え自体を戻すときは Workers Builds の自動デプロイを停止してからこのルートを解除すると、Pages に戻ります。Worker 上の直近のリリースを戻す場合は Workers の Deployments から直前のバージョンにロールバックします。
+本番の `taskly.iy0306.com` は `taskly-web` Worker のカスタムドメインです。Cloudflare が DNS レコードと TLS 証明書を管理します。Web のリリースを戻す場合は Workers の Deployments から直前のバージョンにロールバックします。
+
+プレビューを配信する場合は、作業ブランチの静的ビルドを別の Worker にデプロイします。
+
+```bash
+npm run build
+TASKLY_WEB_PREVIEW=1 npm run deploy:assets
+```
 
 ## Web クライアントの検証
 
