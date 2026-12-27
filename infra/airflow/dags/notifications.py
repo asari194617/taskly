@@ -52,7 +52,7 @@ def build_cmd(app):
 with DAG(
     dag_id="notifications",
     description="Taskly notifications queue and delivery",
-    schedule="0 22,8 * * *",  # 07:00,17:00 JST (UTC-9/UTC? adjust as needed)
+    schedule="0 22,8 * * *",  # 07:00, 17:00 JST
     start_date=datetime(2024, 1, 1),
     catchup=False,
     default_args={"retries": 2, "retry_delay": timedelta(minutes=5)},
@@ -149,6 +149,11 @@ with DAG(
             "MYSQL_DATABASE": os.environ.get("MYSQL_DATABASE", "taskly"),
             "TIMEZONE": "Asia/Tokyo",
             "DISCORD_WEBHOOK_URL": os.environ.get("DISCORD_WEBHOOK_URL", ""),
+            "DISCORD_DELIVERY_STATE_DIR": os.environ.get("DISCORD_DELIVERY_STATE_DIR", ""),
+            "DISCORD_SCHEDULED_AT": (
+                "{{ (dag_run.run_after if dag_run.run_type == 'scheduled' "
+                "else ((logical_date | default(none)) or dag_run.run_after)).isoformat() }}"
+            ),
         },
     )
 

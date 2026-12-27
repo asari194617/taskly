@@ -2,8 +2,9 @@ package main
 
 import (
 	"database/sql"
-	"fmt"
+	"errors"
 	"log"
+	"net/http"
 	"os"
 	"strings"
 	"time"
@@ -12,13 +13,53 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 )
 
+const defaultStateDirectory = "/opt/airflow/backups/discord-delivery"
+
 func run() error {
+	directory := os.Getenv("DISCORD_DELIVERY_STATE_DIR")
+	if directory == "" {
+		directory = defaultStateDirectory
+	}
+	if len(os.Args) > 1 {
+		if os.Args[1] != "resolve" {
+			return errors.New("unknown Discord delivery command")
+		}
+		return resolveDelivery(directory, os.Args[2:])
+	}
 	webhook := strings.TrimSpace(os.Getenv("DISCORD_WEBHOOK_URL"))
 	if webhook == "" {
 		log.Println("DISCORD_WEBHOOK_URL not set; skipping discord delivery")
 		return nil
 	}
+	target, err := discordWebhook(webhook)
+	if err != nil {
+		return err
+	}
+	at, err := time.Parse(time.RFC3339Nano, os.Getenv("DISCORD_SCHEDULED_AT"))
+	if err != nil {
+		return errors.New("DISCORD_SCHEDULED_AT must be an RFC3339 timestamp")
+	}
+	at = at.In(time.FixedZone("JST", 9*60*60))
+	slot := at.Format(time.DateOnly) + "-am"
+	if at.Hour() >= 12 {
+		slot = at.Format(time.DateOnly) + "-pm"
+	}
+	client := &http.Client{
+		Timeout: 10 * time.Second,
+		CheckRedirect: func(_ *http.Request, _ []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	if err := deliverSlot(directory, slot, target, client, func() ([]discordPayload, error) {
+		return loadPayloads(slot, at)
+	}); err != nil {
+		return err
+	}
+	log.Printf("Discord delivery %s complete", slot)
+	return nil
+}
 
+func loadPayloads(slot string, at time.Time) ([]discordPayload, error) {
 	dsn := dcCommon.BuildDSN(dcCommon.MySQLConfig{
 		User:     os.Getenv("MYSQL_USER"),
 		Password: os.Getenv("MYSQL_PASSWORD"),
@@ -28,54 +69,24 @@ func run() error {
 	})
 	db, err := sql.Open("mysql", dsn)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	defer db.Close()
 
-	now := time.Now()
-	if loc, err := time.LoadLocation("Asia/Tokyo"); err == nil {
-		now = now.In(loc)
-	}
-
-	tasks, err := dcCommon.FetchDueTasks(db, now)
+	tasks, err := dcCommon.FetchDueTasks(db, at)
 	if err != nil {
-		return err
+		return nil, err
 	}
 	if len(tasks) == 0 {
 		log.Println("no due tasks; skip discord")
-		return nil
+		return nil, nil
 	}
 
 	uIds, devicePrefs, typePrefs, err := dcCommon.LoadEligibleUsersAndPrefs(db, dcCommon.UserDevicePrefs{Email: true, WebPush: false}, map[string]bool{"TASK": true, "DAYSHIFT": true})
 	if err != nil {
-		return err
+		return nil, err
 	}
 
-	items := make([]map[string]any, 0, len(tasks))
-	for _, tsk := range tasks {
-		subj := strings.TrimSpace(tsk.SubjectName)
-		if subj == "" {
-			subj = "課題"
-		}
-		wl := whenLabel(now, tsk.Deadline)
-		meta := fmt.Sprintf("%s %s", subj, deadlineLabel(tsk, tsk.Deadline))
-		badges := buildBadges(tsk)
-		title := tsk.Title
-		if len(badges) > 0 {
-			prefix := ""
-			for _, b := range badges {
-				prefix += "[" + b + "]"
-			}
-			title = prefix + " " + title
-		}
-		items = append(items, map[string]any{
-			"when":  wl,
-			"title": title,
-			"meta":  meta,
-		})
-	}
-
-	anyEligible := false
 	for _, uid := range uIds {
 		if tp, ok := typePrefs[uid]; ok {
 			if !tp["TASK"] {
@@ -84,19 +95,9 @@ func run() error {
 		}
 		pf := devicePrefs[uid]
 		if pf.Email || pf.WebPush {
-			anyEligible = true
-			break
+			return buildPayloads(slot, at, tasks), nil
 		}
 	}
-	if !anyEligible {
-		log.Println("no eligible users for TASK; skipping discord")
-		return nil
-	}
-
-	payload := discordEmbedsPayload(items)
-	if err := postDiscord(webhook, payload); err != nil {
-		return err
-	}
-	log.Printf("discord delivered %d embeds", len(items))
-	return nil
+	log.Println("no eligible users for TASK; skipping discord")
+	return nil, nil
 }

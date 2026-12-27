@@ -46,7 +46,7 @@ environment の鍵とホスト鍵を使用する。GitHub Actions が停止し�
 ## 通知バッチ停止
 
 1. `docker compose ps airflow-scheduler airflow-dag-processor airflow-webserver email-compose db` と各ログを確認する。Airflow の `notifications` DAG（07:00 / 17:00 JST）の最終実行、失敗した task、`day_shift_notify_0830` の状態を確認する。
-2. DB、email-compose、SMTP 等の依存先を復旧し、Airflow 上で該当 DAG の失敗 task を再実行する。手動実行前に同じ時間帯の成功済み配信がないか、`notifications_queue` の未処理件数と配信ログを確認する。メールや Web Push の重複送信を避けるため、成功済み task を一括再実行しない。
+2. DB、email-compose、SMTP 等の依存先を復旧し、Airflow 上で該当 DAG の失敗 task を再実行する。手動実行前に同じ時間帯の成功済み配信がないか、`notifications_queue` の未処理件数と配信ログを確認する。Discord に結果不明の通がある場合は配信先を照合してから、元の `discord_delivery` を再実行する。[Discord の復旧手順](../batches/notifications/README.md#結果不明の照合) を参照する。メールと Web Push の成功済み task はクリア対象から外す。
 3. DAG の次回実行時刻と task の成功、未処理件数の減少を確認する。外部配信先の受信もテスト用アカウントで確認する。欠落・重複があれば影響件数を記録し、改善 Issue を作る。
 
 ## DB 復元
