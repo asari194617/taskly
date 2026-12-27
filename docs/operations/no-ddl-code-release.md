@@ -20,6 +20,8 @@ Git の呼び出しでは置換オブジェクト、graft 処理、コミット�
 
 アプリケーションコンテナには `docker compose up --no-deps` を使います。このコマンドに既存 DB と Redis は含めません。別途存在する Redis ACL の変更検知は、ポリシーが変更された場合に明示的に Redis を再作成できます。イメージタグ、準備状態の確認、デプロイの直列化、主要なリリース SHA の検証は引き続き適用します。
 
+`deploy-prod` で Airflow を起動・更新するときは、Web、DAG processor、scheduler の順に1サービスずつ起動します。Docker Compose で各サービスが `healthy` になったことを確認してから、次のサービスを起動します。起動または健全性の確認に失敗した時点でデプロイを停止します。
+
 <a name="schema-maintenance"></a>
 
 ## スキーマの保守

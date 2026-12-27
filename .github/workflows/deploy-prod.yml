@@ -349,7 +349,7 @@ jobs:
             exit 1
           fi
           if [ "$AIRFLOW_CHANGED" = true ] || [ -z "\$(docker compose ps -q airflow-webserver)" ] || [ -z "\$(docker compose ps -q airflow-scheduler)" ] || [ -z "\$(docker compose ps -q airflow-dag-processor)" ]; then
-            docker compose up -d --no-deps --wait --wait-timeout 600 --no-build airflow-webserver airflow-scheduler airflow-dag-processor
+            ./ops/start-airflow-services.sh
           fi
           # Retention enforcement must never remain paused after deployment.
           docker compose exec -T airflow-scheduler airflow dags unpause account_erasure </dev/null
