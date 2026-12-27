@@ -42,11 +42,10 @@ with DAG(
         },
     )
 
-    # Keep Airflow history recoverable independently of the application dump.
+    # Both dumps must remain leaves so either failure determines the DAG result.
     run_metadata_backup = BashOperator(
         task_id="run_metadata_backup",
         bash_command="/opt/airflow/bin/backup-mysql",
-        trigger_rule="all_done",
         env={
             "PATH": os.environ.get("PATH", "/usr/local/bin:/usr/bin:/bin"),
             "DB_HOST": os.environ.get("DB_HOST", "db"),
@@ -64,5 +63,3 @@ with DAG(
             "FTP_DIR": os.environ.get("FTP_DIR", "/backups").rstrip("/") + "/airflow",
         },
     )
-
-    run_backup >> run_metadata_backup
