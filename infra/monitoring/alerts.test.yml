@@ -104,3 +104,41 @@ tests:
       - eval_time: 6m
         alertname: TasklyNotificationDeliveryFailed
         exp_alerts: []
+  - interval: 1m
+    input_series:
+      - series: 'taskly_airflow_dag_last_run_timestamp_seconds{dag="backup_mysql",outcome="success"}'
+        values: '100x5'
+      - series: 'taskly_airflow_dag_last_run_timestamp_seconds{dag="backup_mysql",outcome="failed"}'
+        values: '200x5'
+      - series: 'taskly_mysql_backup_last_verified_snapshot_timestamp_seconds{database="application"}'
+        values: '0x1441'
+      - series: 'taskly_mysql_backup_last_verified_snapshot_timestamp_seconds{database="airflow_metadata"}'
+        values: '60x1441'
+    alert_rule_test:
+      - eval_time: 2m
+        alertname: TasklyAirflowDAGFailed
+        exp_alerts:
+          - exp_labels: {dag: backup_mysql, severity: critical}
+            exp_annotations:
+              summary: 'Airflow DAG failed: backup_mysql'
+      - eval_time: 5m
+        alertname: TasklyMySQLBackupMissing
+        exp_alerts:
+          - exp_labels: {database: application, severity: critical}
+            exp_annotations:
+              summary: 'No verified FTPS backup recorded: application'
+      - eval_time: 14h1m
+        alertname: TasklyMySQLBackupStale
+        exp_alerts: []
+      - eval_time: 14h2m
+        alertname: TasklyMySQLBackupStale
+        exp_alerts:
+          - exp_labels: {database: airflow_metadata, severity: warning}
+            exp_annotations:
+              summary: 'Verified MySQL backup is over 14 hours old: airflow_metadata'
+      - eval_time: 24h1m
+        alertname: TasklyMySQLBackupRPOExceeded
+        exp_alerts:
+          - exp_labels: {database: airflow_metadata, severity: critical}
+            exp_annotations:
+              summary: 'Verified MySQL backup reached the 24-hour RPO: airflow_metadata'
