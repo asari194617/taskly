@@ -32,6 +32,7 @@ Airflow イメージ内の `mysqldump` は MySQL 8.4 版であることを `mysq
 - FTPS の正式名への変更後に各ローカル保存ディレクトリの `.last-verified` を更新します。Prometheus の `taskly_mysql_backup_last_verified_snapshot_timestamp_seconds` はファイル名に含まれる取得開始時刻を `application`、`airflow_metadata` ごとに公開します。転送完了時刻や最終 DB 更新時刻は別に記録します。
 - 照合済み世代の記録がない状態が5分続くと重大、取得時刻から14時間を超えると警告、24時間に達すると重大です。Airflow の DAG 失敗も通知されます。既存世代は初回の成功まで新メトリクスに現れません。
 - DAG が失敗したら両タスクとそれぞれの照合記録を確認します。照合済み世代が進んだ場合も、世代整理の失敗はタスクログで確認します。照合以降にFTPS上で削除・破損した場合の確認には、正式名の再取得と隔離復元を使います。
+- Prometheus はデプロイ後に監視ルールを自動で再読み込みします。ルールの反映は Prometheus の `/api/v1/rules` で確認できます。
 
 ## 復元確認（毎月・鍵変更後）
 

@@ -69,11 +69,12 @@ services:
       GOMEMLIMIT: 144MiB
     command:
       - --config.file=/etc/prometheus/prometheus.yml
+      - --config.auto-reload
       - --storage.tsdb.path=/prometheus
       - --storage.tsdb.retention.time=15d
     volumes:
-      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - ./monitoring/alerts.yml:/etc/prometheus/alerts.yml:ro
+      # Keep replacements of config and rule files visible to the running process.
+      - ./monitoring:/etc/prometheus:ro
       - prometheus-data:/prometheus
     ports:
       - "127.0.0.1:3068:9090"
