@@ -25,6 +25,8 @@ export type Course = {
 };
 
 export const COURSES = catalog as Course[];
+export const ELECTIVE_PLAN_YEAR = 2027;
+export const ELECTIVE_REFERENCE_YEAR = 2026;
 const byId = new Map(COURSES.map((course) => [course.id, course]));
 export const REQUIREMENTS = { general: 2, specialty: 6, total: 13 };
 export const FORM_URL = "https://forms.cloud.microsoft/r/RTYHD6zzyV";

@@ -12,6 +12,7 @@
 - [通知設定](notifications.md)、[バッチによる通知配信](batches/notifications/README.md)、[バッチ一覧](../batches/README.md)
 - [連携ジョブとトランザクショナルアウトボックス](integration-jobs.md)
 - [iCal フィード](ical-feed.md)と [MCP ガイド](mcp-docs.md)
+- [授業時間割とシラバスの運用](operations/academic-timetable.md)
 - [メール生成サービス](../apps/email-compose/README.md)と[送信者ロゴ](email-sender-logo.md)
 - [セキュリティ関連の破壊的操作の確認](features/security-destructive-action-confirmations.md)、[モバイルの設定画面遷移](features/settings-mobile-navigation.md)、[ヘッダーロゴによる画面遷移](features/header-logo-navigation.md)
 - [GraphQL の管理者権限](apps/server/graphql-admin-authorization.md)と[Teams と日直の連携](apps/server/day-shift-skip.md)

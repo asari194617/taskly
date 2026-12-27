@@ -8,6 +8,7 @@ const sections = [
   { href: "/admin/day-shift", label: "日直" },
   { href: "/admin/task-defaults", label: "課題タイプ" },
   { href: "/admin/subject", label: "教科" },
+  { href: "/admin/timetable", label: "授業時間割" },
   { href: "/admin/reports", label: "通報" },
   { href: "/admin/moderation", label: "モデレーション" },
 ];

@@ -81,9 +81,17 @@ paths:
           schema:
             type: boolean
         - in: query
+          name: upcoming_only
+          description: 検索結果を期限内の課題に絞り込みます。
+          schema: { type: boolean }
+        - in: query
           name: q
           schema:
             type: string
+        - in: query
+          name: subject_id
+          description: 指定した教科の課題を、期限を過ぎたものも含めて取得します。
+          schema: { type: integer, minimum: 1 }
         - in: query
           name: limit
           schema:

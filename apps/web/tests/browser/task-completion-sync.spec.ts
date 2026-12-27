@@ -43,7 +43,6 @@ async function mockCompletionAPI(page: Page, hasElectivePlan = false) {
     };
     if (route.request().method() === "OPTIONS")
       return route.fulfill({ status: 204, headers });
-    const { query, variables = {} } = route.request().postDataJSON();
     const respond = (data: unknown, status = 200) =>
       route.fulfill({
         status,
@@ -51,6 +50,10 @@ async function mockCompletionAPI(page: Page, hasElectivePlan = false) {
         contentType: "application/json",
         body: JSON.stringify(data),
       });
+    if (new URL(route.request().url()).pathname === "/academic/links") {
+      return respond({ subjects: [3], courses: [] });
+    }
+    const { query, variables = {} } = route.request().postDataJSON();
     if (query.includes("me{"))
       return respond({
         data: {
@@ -85,6 +88,7 @@ async function mockCompletionAPI(page: Page, hasElectivePlan = false) {
       const snapshot = structuredClone(
         state.tasks.filter(
           (task) => (!variables.q || task.title.includes(variables.q))
+            && (!variables.subject_id || task.subject_id === variables.subject_id)
             && (!hasElectivePlan || !variables.enrolled_electives_only || task.subject_id !== 3),
         ),
       );
@@ -259,4 +263,18 @@ test("受講中の選択科目で初期表示を絞り込み、完了状態と�
   await expect(page.getByRole("button", { name: "完了済み", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.getByRole("button", { name: "完了済み", exact: true }).click();
   await expect(unselected).toBeVisible();
+});
+
+test("時間割から指定された教科の課題を、期限後も表示する", async ({ page }) => {
+  const api = await mockCompletionAPI(page, true);
+  api.tasks[1].deadline = "2027-10-04";
+  await page.goto("/home?subject_id=3");
+  await expect(page.getByText("ネットワーク演習の提出", { exact: true })).toBeVisible();
+  await expect(page.getByText("卒業研究の進捗報告", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "ネットワークプログラミングの時間割" })).toHaveAttribute("href", "/timetable?subject=3");
+
+  await page.getByRole("button", { name: /ネットワークプログラミング.*教科の絞り込みを解除/ }).click();
+  await expect(page).toHaveURL(/\/home$/);
+  await expect(page.getByText("卒業研究の進捗報告", { exact: true })).toBeVisible();
+  await expect(page.getByText("ネットワーク演習の提出", { exact: true })).toHaveCount(0);
 });

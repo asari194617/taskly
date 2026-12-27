@@ -54,6 +54,14 @@ func (h *Handler) RegisterTasksRoutes(router fiber.Router) {
 		}
 
 		limit, _ := strconv.Atoi(c.Query("limit", "20"))
+		var subjectID uint64
+		if subjectParam := c.Query("subject_id"); subjectParam != "" {
+			var err error
+			subjectID, err = strconv.ParseUint(subjectParam, 10, strconv.IntSize)
+			if err != nil || subjectID == 0 {
+				return c.Status(400).JSON(fiber.Map{"error": "invalid subject_id"})
+			}
+		}
 		mcpRequest := c.Locals("mcpToken") == true
 		includeShared := false
 		if mcpRequest {
@@ -67,7 +75,8 @@ func (h *Handler) RegisterTasksRoutes(router fiber.Router) {
 		}
 		offset, _ := strconv.Atoi(c.Query("offset", "0"))
 		items, nextCursor, err := tasklist.List(requestDB, u.ID, tasklist.Options{
-			Limit: limit, Overdue: c.Query("overdue") == "true", Search: c.Query("q"),
+			Limit: limit, Overdue: c.Query("overdue") == "true", Search: c.Query("q"), SubjectID: uint(subjectID),
+			UpcomingOnly:   c.Query("upcoming_only") == "true",
 			CursorDeadline: c.Query("cursor_deadline"), CursorID: c.Query("cursor_id"),
 			MCP: mcpRequest, MCPIncludeShared: includeShared, Offset: offset,
 		})

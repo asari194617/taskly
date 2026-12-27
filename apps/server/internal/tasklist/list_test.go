@@ -42,9 +42,13 @@ func TestSearchIncludesExpiredTasksAcrossPages(t *testing.T) {
 		if id == 2 {
 			title, description = "other", "needle in description"
 		}
+		subjectID := 1
+		if id == 54 {
+			subjectID = 2
+		}
 		if err := db.Exec(`INSERT INTO tasks (id, added_user_id, title, description, subject_id, is_hidden,
 			deadline, effective_deadline, deadline_since, deadline_until)
-			VALUES (?, 1, ?, ?, 1, 0, ?, ?, 'NONE', 'NONE')`, id, title, description, date, date).Error; err != nil {
+			VALUES (?, 1, ?, ?, ?, 0, ?, ?, 'NONE', 'NONE')`, id, title, description, subjectID, date, date).Error; err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -98,6 +102,18 @@ func TestSearchIncludesExpiredTasksAcrossPages(t *testing.T) {
 	items, _, err = List(db, 2, Options{Limit: 100, Search: "needle", Overdue: true})
 	if err != nil || len(items) != 53 {
 		t.Fatalf("explicit overdue search: count=%d err=%v", len(items), err)
+	}
+	items, cursor, err = List(db, 2, Options{Limit: 53, SubjectID: 1})
+	if err != nil || len(items) != 53 || items[0].ID != 1 || cursor == nil {
+		t.Fatalf("subject list should start with expired tasks: count=%d cursor=%+v err=%v", len(items), cursor, err)
+	}
+	items, cursor, err = List(db, 2, Options{Limit: 53, SubjectID: 1, CursorDeadline: cursor.CursorDeadline, CursorID: cursor.CursorID})
+	if err != nil || len(items) != 1 || items[0].ID != 55 || cursor != nil {
+		t.Fatalf("subject list should skip hidden tasks and other subjects: items=%v cursor=%+v err=%v", items, cursor, err)
+	}
+	items, _, err = List(db, 2, Options{SubjectID: 1, UpcomingOnly: true})
+	if err != nil || len(items) != 1 || items[0].ID != 55 {
+		t.Fatalf("upcoming subject list should include only active tasks: items=%v err=%v", items, err)
 	}
 	if err := db.Exec("INSERT INTO role_users (user_id, role) VALUES (3, 'manager')").Error; err != nil {
 		t.Fatal(err)

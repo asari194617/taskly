@@ -3,6 +3,18 @@
 
 SET FOREIGN_KEY_CHECKS=0;
 
+CREATE TABLE `academic_terms` (
+  `id` varchar(64) CHARACTER SET ascii COLLATE ascii_bin NOT NULL,
+  `academic_year` smallint unsigned NOT NULL,
+  `name` varchar(255) NOT NULL,
+  `starts_on` date NOT NULL,
+  `ends_on` date NOT NULL,
+  `revision` int unsigned NOT NULL,
+  `document` json NOT NULL,
+  `updated_at` datetime(6) NOT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_academic_terms_starts_on` (`starts_on` DESC, `id`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_0900_ai_ci;
 CREATE TABLE `api_action_logs` (
   `id` bigint unsigned NOT NULL AUTO_INCREMENT,
   `user_id` bigint unsigned DEFAULT NULL,

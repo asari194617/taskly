@@ -1,17 +1,19 @@
 import { useState, type ReactNode } from "react";
 import { CalendarDays, Check, ChevronDown, ExternalLink, Plus, X } from "lucide-react";
+import { useSearchParams } from "react-router";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
+import { useAcademicLinks } from "@/features/academic-links";
 import { toast } from "@/hooks/use-toast";
-import { CourseDetails } from "./CourseDetails";
+import { CourseDetails, type TimetableLink } from "./CourseDetails";
 import { CourseFilters, EMPTY_FILTERS, matchesFilters } from "./CourseFilters";
 import {
-  COURSES, FORM_URL, GROUPS, REQUIREMENTS,
-  findConflict, isDeferred, preferenceCount, selectPreference, summarizePlan,
+  COURSES, ELECTIVE_PLAN_YEAR, ELECTIVE_REFERENCE_YEAR, FORM_URL, GROUPS, REQUIREMENTS,
+  findConflict, isDeferred, isGeneral, preferenceCount, selectPreference, summarizePlan,
   type Course, type GeneralGroup, type Plan,
 } from "./plan";
 import { useElectivePlan } from "./useElectivePlan";
@@ -44,11 +46,13 @@ function CreditMeter({ title, credits, target }: { title: string; credits: numbe
   );
 }
 
-function CourseRow({ course, actions }: {
+function CourseRow({ course, actions, initiallyExpanded = false, timetable }: {
   course: Course;
   actions: ReactNode;
+  initiallyExpanded?: boolean;
+  timetable?: TimetableLink;
 }) {
-  const [expanded, setExpanded] = useState(false);
+  const [expanded, setExpanded] = useState(initiallyExpanded);
   const detailId = `details-${course.id}`;
   return (
     <li>
@@ -71,16 +75,18 @@ function CourseRow({ course, actions }: {
           </Button>
         </div>
       </div>
-      <div id={detailId} hidden={!expanded}>{expanded && <CourseDetails course={course} />}</div>
+      <div id={detailId} hidden={!expanded}>{expanded && <CourseDetails course={course} timetable={timetable} />}</div>
     </li>
   );
 }
 
-function GeneralSection({ group, courses, plan, onChange }: {
+function GeneralSection({ group, courses, plan, onChange, focusedCourse, timetables }: {
   group: GeneralGroup;
   courses: Course[];
   plan: Plan;
   onChange: (plan: Plan) => void;
+  focusedCourse?: Course;
+  timetables: ReadonlyMap<string, TimetableLink>;
 }) {
   const english = group === "general-3";
   return (
@@ -91,7 +97,7 @@ function GeneralSection({ group, courses, plan, onChange }: {
       </CardHeader>
       <ul className="divide-y border-t">
         {courses.map((course) => (
-          <CourseRow key={course.id} course={course} actions={
+          <CourseRow key={course.id} course={course} initiallyExpanded={course === focusedCourse} timetable={timetables.get(course.id)} actions={
             Array.from({ length: preferenceCount(group) }, (_, rank) => {
               const selected = plan.preferences[group][rank] === course.id;
               const label = english ? "希望" : `第${rank + 1}希望`;
@@ -195,6 +201,20 @@ function SelectedCredits({ plan, onChange, status, retry, reload }: {
 
 export default function ElectivesPage() {
   const { plan, status, update, retry, reload } = useElectivePlan();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const academicLinks = useAcademicLinks();
+  const timetables = new Map<string, TimetableLink>();
+  for (const { academicYear, courseCode, termId, cohortId, courseId } of academicLinks?.destinations ?? []) {
+    if (!courseCode || !cohortId || (academicYear !== ELECTIVE_PLAN_YEAR && academicYear !== ELECTIVE_REFERENCE_YEAR)) continue;
+    const current = timetables.get(courseCode);
+    if (current && current.year >= academicYear) continue;
+    const params = new URLSearchParams({ courseCode, year: String(academicYear), term: termId, cohort: cohortId, course: courseId });
+    timetables.set(courseCode, { year: academicYear, href: `/timetable?${params}` });
+  }
+  const focusedCourse = COURSES.find((course) => course.id === searchParams.get("course_code"));
+  const initialTab = !focusedCourse || isGeneral(focusedCourse)
+    ? "general"
+    : focusedCourse.group === "open" ? "open" : "specialty";
 
   function electiveRows(courses: Course[]) {
     return courses.map((course) => {
@@ -231,7 +251,7 @@ export default function ElectivesPage() {
         </Button>
       );
       return (
-        <CourseRow key={course.id} course={course} actions={conflictMessage ? (
+        <CourseRow key={course.id} course={course} initiallyExpanded={course === focusedCourse} timetable={timetables.get(course.id)} actions={conflictMessage ? (
           <Tooltip>
             <TooltipTrigger asChild>{button}</TooltipTrigger>
             <TooltipContent>{conflictMessage}</TooltipContent>
@@ -242,7 +262,7 @@ export default function ElectivesPage() {
   }
 
   const [filters, setFilters] = useState(EMPTY_FILTERS);
-  const matchingCourses = COURSES.filter((course) => matchesFilters(course, filters));
+  const matchingCourses = focusedCourse ? [focusedCourse] : COURSES.filter((course) => matchesFilters(course, filters));
   const generalGroups = GROUPS.map((group) => ({
     group, courses: matchingCourses.filter((course) => course.group === group),
   })).filter(({ courses }) => courses.length > 0);
@@ -258,6 +278,30 @@ export default function ElectivesPage() {
   };
   const noResults = <p role="status" className="py-4 text-sm text-muted-foreground">条件に合う科目はありません。</p>;
   const { general, specialty, total } = summarizePlan(plan);
+  const generalContent = generalGroups.length > 0 ? (
+    <>
+      <p className="text-sm text-muted-foreground">各群から1科目のみ履修できます。</p>
+      {generalGroups.map(({ group, courses }) => (
+        <GeneralSection key={group} group={group} courses={courses} plan={plan} onChange={update} focusedCourse={focusedCourse} timetables={timetables} />
+      ))}
+    </>
+  ) : noResults;
+
+  function electiveContent(tab: "specialty" | "open") {
+    const visibleSections = sections[tab].filter(({ courses }) => courses.length > 0);
+    return visibleSections.length > 0 ? visibleSections.map(({ title, description, courses }) => (
+      <Card key={title} className="gap-3 pb-0">
+        <CardHeader>
+          <h3 className="font-semibold">{title}</h3>
+          {description && <CardDescription>{description}</CardDescription>}
+        </CardHeader>
+        <ul className="divide-y border-t">
+          <TooltipProvider>{electiveRows(courses)}</TooltipProvider>
+        </ul>
+      </Card>
+    )) : noResults;
+  }
+
   return (
     <div lang="ja" className="mx-auto max-w-6xl space-y-6 pb-8 sm:px-2">
       <header className="flex flex-wrap items-center justify-between gap-3 border-b pb-5">
@@ -288,47 +332,39 @@ export default function ElectivesPage() {
             </CardContent>
           </Card>
           <div className="grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_21rem]">
-            <Tabs defaultValue="general" className="gap-4">
-              <div className="flex flex-wrap items-center gap-2">
-                <TabsList aria-label="科目区分">
-                  <TabsTrigger value="general">一般選択</TabsTrigger>
-                  <TabsTrigger value="specialty">専門選択</TabsTrigger>
-                  <TabsTrigger value="open">他学科開放</TabsTrigger>
-                </TabsList>
-                <div className="flex items-center justify-between gap-2 max-sm:w-full sm:ml-auto">
-                  <CourseFilters filters={filters} onChange={setFilters} />
+            {focusedCourse ? (
+              <div className="space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Button variant="outline" onClick={() => setSearchParams((current) => {
+                    const next = new URLSearchParams(current);
+                    next.delete("course_code");
+                    return next;
+                  })}>すべての選択科目を表示</Button>
                   <Button asChild variant="ghost" className="lg:hidden"><a href="#selected-credits">選択した単位へ</a></Button>
                 </div>
+                {initialTab === "general" ? generalContent : electiveContent(initialTab)}
               </div>
-              <TabsContent value="general" className="space-y-4">
-                {generalGroups.length > 0 ? (
-                  <>
-                    <p className="text-sm text-muted-foreground">各群から1科目のみ履修できます。</p>
-                    {generalGroups.map(({ group, courses }) => (
-                      <GeneralSection key={group} group={group} courses={courses} plan={plan} onChange={update} />
-                    ))}
-                  </>
-                ) : noResults}
-              </TabsContent>
-              {(["specialty", "open"] as const).map((tab) => {
-                const visibleSections = sections[tab].filter(({ courses }) => courses.length > 0);
-                return (
+            ) : (
+              <Tabs defaultValue="general" className="gap-4">
+                <div className="flex flex-wrap items-center gap-2">
+                  <TabsList aria-label="科目区分">
+                    <TabsTrigger value="general">一般選択</TabsTrigger>
+                    <TabsTrigger value="specialty">専門選択</TabsTrigger>
+                    <TabsTrigger value="open">他学科開放</TabsTrigger>
+                  </TabsList>
+                  <div className="flex items-center justify-between gap-2 max-sm:w-full sm:ml-auto">
+                    <CourseFilters filters={filters} onChange={setFilters} />
+                    <Button asChild variant="ghost" className="lg:hidden"><a href="#selected-credits">選択した単位へ</a></Button>
+                  </div>
+                </div>
+                <TabsContent value="general" className="space-y-4">{generalContent}</TabsContent>
+                {(["specialty", "open"] as const).map((tab) => (
                   <TabsContent key={tab} value={tab} className="space-y-4">
-                    {visibleSections.length > 0 ? visibleSections.map(({ title, description, courses }) => (
-                      <Card key={title} className="gap-3 pb-0">
-                        <CardHeader>
-                          <h3 className="font-semibold">{title}</h3>
-                          {description && <CardDescription>{description}</CardDescription>}
-                        </CardHeader>
-                        <ul className="divide-y border-t">
-                          <TooltipProvider>{electiveRows(courses)}</TooltipProvider>
-                        </ul>
-                      </Card>
-                    )) : noResults}
+                    {electiveContent(tab)}
                   </TabsContent>
-                );
-              })}
-            </Tabs>
+                ))}
+              </Tabs>
+            )}
             <SelectedCredits plan={plan} onChange={update} status={status} retry={() => void retry()} reload={() => void reload()} />
           </div>
         </>

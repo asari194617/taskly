@@ -29,7 +29,7 @@ export default function AppShell({ requiresAuth }: { requiresAuth: boolean }) {
       const path = location.pathname;
       const returnPath = currentPathWithQueryAndHash();
       const isElectivePlanner = path === "/fifth-year-electives" || path === "/fifth-year-electives/";
-      const isProtected = isElectivePlanner || ["/home", "/tasks", "/settings", "/admin"].some(
+      const isProtected = isElectivePlanner || ["/home", "/tasks", "/timetable", "/settings", "/admin"].some(
         (p) => path === p || path.startsWith(p + "/")
       );
       if (!isProtected) {

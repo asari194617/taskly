@@ -151,16 +151,31 @@ export async function loadViewerRole() {
 export type TaskCursor = { cursor_deadline: string; cursor_id: string };
 export type TaskPage = { items: Task[]; nextCursor: TaskCursor | null };
 
-export async function searchTasks(
-  q: string,
-  signal?: AbortSignal,
-  cursor?: TaskCursor,
-  enrolledElectivesOnly?: boolean,
-): Promise<TaskPage> {
-  const variables = { q: q || undefined, ...cursor };
+type TaskListOptions = {
+  q?: string;
+  signal?: AbortSignal;
+  cursor?: TaskCursor;
+  enrolledElectivesOnly?: boolean;
+  subjectId?: number;
+  limit?: number;
+  upcomingOnly?: boolean;
+};
+
+export async function loadTasks(options: TaskListOptions = {}): Promise<TaskPage> {
+  const { q, signal, cursor, enrolledElectivesOnly, subjectId, limit, upcomingOnly } = options;
+  const variables = {
+    q: q || undefined,
+    ...cursor,
+    ...(subjectId === undefined ? {} : { subject_id: subjectId }),
+    ...(limit === undefined ? {} : { limit }),
+  };
+  const subjectVariable = subjectId === undefined ? "" : ",$subject_id:Int!";
+  const subjectArg = subjectId === undefined ? "" : ", subject_id:$subject_id";
+  const limitVariable = limit === undefined ? "" : ",$limit:Int!";
+  const upcomingArg = upcomingOnly ? ", upcoming_only:true" : "";
   const query = (fields: string, filter?: boolean) => gql<{ tasks: { items: Task[]; next_cursor: TaskCursor | null } }>(
-    `query($q:String,$cursor_deadline:String,$cursor_id:String${filter ? ",$enrolled_electives_only:Boolean!" : ""}){
-      tasks(limit:15, q:$q, cursor_deadline:$cursor_deadline, cursor_id:$cursor_id${filter ? ", enrolled_electives_only:$enrolled_electives_only" : ""}){
+    `query($q:String,$cursor_deadline:String,$cursor_id:String${subjectVariable}${limitVariable}${filter ? ",$enrolled_electives_only:Boolean!" : ""}){
+      tasks(limit:${limit === undefined ? "15" : "$limit"}, q:$q, cursor_deadline:$cursor_deadline, cursor_id:$cursor_id${subjectArg}${upcomingArg}${filter ? ", enrolled_electives_only:$enrolled_electives_only" : ""}){
         items{ ${fields} } next_cursor{ cursor_deadline cursor_id }
       }
     }`,
@@ -174,7 +189,7 @@ export async function searchTasks(
     const message = error instanceof Error ? error.message : "";
     // The Web build can reach users before the GraphQL schema is deployed.
     if (enrolledElectivesOnly && /Unknown argument "enrolled_electives_only"/i.test(message)) {
-      return searchTasks(q, signal, cursor);
+      return loadTasks({ ...options, enrolledElectivesOnly: false });
     }
     if (!/Cannot query field "(is_completion_disabled|is_completed|image_url|image_keys|image_urls)"/i.test(message)) throw error;
     const result = await query(
@@ -186,6 +201,16 @@ export async function searchTasks(
       nextCursor: result.tasks.next_cursor ?? null,
     };
   }
+}
+
+export function searchTasks(
+  q: string,
+  signal?: AbortSignal,
+  cursor?: TaskCursor,
+  enrolledElectivesOnly?: boolean,
+  subjectId?: number,
+): Promise<TaskPage> {
+  return loadTasks({ q, signal, cursor, enrolledElectivesOnly, subjectId });
 }
 
 export async function createTask(input: TaskInput) {

@@ -4,6 +4,7 @@ export const t = (lang: Lang) => ({
   common: {
     home: lang === "ja" ? "ホーム" : "Home",
     fifthYearElectives: lang === "ja" ? "5年次の選択科目" : "Fifth-year electives",
+    timetable: lang === "ja" ? "時間割" : "Timetable",
     settings: lang === "ja" ? "設定" : "Settings",
     admin: lang === "ja" ? "管理" : "Admin",
     guide: lang === "ja" ? "ガイド" : "Guide",
@@ -163,6 +164,8 @@ export const t = (lang: Lang) => ({
     completion: lang === "ja" ? "完了" : "Completed",
     subject: lang === "ja" ? "サブジェクト" : "Subject",
     subjectId: lang === "ja" ? "教科ID" : "Subject ID",
+    clearSubjectFilter: lang === "ja" ? "教科の絞り込みを解除" : "Clear subject filter",
+    subjectTimetable: (subject: string) => lang === "ja" ? `${subject}の時間割` : `Timetable for ${subject}`,
     deadline: lang === "ja" ? "期限" : "Deadline",
     noDeadline: lang === "ja" ? "期限なし" : "No deadline",
     description: lang === "ja" ? "説明" : "Description",

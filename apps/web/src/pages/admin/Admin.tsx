@@ -7,6 +7,11 @@ const sections = [
     description: "タイプごとの完了マークの初期値",
   },
   { href: "/admin/subject", title: "教科", description: "教科の追加、編集、有効期限の管理" },
+  {
+    href: "/admin/timetable",
+    title: "授業時間割",
+    description: "学期ごとの時間割、授業変更、年間行事の管理",
+  },
   { href: "/admin/reports", title: "通報", description: "ユーザーから届いた通報の確認" },
   {
     href: "/admin/moderation",

@@ -1,4 +1,4 @@
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import * as React from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -7,6 +7,7 @@ import {
   type CompletionFilter,
 } from "@/features/tasks/list-model";
 import { useTaskSearch } from "@/features/tasks/useTaskSearch";
+import { useAcademicLinks } from "@/features/academic-links";
 import { useTaskCompletion } from "@/features/tasks/useTaskCompletion";
 import { useTaskActions } from "@/features/tasks/useTaskActions";
 import { TaskFormFields } from "@/features/tasks/TaskFormFields";
@@ -34,7 +35,7 @@ import {
 } from "@/components/ui/dialog";
 import { useMediaQuery } from "@/react/hooks/useMediaQuery";
 import { toast } from "@/hooks/use-toast";
-import { AlertCircle, FileText, Plus, Search } from "lucide-react";
+import { AlertCircle, FileText, Plus, Search, X } from "lucide-react";
 import {
   InputGroup,
   InputGroupAddon,
@@ -53,7 +54,12 @@ function startOfDay(d: Date): Date {
 
 export default function TasksList() {
   const navigate = useNavigate();
-  const { dict } = useLang();
+  const { dict, lang } = useLang();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const subjectParam = searchParams.get("subject_id") ?? "";
+  const subjectId = /^[1-9]\d*$/.test(subjectParam) && Number(subjectParam) <= 2147483647
+    ? Number(subjectParam) : undefined;
+  const academicLinks = useAcademicLinks();
   const [enrolledElectivesOnly, setEnrolledElectivesOnly] = React.useState(true);
 
   const formatHeadingForDate = React.useCallback(
@@ -86,7 +92,7 @@ export default function TasksList() {
     setQInput,
     submitSearch,
     loadMore,
-  } = useTaskSearch(dict.tasks.loadFailed, enrolledElectivesOnly);
+  } = useTaskSearch(dict.tasks.loadFailed, subjectId === undefined && enrolledElectivesOnly, subjectId);
   const [isAdmin, setIsAdmin] = React.useState(false);
   const [isManager, setIsManager] = React.useState(false);
   const [completedFilter, setCompletedFilter] =
@@ -132,6 +138,9 @@ export default function TasksList() {
     submitReport,
   } = useTaskActions(items, setItems);
   const [subjects, setSubjects] = React.useState<Subject[]>([]);
+  const selectedSubject = subjects.find((subject) => subject.id === subjectId);
+  const subjectTitle = (lang === "en" ? selectedSubject?.name_en : null)
+    || selectedSubject?.name_ja || `${dict.tasks.subjectId} ${subjectId}`;
   const isDesktop = useMediaQuery("(min-width: 768px)");
   const openCreate = React.useCallback(() => {
     if (window.matchMedia("(min-width: 768px)").matches) setCreateOpen(true);
@@ -153,8 +162,8 @@ export default function TasksList() {
   }, [dict.tasks.loadFailed]);
 
   const shownItems = React.useMemo(
-    () => visibleTasks(items ?? [], q, completedFilter),
-    [items, q, completedFilter],
+    () => visibleTasks(items ?? [], q, completedFilter, undefined, subjectId),
+    [items, q, completedFilter, subjectId],
   );
   const rows = React.useMemo(
     () => taskRows(shownItems, formatHeadingForDate, dict.tasks.noDeadline),
@@ -350,16 +359,33 @@ export default function TasksList() {
               </Button>
             );
           })}
-          <Button
-            type="button"
-            size="sm"
-            className="min-h-9"
-            variant={enrolledElectivesOnly ? "default" : "secondary"}
-            aria-pressed={enrolledElectivesOnly}
-            onClick={() => setEnrolledElectivesOnly((current) => !current)}
-          >
-            {dict.tasks.enrolledElectivesOnly}
-          </Button>
+          {subjectId === undefined ? (
+            <Button
+              type="button"
+              size="sm"
+              className="min-h-9"
+              variant={enrolledElectivesOnly ? "default" : "secondary"}
+              aria-pressed={enrolledElectivesOnly}
+              onClick={() => setEnrolledElectivesOnly((current) => !current)}
+            >
+              {dict.tasks.enrolledElectivesOnly}
+            </Button>
+          ) : (
+            <Button
+              type="button"
+              size="sm"
+              className="min-h-9"
+              variant="secondary"
+              aria-label={`${subjectTitle} · ${dict.tasks.clearSubjectFilter}`}
+              onClick={() => setSearchParams((current) => {
+                const next = new URLSearchParams(current);
+                next.delete("subject_id");
+                return next;
+              })}
+            >
+              {subjectTitle} <X aria-hidden="true" />
+            </Button>
+          )}
         </div>
       </div>
 
@@ -491,6 +517,7 @@ export default function TasksList() {
                   isEditing={isEditing}
                   canManage={isAdmin || isManager}
                   subjects={subjects}
+                  hasTimetable={academicLinks?.subjects.includes(t.subject_id)}
                   editValues={editValues}
                   editSetters={editSetters}
                   toggleWithPending={toggleWithPending}

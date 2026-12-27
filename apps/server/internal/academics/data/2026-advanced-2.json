@@ -1,0 +1,1700 @@
+{
+  "id": "2026-advanced-2",
+  "academicYear": 2026,
+  "name": "専攻科 第2学期",
+  "startsOn": "2026-06-09",
+  "endsOn": "2026-09-24",
+  "cohorts": [
+    {
+      "id": "em1",
+      "name": "電子機械システム工学専攻 1年"
+    },
+    {
+      "id": "em2",
+      "name": "電子機械システム工学専攻 2年"
+    },
+    {
+      "id": "as1",
+      "name": "物質工学専攻 1年"
+    },
+    {
+      "id": "as2",
+      "name": "物質工学専攻 2年"
+    },
+    {
+      "id": "ac1",
+      "name": "環境都市工学専攻 1年"
+    },
+    {
+      "id": "ac2",
+      "name": "環境都市工学専攻 2年"
+    }
+  ],
+  "courses": [
+    {
+      "id": "course-em1-28901b9f4308",
+      "name": "固体力学概論",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "佐々木"
+      ],
+      "courseCode": "21-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/21/0007",
+      "elective": true
+    },
+    {
+      "id": "course-em1-5762bc1c5534",
+      "name": "生産システム工学",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "外山"
+      ],
+      "courseCode": "25-0010",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0010",
+      "elective": false
+    },
+    {
+      "id": "course-em1-5cc90e018a5a",
+      "name": "信号理論",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "矢野",
+        "和久井",
+        "内田"
+      ],
+      "courseCode": "21-0005",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/21/0005",
+      "elective": true
+    },
+    {
+      "id": "course-em1-8b90f583feb7",
+      "name": "科学哲学",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "鈴木（覚）"
+      ],
+      "courseCode": "24-0002",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0002",
+      "elective": false
+    },
+    {
+      "id": "course-em1-3cae820a50dc",
+      "name": "環境エネルギー工学",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "平井",
+        "工藤"
+      ],
+      "courseCode": "25-0012",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0012",
+      "elective": false
+    },
+    {
+      "id": "course-em1-51a629a1f380",
+      "name": "電子機械システム工学特別研究Ⅰ",
+      "cohortIds": [
+        "em1"
+      ],
+      "courseCode": "21-0002",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/21/0002",
+      "elective": false
+    },
+    {
+      "id": "course-em1-d93b4a39168a",
+      "name": "応用解析",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "冨樫"
+      ],
+      "courseCode": "25-0005",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0005",
+      "elective": true
+    },
+    {
+      "id": "course-em1-ed0bc0ad404b",
+      "name": "知的財産権概論",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "吉井"
+      ],
+      "courseCode": "25-0009",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0009",
+      "elective": true
+    },
+    {
+      "id": "course-em1-bcccd1c78152",
+      "name": "地域産業と技術",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "田中（聡）",
+        "陽田"
+      ],
+      "courseCode": "24-0006",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0006",
+      "elective": false
+    },
+    {
+      "id": "course-em1-218fa9b443e4",
+      "name": "量子物理",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "佐藤(秀)"
+      ],
+      "courseCode": "25-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0007",
+      "elective": true
+    },
+    {
+      "id": "course-em1-e60dd50149e7",
+      "name": "電子機械システム工学特別実験",
+      "cohortIds": [
+        "em1"
+      ],
+      "instructors": [
+        "矢野",
+        "外山",
+        "酒井",
+        "内田",
+        "荒川"
+      ],
+      "courseCode": "21-0010",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/21/0010",
+      "elective": false
+    },
+    {
+      "id": "course-em2-7172d2bd1390",
+      "name": "実用英語",
+      "cohortIds": [
+        "em2"
+      ],
+      "instructors": [
+        "土田"
+      ],
+      "courseCode": "24-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0007",
+      "elective": true
+    },
+    {
+      "id": "course-em2-ea0e05381fff",
+      "name": "専攻科ゼミナール",
+      "cohortIds": [
+        "em2"
+      ],
+      "courseCode": "21-0012",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/21/0012",
+      "elective": false
+    },
+    {
+      "id": "course-em2-205583427058",
+      "name": "生命科学",
+      "cohortIds": [
+        "em2"
+      ],
+      "instructors": [
+        "河本"
+      ],
+      "courseCode": "25-0017",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0017",
+      "elective": true
+    },
+    {
+      "id": "course-em2-1622310a9c4e",
+      "name": "電子機械システム工学特別研究Ⅱ",
+      "cohortIds": [
+        "em2"
+      ],
+      "courseCode": "21-0011",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/21/0011",
+      "elective": false
+    },
+    {
+      "id": "course-em2-d09bda935637",
+      "name": "マイクロテクノロジー",
+      "cohortIds": [
+        "em2"
+      ],
+      "instructors": [
+        "井山",
+        "金子"
+      ],
+      "courseCode": "21-0019",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/21/0019",
+      "elective": true
+    },
+    {
+      "id": "course-as1-9c1fab6dc279",
+      "name": "遺伝子工学",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "赤澤"
+      ],
+      "courseCode": "22-0005",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/22/0005",
+      "elective": true
+    },
+    {
+      "id": "course-as1-5762bc1c5534",
+      "name": "生産システム工学",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "外山"
+      ],
+      "courseCode": "25-0010",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0010",
+      "elective": false
+    },
+    {
+      "id": "course-as1-8b90f583feb7",
+      "name": "科学哲学",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "鈴木（覚）"
+      ],
+      "courseCode": "24-0002",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0002",
+      "elective": false
+    },
+    {
+      "id": "course-as1-3cae820a50dc",
+      "name": "環境エネルギー工学",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "平井",
+        "工藤"
+      ],
+      "courseCode": "25-0012",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0012",
+      "elective": false
+    },
+    {
+      "id": "course-as1-64f4cfe98d8b",
+      "name": "物質工学特別研究Ⅰ",
+      "cohortIds": [
+        "as1"
+      ],
+      "courseCode": "22-0001",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/22/0001",
+      "elective": false
+    },
+    {
+      "id": "course-as1-d93b4a39168a",
+      "name": "応用解析",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "冨樫"
+      ],
+      "courseCode": "25-0005",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0005",
+      "elective": true
+    },
+    {
+      "id": "course-as1-ed0bc0ad404b",
+      "name": "知的財産権概論",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "吉井"
+      ],
+      "courseCode": "25-0009",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0009",
+      "elective": true
+    },
+    {
+      "id": "course-as1-bcccd1c78152",
+      "name": "地域産業と技術",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "田中（聡）",
+        "陽田"
+      ],
+      "courseCode": "24-0006",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0006",
+      "elective": false
+    },
+    {
+      "id": "course-as1-218fa9b443e4",
+      "name": "量子物理",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "佐藤(秀)"
+      ],
+      "courseCode": "25-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0007",
+      "elective": true
+    },
+    {
+      "id": "course-as1-1776d5b9857a",
+      "name": "物質工学特別実験",
+      "cohortIds": [
+        "as1"
+      ],
+      "instructors": [
+        "物質全",
+        "外山",
+        "酒井",
+        "内田",
+        "荒川"
+      ],
+      "courseCode": "22-0004",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/22/0004",
+      "elective": false
+    },
+    {
+      "id": "course-as2-fb471287f964",
+      "name": "溶液化学",
+      "cohortIds": [
+        "as2"
+      ],
+      "instructors": [
+        "奥村"
+      ],
+      "courseCode": "22-0016",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/22/0016",
+      "elective": true
+    },
+    {
+      "id": "course-as2-7172d2bd1390",
+      "name": "実用英語",
+      "cohortIds": [
+        "as2"
+      ],
+      "instructors": [
+        "土田"
+      ],
+      "courseCode": "24-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0007",
+      "elective": true
+    },
+    {
+      "id": "course-as2-ea0e05381fff",
+      "name": "専攻科ゼミナール",
+      "cohortIds": [
+        "as2"
+      ],
+      "courseCode": "22-0008",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/22/0008",
+      "elective": false
+    },
+    {
+      "id": "course-as2-205583427058",
+      "name": "生命科学",
+      "cohortIds": [
+        "as2"
+      ],
+      "instructors": [
+        "河本"
+      ],
+      "courseCode": "25-0017",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0017",
+      "elective": true
+    },
+    {
+      "id": "course-as2-fafc05a7ee64",
+      "name": "物質工学特別研究Ⅱ",
+      "cohortIds": [
+        "as2"
+      ],
+      "courseCode": "22-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/22/0007",
+      "elective": false
+    },
+    {
+      "id": "course-as2-1a00df72a196",
+      "name": "環境資源工学",
+      "cohortIds": [
+        "as2"
+      ],
+      "instructors": [
+        "田中(一)"
+      ],
+      "courseCode": "22-0015",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/22/0015",
+      "elective": true
+    },
+    {
+      "id": "course-ac1-9a556c99d92c",
+      "name": "環境都市計画",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "小澤"
+      ],
+      "courseCode": "23-0006",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0006",
+      "elective": true
+    },
+    {
+      "id": "course-ac1-5762bc1c5534",
+      "name": "生産システム工学",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "外山"
+      ],
+      "courseCode": "25-0010",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0010",
+      "elective": false
+    },
+    {
+      "id": "course-ac1-f11689aa133f",
+      "name": "応用交通工学",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "岩渕 他"
+      ],
+      "courseCode": "23-0005",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0005",
+      "elective": true
+    },
+    {
+      "id": "course-ac1-8b90f583feb7",
+      "name": "科学哲学",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "鈴木（覚）"
+      ],
+      "courseCode": "24-0002",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0002",
+      "elective": false
+    },
+    {
+      "id": "course-ac1-3cae820a50dc",
+      "name": "環境エネルギー工学",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "平井",
+        "工藤"
+      ],
+      "courseCode": "25-0012",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0012",
+      "elective": false
+    },
+    {
+      "id": "course-ac1-9b3c8b9f3496",
+      "name": "環境都市工学特別研究Ⅰ",
+      "cohortIds": [
+        "ac1"
+      ],
+      "courseCode": "23-0001",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0001",
+      "elective": false
+    },
+    {
+      "id": "course-ac1-d93b4a39168a",
+      "name": "応用解析",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "冨樫"
+      ],
+      "courseCode": "25-0005",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0005",
+      "elective": true
+    },
+    {
+      "id": "course-ac1-ed0bc0ad404b",
+      "name": "知的財産権概論",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "吉井"
+      ],
+      "courseCode": "25-0009",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0009",
+      "elective": true
+    },
+    {
+      "id": "course-ac1-bcccd1c78152",
+      "name": "地域産業と技術",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "田中（聡）",
+        "陽田"
+      ],
+      "courseCode": "24-0006",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0006",
+      "elective": false
+    },
+    {
+      "id": "course-ac1-218fa9b443e4",
+      "name": "量子物理",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "佐藤(秀)"
+      ],
+      "courseCode": "25-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0007",
+      "elective": true
+    },
+    {
+      "id": "course-ac1-4c64a08751a4",
+      "name": "環境都市工学特別実験",
+      "cohortIds": [
+        "ac1"
+      ],
+      "instructors": [
+        "小澤",
+        "飯田",
+        "外山",
+        "酒井",
+        "内田",
+        "荒川"
+      ],
+      "courseCode": "23-0002",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0002",
+      "elective": false
+    },
+    {
+      "id": "course-ac2-7172d2bd1390",
+      "name": "実用英語",
+      "cohortIds": [
+        "ac2"
+      ],
+      "instructors": [
+        "土田"
+      ],
+      "courseCode": "24-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/24/0007",
+      "elective": true
+    },
+    {
+      "id": "course-ac2-ea0e05381fff",
+      "name": "専攻科ゼミナール",
+      "cohortIds": [
+        "ac2"
+      ],
+      "courseCode": "23-0013",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0013",
+      "elective": false
+    },
+    {
+      "id": "course-ac2-205583427058",
+      "name": "生命科学",
+      "cohortIds": [
+        "ac2"
+      ],
+      "instructors": [
+        "河本"
+      ],
+      "courseCode": "25-0017",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0017",
+      "elective": true
+    },
+    {
+      "id": "course-ac2-4a24afea46ea",
+      "name": "環境都市工学特別研究Ⅱ",
+      "cohortIds": [
+        "ac2"
+      ],
+      "courseCode": "23-0009",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0009",
+      "elective": false
+    },
+    {
+      "id": "course-ac2-21a46e7fb106",
+      "name": "環境資源循環工学",
+      "cohortIds": [
+        "ac2"
+      ],
+      "instructors": [
+        "田中(一)"
+      ],
+      "courseCode": "23-0011",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0011",
+      "elective": true
+    },
+    {
+      "id": "syllaget-23-0007",
+      "name": "鋼構造学",
+      "cohortIds": [
+        "ac1"
+      ],
+      "courseCode": "23-0007",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0007",
+      "elective": true
+    },
+    {
+      "id": "syllaget-23-0012",
+      "name": "環境微生物工学",
+      "cohortIds": [
+        "ac2"
+      ],
+      "courseCode": "23-0012",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/23/0012",
+      "elective": true
+    },
+    {
+      "id": "syllaget-25-0003",
+      "name": "学外実習Ⅰ",
+      "cohortIds": [
+        "ac1",
+        "as1",
+        "em1"
+      ],
+      "courseCode": "25-0003",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0003",
+      "elective": true
+    },
+    {
+      "id": "syllaget-25-0015",
+      "name": "プログラム研究特別セミナーⅠ",
+      "cohortIds": [
+        "ac1",
+        "as1",
+        "em1"
+      ],
+      "courseCode": "25-0015",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0015",
+      "elective": true
+    },
+    {
+      "id": "syllaget-25-0016",
+      "name": "学外実習Ⅱ",
+      "cohortIds": [
+        "ac2",
+        "as2",
+        "em2"
+      ],
+      "courseCode": "25-0016",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0016",
+      "elective": true
+    },
+    {
+      "id": "syllaget-25-0018",
+      "name": "プログラム研究特別セミナーⅡ",
+      "cohortIds": [
+        "ac2",
+        "as2",
+        "em2"
+      ],
+      "courseCode": "25-0018",
+      "syllabusUrl": "https://syllaget.crystaworld.dev/schools/16/2026/25/0018",
+      "elective": true
+    }
+  ],
+  "lessons": [
+    {
+      "id": "em1-1-1-4-28901b9f4308",
+      "cohortId": "em1",
+      "courseId": "course-em1-28901b9f4308",
+      "weekday": 1,
+      "period": "1–4",
+      "startsAt": "08:40",
+      "endsAt": "12:00",
+      "room": "612"
+    },
+    {
+      "id": "em1-1-5-6-5762bc1c5534",
+      "cohortId": "em1",
+      "courseId": "course-em1-5762bc1c5534",
+      "weekday": 1,
+      "period": "5–6",
+      "startsAt": "12:50",
+      "endsAt": "14:20",
+      "room": "420"
+    },
+    {
+      "id": "em1-1-7-8-5cc90e018a5a",
+      "cohortId": "em1",
+      "courseId": "course-em1-5cc90e018a5a",
+      "weekday": 1,
+      "period": "7–8",
+      "startsAt": "14:30",
+      "endsAt": "16:00",
+      "room": "611"
+    },
+    {
+      "id": "em1-2-1-2-8b90f583feb7",
+      "cohortId": "em1",
+      "courseId": "course-em1-8b90f583feb7",
+      "weekday": 2,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "440"
+    },
+    {
+      "id": "em1-2-3-4-3cae820a50dc",
+      "cohortId": "em1",
+      "courseId": "course-em1-3cae820a50dc",
+      "weekday": 2,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "2末"
+    },
+    {
+      "id": "em1-2-5-8-51a629a1f380",
+      "cohortId": "em1",
+      "courseId": "course-em1-51a629a1f380",
+      "weekday": 2,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "em1-3-1-2-d93b4a39168a",
+      "cohortId": "em1",
+      "courseId": "course-em1-d93b4a39168a",
+      "weekday": 3,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "611"
+    },
+    {
+      "id": "em1-3-3-4-ed0bc0ad404b",
+      "cohortId": "em1",
+      "courseId": "course-em1-ed0bc0ad404b",
+      "weekday": 3,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "em1-4-1-2-bcccd1c78152",
+      "cohortId": "em1",
+      "courseId": "course-em1-bcccd1c78152",
+      "weekday": 4,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "440"
+    },
+    {
+      "id": "em1-4-3-4-5cc90e018a5a",
+      "cohortId": "em1",
+      "courseId": "course-em1-5cc90e018a5a",
+      "weekday": 4,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "611"
+    },
+    {
+      "id": "em1-4-5-6-218fa9b443e4",
+      "cohortId": "em1",
+      "courseId": "course-em1-218fa9b443e4",
+      "weekday": 4,
+      "period": "5–6",
+      "startsAt": "12:50",
+      "endsAt": "14:20",
+      "room": "1末"
+    },
+    {
+      "id": "em1-4-7-8-51a629a1f380",
+      "cohortId": "em1",
+      "courseId": "course-em1-51a629a1f380",
+      "weekday": 4,
+      "period": "7–8",
+      "startsAt": "14:30",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "em1-5-1-3-e60dd50149e7",
+      "cohortId": "em1",
+      "courseId": "course-em1-e60dd50149e7",
+      "weekday": 5,
+      "period": "1–3",
+      "startsAt": "08:40",
+      "endsAt": "11:20"
+    },
+    {
+      "id": "em1-5-5-7-e60dd50149e7",
+      "cohortId": "em1",
+      "courseId": "course-em1-e60dd50149e7",
+      "weekday": 5,
+      "period": "5–7",
+      "startsAt": "12:50",
+      "endsAt": "15:20"
+    },
+    {
+      "id": "em2-1-3-4-7172d2bd1390",
+      "cohortId": "em2",
+      "courseId": "course-em2-7172d2bd1390",
+      "weekday": 1,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "em2-1-5-8-ea0e05381fff",
+      "cohortId": "em2",
+      "courseId": "course-em2-ea0e05381fff",
+      "weekday": 1,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "em2-2-1-2-205583427058",
+      "cohortId": "em2",
+      "courseId": "course-em2-205583427058",
+      "weekday": 2,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "430"
+    },
+    {
+      "id": "em2-2-3-4-7172d2bd1390",
+      "cohortId": "em2",
+      "courseId": "course-em2-7172d2bd1390",
+      "weekday": 2,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "em2-2-5-8-1622310a9c4e",
+      "cohortId": "em2",
+      "courseId": "course-em2-1622310a9c4e",
+      "weekday": 2,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "em2-3-1-2-205583427058",
+      "cohortId": "em2",
+      "courseId": "course-em2-205583427058",
+      "weekday": 3,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "430"
+    },
+    {
+      "id": "em2-4-1-4-1622310a9c4e",
+      "cohortId": "em2",
+      "courseId": "course-em2-1622310a9c4e",
+      "weekday": 4,
+      "period": "1–4",
+      "startsAt": "08:40",
+      "endsAt": "12:00"
+    },
+    {
+      "id": "em2-4-5-8-ea0e05381fff",
+      "cohortId": "em2",
+      "courseId": "course-em2-ea0e05381fff",
+      "weekday": 4,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "em2-5-1-4-d09bda935637",
+      "cohortId": "em2",
+      "courseId": "course-em2-d09bda935637",
+      "weekday": 5,
+      "period": "1–4",
+      "startsAt": "08:40",
+      "endsAt": "12:00",
+      "room": "613"
+    },
+    {
+      "id": "em2-5-5-8-1622310a9c4e",
+      "cohortId": "em2",
+      "courseId": "course-em2-1622310a9c4e",
+      "weekday": 5,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "as1-1-3-4-9c1fab6dc279",
+      "cohortId": "as1",
+      "courseId": "course-as1-9c1fab6dc279",
+      "weekday": 1,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "430"
+    },
+    {
+      "id": "as1-1-5-6-5762bc1c5534",
+      "cohortId": "as1",
+      "courseId": "course-as1-5762bc1c5534",
+      "weekday": 1,
+      "period": "5–6",
+      "startsAt": "12:50",
+      "endsAt": "14:20",
+      "room": "420"
+    },
+    {
+      "id": "as1-2-1-2-8b90f583feb7",
+      "cohortId": "as1",
+      "courseId": "course-as1-8b90f583feb7",
+      "weekday": 2,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "440"
+    },
+    {
+      "id": "as1-2-3-4-3cae820a50dc",
+      "cohortId": "as1",
+      "courseId": "course-as1-3cae820a50dc",
+      "weekday": 2,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "2末"
+    },
+    {
+      "id": "as1-2-5-8-64f4cfe98d8b",
+      "cohortId": "as1",
+      "courseId": "course-as1-64f4cfe98d8b",
+      "weekday": 2,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "as1-3-1-2-d93b4a39168a",
+      "cohortId": "as1",
+      "courseId": "course-as1-d93b4a39168a",
+      "weekday": 3,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "611"
+    },
+    {
+      "id": "as1-3-3-4-ed0bc0ad404b",
+      "cohortId": "as1",
+      "courseId": "course-as1-ed0bc0ad404b",
+      "weekday": 3,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "as1-4-1-2-bcccd1c78152",
+      "cohortId": "as1",
+      "courseId": "course-as1-bcccd1c78152",
+      "weekday": 4,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "440"
+    },
+    {
+      "id": "as1-4-3-4-9c1fab6dc279",
+      "cohortId": "as1",
+      "courseId": "course-as1-9c1fab6dc279",
+      "weekday": 4,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "430"
+    },
+    {
+      "id": "as1-4-5-6-218fa9b443e4",
+      "cohortId": "as1",
+      "courseId": "course-as1-218fa9b443e4",
+      "weekday": 4,
+      "period": "5–6",
+      "startsAt": "12:50",
+      "endsAt": "14:20",
+      "room": "1末"
+    },
+    {
+      "id": "as1-4-7-8-64f4cfe98d8b",
+      "cohortId": "as1",
+      "courseId": "course-as1-64f4cfe98d8b",
+      "weekday": 4,
+      "period": "7–8",
+      "startsAt": "14:30",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "as1-5-1-3-1776d5b9857a",
+      "cohortId": "as1",
+      "courseId": "course-as1-1776d5b9857a",
+      "weekday": 5,
+      "period": "1–3",
+      "startsAt": "08:40",
+      "endsAt": "11:20"
+    },
+    {
+      "id": "as1-5-5-7-1776d5b9857a",
+      "cohortId": "as1",
+      "courseId": "course-as1-1776d5b9857a",
+      "weekday": 5,
+      "period": "5–7",
+      "startsAt": "12:50",
+      "endsAt": "15:20"
+    },
+    {
+      "id": "as2-1-1-2-fb471287f964",
+      "cohortId": "as2",
+      "courseId": "course-as2-fb471287f964",
+      "weekday": 1,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "613"
+    },
+    {
+      "id": "as2-1-3-4-7172d2bd1390",
+      "cohortId": "as2",
+      "courseId": "course-as2-7172d2bd1390",
+      "weekday": 1,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "as2-1-5-8-ea0e05381fff",
+      "cohortId": "as2",
+      "courseId": "course-as2-ea0e05381fff",
+      "weekday": 1,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "as2-2-1-2-205583427058",
+      "cohortId": "as2",
+      "courseId": "course-as2-205583427058",
+      "weekday": 2,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "430"
+    },
+    {
+      "id": "as2-2-3-4-7172d2bd1390",
+      "cohortId": "as2",
+      "courseId": "course-as2-7172d2bd1390",
+      "weekday": 2,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "as2-2-5-8-fafc05a7ee64",
+      "cohortId": "as2",
+      "courseId": "course-as2-fafc05a7ee64",
+      "weekday": 2,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "as2-3-1-2-205583427058",
+      "cohortId": "as2",
+      "courseId": "course-as2-205583427058",
+      "weekday": 3,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "430"
+    },
+    {
+      "id": "as2-3-5-8-ea0e05381fff",
+      "cohortId": "as2",
+      "courseId": "course-as2-ea0e05381fff",
+      "weekday": 3,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "as2-4-1-2-fb471287f964",
+      "cohortId": "as2",
+      "courseId": "course-as2-fb471287f964",
+      "weekday": 4,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "613"
+    },
+    {
+      "id": "as2-4-3-4-1a00df72a196",
+      "cohortId": "as2",
+      "courseId": "course-as2-1a00df72a196",
+      "weekday": 4,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "420"
+    },
+    {
+      "id": "as2-4-5-8-fafc05a7ee64",
+      "cohortId": "as2",
+      "courseId": "course-as2-fafc05a7ee64",
+      "weekday": 4,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "as2-5-1-2-1a00df72a196",
+      "cohortId": "as2",
+      "courseId": "course-as2-1a00df72a196",
+      "weekday": 5,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "420"
+    },
+    {
+      "id": "as2-5-5-8-fafc05a7ee64",
+      "cohortId": "as2",
+      "courseId": "course-as2-fafc05a7ee64",
+      "weekday": 5,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "ac1-1-3-4-9a556c99d92c",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-9a556c99d92c",
+      "weekday": 1,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "環境ゼミ室"
+    },
+    {
+      "id": "ac1-1-5-6-5762bc1c5534",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-5762bc1c5534",
+      "weekday": 1,
+      "period": "5–6",
+      "startsAt": "12:50",
+      "endsAt": "14:20",
+      "room": "420"
+    },
+    {
+      "id": "ac1-1-7-8-f11689aa133f",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-f11689aa133f",
+      "weekday": 1,
+      "period": "7–8",
+      "startsAt": "14:30",
+      "endsAt": "16:00",
+      "room": "613"
+    },
+    {
+      "id": "ac1-2-1-2-8b90f583feb7",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-8b90f583feb7",
+      "weekday": 2,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "440"
+    },
+    {
+      "id": "ac1-2-3-4-3cae820a50dc",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-3cae820a50dc",
+      "weekday": 2,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "2末"
+    },
+    {
+      "id": "ac1-2-5-8-9b3c8b9f3496",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-9b3c8b9f3496",
+      "weekday": 2,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "ac1-3-1-2-d93b4a39168a",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-d93b4a39168a",
+      "weekday": 3,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "611"
+    },
+    {
+      "id": "ac1-3-3-4-ed0bc0ad404b",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-ed0bc0ad404b",
+      "weekday": 3,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "ac1-3-7-8-9b3c8b9f3496",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-9b3c8b9f3496",
+      "weekday": 3,
+      "period": "7–8",
+      "startsAt": "14:30",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "ac1-4-1-2-bcccd1c78152",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-bcccd1c78152",
+      "weekday": 4,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "440"
+    },
+    {
+      "id": "ac1-4-3-4-9a556c99d92c",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-9a556c99d92c",
+      "weekday": 4,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "環境ゼミ室"
+    },
+    {
+      "id": "ac1-4-5-6-218fa9b443e4",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-218fa9b443e4",
+      "weekday": 4,
+      "period": "5–6",
+      "startsAt": "12:50",
+      "endsAt": "14:20",
+      "room": "1末"
+    },
+    {
+      "id": "ac1-4-7-8-f11689aa133f",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-f11689aa133f",
+      "weekday": 4,
+      "period": "7–8",
+      "startsAt": "14:30",
+      "endsAt": "16:00",
+      "room": "613"
+    },
+    {
+      "id": "ac1-5-1-3-4c64a08751a4",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-4c64a08751a4",
+      "weekday": 5,
+      "period": "1–3",
+      "startsAt": "08:40",
+      "endsAt": "11:20",
+      "room": "環境ゼミ室"
+    },
+    {
+      "id": "ac1-5-5-7-4c64a08751a4",
+      "cohortId": "ac1",
+      "courseId": "course-ac1-4c64a08751a4",
+      "weekday": 5,
+      "period": "5–7",
+      "startsAt": "12:50",
+      "endsAt": "15:20"
+    },
+    {
+      "id": "ac2-1-3-4-7172d2bd1390",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-7172d2bd1390",
+      "weekday": 1,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "ac2-1-5-8-ea0e05381fff",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-ea0e05381fff",
+      "weekday": 1,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "ac2-2-1-2-205583427058",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-205583427058",
+      "weekday": 2,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "430"
+    },
+    {
+      "id": "ac2-2-3-4-7172d2bd1390",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-7172d2bd1390",
+      "weekday": 2,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "440"
+    },
+    {
+      "id": "ac2-2-5-8-4a24afea46ea",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-4a24afea46ea",
+      "weekday": 2,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "ac2-3-1-2-205583427058",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-205583427058",
+      "weekday": 3,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "430"
+    },
+    {
+      "id": "ac2-3-5-8-ea0e05381fff",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-ea0e05381fff",
+      "weekday": 3,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "ac2-4-3-4-21a46e7fb106",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-21a46e7fb106",
+      "weekday": 4,
+      "period": "3–4",
+      "startsAt": "10:30",
+      "endsAt": "12:00",
+      "room": "420"
+    },
+    {
+      "id": "ac2-4-5-8-4a24afea46ea",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-4a24afea46ea",
+      "weekday": 4,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    },
+    {
+      "id": "ac2-5-1-2-21a46e7fb106",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-21a46e7fb106",
+      "weekday": 5,
+      "period": "1–2",
+      "startsAt": "08:40",
+      "endsAt": "10:10",
+      "room": "420"
+    },
+    {
+      "id": "ac2-5-5-8-4a24afea46ea",
+      "cohortId": "ac2",
+      "courseId": "course-ac2-4a24afea46ea",
+      "weekday": 5,
+      "period": "5–8",
+      "startsAt": "12:50",
+      "endsAt": "16:00"
+    }
+  ],
+  "events": [],
+  "dayRules": [
+    {
+      "date": "2026-07-20",
+      "weekday": 0,
+      "reason": "海の日"
+    },
+    {
+      "date": "2026-07-21",
+      "weekday": 1,
+      "reason": "月曜授業"
+    },
+    {
+      "date": "2026-07-29",
+      "weekday": 0,
+      "reason": "前期末試験"
+    },
+    {
+      "date": "2026-07-30",
+      "weekday": 2,
+      "reason": "専攻科火曜授業"
+    },
+    {
+      "date": "2026-07-31",
+      "weekday": 0,
+      "reason": "前期末試験"
+    },
+    {
+      "date": "2026-08-03",
+      "weekday": 0,
+      "reason": "臨時休業日"
+    },
+    {
+      "date": "2026-08-04",
+      "weekday": 4,
+      "reason": "専攻科木曜授業"
+    },
+    {
+      "date": "2026-08-05",
+      "weekday": 1,
+      "reason": "専攻科月曜授業"
+    },
+    {
+      "date": "2026-08-06",
+      "weekday": 0,
+      "reason": "試験返却日（短縮授業）"
+    },
+    {
+      "date": "2026-08-07",
+      "weekday": 0,
+      "reason": "試験返却日（短縮授業）"
+    },
+    {
+      "date": "2026-08-10",
+      "weekday": 0,
+      "reason": "試験返却日（短縮授業）"
+    },
+    {
+      "date": "2026-08-11",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-12",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-13",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-14",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-17",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-18",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-19",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-20",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-21",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-24",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-25",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-26",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-27",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-28",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-08-31",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-01",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-02",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-03",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-04",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-07",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-08",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-09",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-10",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-11",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-14",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-15",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-16",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-17",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-18",
+      "weekday": 0,
+      "reason": "夏季休業"
+    },
+    {
+      "date": "2026-09-21",
+      "weekday": 0,
+      "reason": "敬老の日"
+    },
+    {
+      "date": "2026-09-22",
+      "weekday": 0,
+      "reason": "休日"
+    },
+    {
+      "date": "2026-09-23",
+      "weekday": 0,
+      "reason": "秋分の日"
+    },
+    {
+      "date": "2026-09-24",
+      "weekday": 0,
+      "reason": "後期始業式・特別授業日"
+    }
+  ],
+  "overrides": [],
+  "sources": [
+    {
+      "name": "令和8年度授業時間表（提供資料）"
+    },
+    {
+      "name": "令和8年度 長岡工業高等専門学校行事予定",
+      "url": "https://www.nagaoka-ct.ac.jp/wp/wp-content/uploads/2026/03/nnct_2026-calendar.pdf"
+    },
+    {
+      "name": "Syllaget",
+      "url": "https://syllaget.crystaworld.dev"
+    }
+  ],
+  "notes": [
+    "授業時刻は授業時間表の時限例に基づきます。短縮授業・補講・試験の個別時刻は行事予定表に記載がないため、通常授業の予定を表示せず行事として掲載します。",
+    "日付未定の行事は原資料を参照してください（4月下旬の寮生総会、11月下旬の進路ガイダンス③）。",
+    "前期のプログラム研究セミナーの9・10限は原資料に曜日の記載がありません。"
+  ]
+}

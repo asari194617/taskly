@@ -1,4 +1,4 @@
-import { ArrowUpRight, ListTodo, Settings2 } from "lucide-react";
+import { ArrowUpRight, CalendarDays, ListTodo, Settings2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useLang } from "./LanguageProvider";
 import { settingsNavigation } from "./settings/navigation";
@@ -8,14 +8,16 @@ const linkClass = "flex min-h-11 min-w-0 items-center gap-2 rounded-md px-3 text
 export default function WorkspaceNavigation({ path }: { path: string }) {
   const { dict } = useLang();
   const isSettings = path === "/settings" || path.startsWith("/settings/");
+  const isTimetable = path === "/timetable";
   const links = [
-    { href: "/home", label: dict.home.title, icon: ListTodo, selected: !isSettings },
+    { href: "/home", label: dict.home.title, icon: ListTodo, selected: !isSettings && !isTimetable },
+    { href: "/timetable", label: dict.common.timetable, icon: CalendarDays, selected: isTimetable },
     { href: "/settings", label: dict.settings.title, icon: Settings2, selected: isSettings },
   ];
 
   return (
     <div className="px-3 py-1 md:px-4 md:py-3">
-      <nav aria-label={dict.common.mainNavigation} className="grid grid-cols-2 gap-1 md:grid-cols-1">
+      <nav aria-label={dict.common.mainNavigation} className="grid grid-cols-3 gap-1 md:grid-cols-1">
         {links.map(({ href, label, icon: Icon, selected }) => (
           <a
             key={href}

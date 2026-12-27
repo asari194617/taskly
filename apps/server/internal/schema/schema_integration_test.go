@@ -5,6 +5,7 @@ import (
 	"crypto/sha256"
 	"database/sql"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os"
 	"slices"
@@ -12,6 +13,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/asari194617/taskly/apps/server/internal/academics"
 	"github.com/asari194617/taskly/apps/server/internal/legal"
 	"github.com/asari194617/taskly/apps/server/internal/tasklist"
 	"github.com/asari194617/taskly/apps/server/internal/utils"
@@ -43,8 +45,8 @@ func TestDeclarativeSchema(t *testing.T) {
 	if err := db.QueryRowContext(ctx, `SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE()`).Scan(&tables); err != nil {
 		t.Fatal(err)
 	}
-	if tables != 39 {
-		t.Fatalf("expected 39 application tables, got %d", tables)
+	if tables != 40 {
+		t.Fatalf("expected 40 application tables, got %d", tables)
 	}
 
 	tx, err := db.BeginTx(ctx, nil)
@@ -91,6 +93,7 @@ func TestDeclarativeSchema(t *testing.T) {
 		t.Fatalf("stored elective = %q, %v", course, err)
 	}
 	t.Run("enrolled electives", func(t *testing.T) { checkEnrolledElectives(t, tx, uint(electiveUserID), uint(userID)) })
+	t.Run("academic term revisions", func(t *testing.T) { checkAcademicTerms(t, tx) })
 	if _, err := tx.ExecContext(ctx, `DELETE FROM users WHERE id = ?`, electiveUserID); err != nil {
 		t.Fatal(err)
 	}
@@ -120,6 +123,73 @@ func TestDeclarativeSchema(t *testing.T) {
 		if _, err := db.ExecContext(ctx, `INSERT INTO api_keys(user_id, hashed_token) VALUES (?, ?)`, userID, hex.EncodeToString(hash[:])); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+func checkAcademicTerms(t *testing.T, tx *sql.Tx) {
+	t.Helper()
+	ctx := context.Background()
+	db, err := gorm.Open(gormMySQL.New(gormMySQL.Config{Conn: tx}), &gorm.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	store := academics.NewStore(db)
+	term := academics.Term{
+		ID: "schema-academic-front", AcademicYear: 2026, Name: "前期",
+		StartsOn: "2026-04-07", EndsOn: "2026-09-23",
+		Cohorts: []academics.Cohort{{ID: "ec-5", Name: "電子制御工学科5年"}},
+		Courses: []academics.Course{{ID: "calculus", Name: "微分積分"}},
+	}
+	if _, err := store.Get(ctx, term.ID); !errors.Is(err, academics.ErrNotFound) {
+		t.Fatalf("missing term: %v", err)
+	}
+	created, err := store.Save(ctx, term, 0)
+	if err != nil || created.Revision != 1 {
+		t.Fatalf("create term: revision %d, %v", created.Revision, err)
+	}
+	if _, err := store.Save(ctx, term, 0); !errors.Is(err, academics.ErrConflict) {
+		t.Fatalf("duplicate term: %v", err)
+	}
+	replacement := term
+	replacement.Name = "前期（更新）"
+	replacement.EndsOn = "2026-09-24"
+	updated, err := store.Save(ctx, replacement, created.Revision)
+	if err != nil || updated.Revision != 2 {
+		t.Fatalf("update term: revision %d, %v", updated.Revision, err)
+	}
+	if _, err := store.Save(ctx, term, created.Revision); !errors.Is(err, academics.ErrConflict) {
+		t.Fatalf("stale term: %v", err)
+	}
+	got, err := store.Get(ctx, term.ID)
+	if err != nil || got.Revision != updated.Revision || got.Term.Name != replacement.Name ||
+		!got.UpdatedAt.Equal(updated.UpdatedAt) || len(got.Term.Courses) != 1 || got.Term.Courses[0].Name != "微分積分" {
+		t.Fatalf("read term: %+v, %v", got, err)
+	}
+
+	second := term
+	second.ID, second.Name = "schema-academic-back", "後期"
+	second.StartsOn, second.EndsOn = "2026-09-25", "2027-03-31"
+	if _, err := store.Save(ctx, second, 0); err != nil {
+		t.Fatal(err)
+	}
+	publications, err := store.ListPublications(ctx, []string{term.ID, second.ID, "schema-academic-missing"})
+	if err != nil || len(publications) != 2 || publications[0].Term.ID != second.ID || publications[1].Revision != updated.Revision {
+		t.Fatalf("read selected publications: %+v, %v", publications, err)
+	}
+	summaries, err := store.List(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	firstIndex := slices.IndexFunc(summaries, func(summary academics.TermSummary) bool { return summary.ID == term.ID })
+	secondIndex := slices.IndexFunc(summaries, func(summary academics.TermSummary) bool { return summary.ID == second.ID })
+	if firstIndex < 0 || secondIndex < 0 || firstIndex <= secondIndex {
+		t.Fatalf("term summaries not sorted by start date: %+v", summaries)
+	}
+	summary := summaries[firstIndex]
+	if summary.Name != replacement.Name || summary.AcademicYear != term.AcademicYear || summary.StartsOn != term.StartsOn ||
+		summary.EndsOn != replacement.EndsOn || summary.Revision != updated.Revision ||
+		len(summary.Cohorts) != 1 || summary.Cohorts[0].Name != term.Cohorts[0].Name {
+		t.Fatalf("term summary: %+v", summary)
 	}
 }
 
