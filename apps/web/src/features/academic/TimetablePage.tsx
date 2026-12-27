@@ -3,7 +3,9 @@ import { useLocation } from "react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { IcalSettingsLink } from "@/components/IcalSettingsLink";
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { cn } from "@/lib/utils";
 import { useLang } from "@/react/LanguageProvider";
 import { loadDestinations, loadTerms, loadTermView, type Cohort, type Course, type TermSummary, type TermView } from "./api";
 import { academicCopy } from "./copy";
@@ -26,14 +28,52 @@ function initialTerm(terms: TermSummary[], today: string) {
     ?? [...terms].sort((a, b) => b.endsOn.localeCompare(a.endsOn))[0];
 }
 
+function requestedMonday(week: string | null) {
+  if (week && /^\d{4}-\d{2}-\d{2}$/.test(week) && !Number.isNaN(Date.parse(week))) return weekStart(week);
+}
+
 function initialWeek(term: TermSummary, today: string, requested: string | null) {
-  if (requested && /^\d{4}-\d{2}-\d{2}$/.test(requested) && !Number.isNaN(Date.parse(requested))) {
-    const monday = weekStart(requested);
-    if (monday <= term.endsOn && addDays(monday, 6) >= term.startsOn) return monday;
-  }
+  const monday = requestedMonday(requested);
+  if (monday && monday <= term.endsOn && addDays(monday, 6) >= term.startsOn) return monday;
   if (today < term.startsOn) return weekStart(term.startsOn);
   if (today > term.endsOn) return weekStart(term.endsOn);
   return weekStart(today);
+}
+
+function WeekNavigation({ monday, today, term, onMove }: {
+  monday: string;
+  today: string;
+  term?: TermSummary;
+  onMove?: (date: string) => void;
+}) {
+  const { lang } = useLang();
+  const copy = academicCopy(lang);
+  const sunday = addDays(monday, 6);
+  const currentWeek = weekStart(today);
+  const pending = !term;
+  const pendingButton = pending && "border-transparent bg-muted disabled:opacity-100";
+  return (
+    <div className="flex flex-wrap items-center justify-between gap-2">
+      <h2 className="relative text-lg leading-tight font-semibold tracking-tight tabular-nums">
+        <span className={cn(pending && "invisible")}>{schoolDateRange(monday, sunday, lang)}</span>
+        {pending && <span data-slot="skeleton" className="absolute inset-x-0 inset-y-0.5 rounded-md bg-muted" />}
+      </h2>
+      <div className="flex items-center gap-1.5">
+        <Button type="button" variant="ghost" className={cn("h-10", pendingButton)}
+          disabled={!term || monday === currentWeek || today < term.startsOn || today > term.endsOn}
+          onClick={() => onMove?.(currentWeek)}
+        ><span className={cn(pending && "invisible")}>{copy.thisWeek}</span></Button>
+        <Button type="button" variant="outline" size="icon" className={cn("size-10", pendingButton)}
+          aria-label={copy.previousWeek} disabled={!term || monday <= weekStart(term.startsOn)}
+          onClick={() => onMove?.(addDays(monday, -7))}
+        ><ChevronLeft aria-hidden="true" className={cn(pending && "invisible")} /></Button>
+        <Button type="button" variant="outline" size="icon" className={cn("size-10", pendingButton)}
+          aria-label={copy.nextWeek} disabled={!term || sunday >= term.endsOn}
+          onClick={() => onMove?.(addDays(monday, 7))}
+        ><ChevronRight aria-hidden="true" className={cn(pending && "invisible")} /></Button>
+      </div>
+    </div>
+  );
 }
 
 function TimetableWorkspace({ term, cohort, today, initialCourse, requestedWeek, onChooseCohort }: {
@@ -80,10 +120,6 @@ function TimetableWorkspace({ term, cohort, today, initialCourse, requestedWeek,
   };
   const lessons = (view?.lessons ?? []).filter(visible);
   const occurrences = (view?.occurrences ?? []).filter(visible);
-  const move = (count: number) => setMonday(addDays(monday, count));
-  const currentWeek = weekStart(today);
-  const canGoBack = monday > weekStart(term.startsOn);
-  const canGoForward = sunday < term.endsOn;
   const weekFresh = state.week === monday;
 
   function openCourse(course: Course, slot?: ClassSlot) {
@@ -121,30 +157,13 @@ function TimetableWorkspace({ term, cohort, today, initialCourse, requestedWeek,
           </label>
         )}
         <TabsContent value="week" className="space-y-3 pt-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h2 className="text-lg leading-tight font-semibold tracking-tight tabular-nums">{schoolDateRange(monday, sunday, lang)}</h2>
-            <div className="flex items-center gap-1.5">
-              <Button
-                type="button"
-                variant="ghost"
-                className="h-10"
-                disabled={monday === currentWeek || today < term.startsOn || today > term.endsOn}
-                onClick={() => setMonday(currentWeek)}
-              >{copy.thisWeek}</Button>
-              <Button type="button" variant="outline" size="icon" className="size-10" aria-label={copy.previousWeek} disabled={!canGoBack} onClick={() => move(-7)}>
-                <ChevronLeft aria-hidden="true" />
-              </Button>
-              <Button type="button" variant="outline" size="icon" className="size-10" aria-label={copy.nextWeek} disabled={!canGoForward} onClick={() => move(7)}>
-                <ChevronRight aria-hidden="true" />
-              </Button>
-            </div>
-          </div>
+          <WeekNavigation monday={monday} today={today} term={term} onMove={setMonday} />
           {weekFresh && view && !state.failed ? (
             <>
               <WeekEvents events={view.events ?? []} />
               <EffectiveTimetable monday={monday} today={today} lessons={lessons} occurrences={occurrences} {...grid} />
             </>
-          ) : loadError ?? <TimetableLoading />}
+          ) : loadError ?? <TimetableLoading lessons={view ? lessons : undefined} courses={courses} selectedCodes={selectedCodes} monday={monday} today={today} />}
         </TabsContent>
         <TabsContent value="regular" className="pt-3">
           {view ? <RegularTimetable lessons={lessons} {...grid} /> : loadError ?? <TimetableLoading />}
@@ -237,13 +256,20 @@ export default function TimetablePage() {
 
   const term = bootstrap?.terms.find((term) => term.id === selection.termId);
   const cohort = term?.cohorts.find((cohort) => cohort.id === selection.cohortId);
+  const requestedWeek = new URLSearchParams(search).get("week");
+  const previewMonday = requestedMonday(requestedWeek) ?? weekStart(today);
   return (
     <div className="mx-auto max-w-7xl space-y-5">
       <header className="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
         <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">{dict.common.timetable}</h1>
         <div className="flex flex-wrap gap-2">
           <SyllabusLink url={SYLLAGET_URL} fallback />
-          {cohort && <IcalSettingsLink kind="timetable" cohortId={cohort.id} />}
+          {cohort ? <IcalSettingsLink kind="timetable" cohortId={cohort.id} /> : !bootstrap && !failed && (
+            <div inert aria-hidden="true" className="relative">
+              <div className="invisible flex"><IcalSettingsLink kind="timetable" cohortId={defaultCohortId} /></div>
+              <Skeleton className="absolute inset-0 animate-none" />
+            </div>
+          )}
         </div>
       </header>
       {bootstrap ? (
@@ -296,7 +322,7 @@ export default function TimetablePage() {
                 cohort={cohort}
                 today={today}
                 initialCourse={selection.courseId}
-                requestedWeek={new URLSearchParams(search).get("week")}
+                requestedWeek={requestedWeek}
                 onChooseCohort={(cohortId, courseId) => setSelection({ termId: term.id, cohortId, courseId })}
               />
             ) : (
@@ -311,7 +337,10 @@ export default function TimetablePage() {
           <p role="alert" className="text-destructive">{copy.loadFailed}</p>
           <Button type="button" variant="outline" onClick={() => { setFailed(false); setRetry(retry + 1); }}>{dict.common.reload}</Button>
         </div>
-      ) : <TimetableLoading initial />}
+      ) : <TimetableLoading
+        initialControls={<WeekNavigation monday={previewMonday} today={today} />}
+        monday={previewMonday} today={today}
+      />}
     </div>
   );
 }

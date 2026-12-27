@@ -18,7 +18,7 @@ const lesson = {
 };
 const event = { id: "festival", name: "未工祭", startsOn: "2026-10-31", endsOn: "2026-11-01" };
 
-async function mockAcademicAPI(page: Page, terms = [term], courses = [course]) {
+async function mockAcademicAPI(page: Page, terms = [term], courses = [course], timetable?: typeof lesson[]) {
   let assignmentFilter: Record<string, unknown> | undefined;
   await page.addInitScript(() => localStorage.setItem("display_lang", "ja"));
   await page.route("**/graphql", async (route) => {
@@ -52,7 +52,12 @@ async function mockAcademicAPI(page: Page, terms = [term], courses = [course]) {
         json: { destinations: [{ termId: term.id, courseId: course.id, subjectId: course.subjectId, cohortId: cohort.id }] },
       });
     }
-    const occurrences = url.searchParams.get("from") === "2026-10-05" ? [{
+    const from = url.searchParams.get("from");
+    const occurrences = from && timetable ? timetable.map((entry) => {
+      const date = new Date(`${from}T00:00:00Z`);
+      date.setUTCDate(date.getUTCDate() + entry.weekday - 1);
+      return { ...entry, date: date.toISOString().slice(0, 10), lessonId: entry.id };
+    }) : from === "2026-10-05" ? [{
       ...lesson, id: "occurrence-1", lessonId: lesson.id, date: "2026-10-06",
       changed: true, room: "実験室", reason: "火曜へ振替",
     }] : [];
@@ -60,7 +65,7 @@ async function mockAcademicAPI(page: Page, terms = [term], courses = [course]) {
     return route.fulfill({
       headers,
       json: {
-        term, cohort, courses, lessons: [lesson], occurrences, events, selectedCourseCodes: [],
+        term, cohort, courses, lessons: timetable ?? [lesson], occurrences, events, selectedCourseCodes: [],
         sources: [{ name: "授業時間割の出典", url: "https://example.test/timetable" }],
         notes: ["試験日程の注記"],
       },
@@ -69,13 +74,71 @@ async function mockAcademicAPI(page: Page, terms = [term], courses = [course]) {
   return () => assignmentFilter;
 }
 
+function deferResponse() {
+  let release!: () => void;
+  const wait = new Promise<void>((resolve) => { release = resolve; });
+  return { wait, release };
+}
+
+for (const width of [390, 1280]) {
+  test(`時間割の読み込み前後で時限の行数と高さを保つ (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.clock.setFixedTime(new Date("2026-10-05T03:00:00Z"));
+    const timetable = ["SHR", "1–2", "3–4", "5–6", "7–8"].map((period, index) => ({
+      ...lesson, period, id: `period-${index}`,
+    }));
+    await mockAcademicAPI(page, [term], [course], timetable);
+    const terms = deferResponse();
+    const firstWeek = deferResponse();
+    const nextWeek = deferResponse();
+    await page.route((url) => url.pathname.startsWith("/academic/terms"), async (route) => {
+      if (route.request().method() === "GET") {
+        const url = new URL(route.request().url());
+        if (url.pathname === "/academic/terms") await terms.wait;
+        else if (url.searchParams.get("from") === "2026-10-05") await firstWeek.wait;
+        else if (url.searchParams.get("from") === "2026-10-12") await nextWeek.wait;
+      }
+      await route.fallback();
+    });
+    await page.goto("/timetable");
+
+    const mobile = width < 1024;
+    const grid = page.locator(`[data-timetable-grid="${mobile ? "day" : "week"}"]:visible`);
+    const rows = grid.locator(mobile ? "ol > li" : "tbody > tr");
+    const measure = async () => ({ ...(await grid.boundingBox())!, rows: await rows.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().height)) });
+    const count = mobile ? 5 : 9;
+    const week = page.getByRole("tabpanel", { name: "週ごと" });
+    const status = week.getByRole("status").filter({ hasText: "読み込み中" });
+    await expect(rows).toHaveCount(count);
+    const bootstrap = await measure();
+    terms.release();
+    await expect(status).toHaveCount(1);
+    await expect(rows).toHaveCount(count);
+    const initialPending = await measure();
+    firstWeek.release();
+    await expect(week.getByRole("button", { name: /制御工学/ })).toHaveCount(5);
+    await expect(rows).toHaveCount(count);
+    const initialLoaded = await measure();
+    for (const [stage, pending] of Object.entries({ bootstrap, initialPending })) {
+      expect(Math.abs(pending.y - initialLoaded.y), `${stage} top: ${pending.y} → ${initialLoaded.y}`).toBeLessThanOrEqual(1);
+      expect(Math.abs(pending.height - initialLoaded.height), `${stage} rows: ${pending.rows} → ${initialLoaded.rows}`).toBeLessThanOrEqual(1);
+    }
+
+    await week.getByRole("button", { name: "次の週" }).click();
+    await expect(status).toHaveCount(1);
+    await expect(rows).toHaveCount(count);
+    const nextPending = (await grid.boundingBox())!;
+    nextWeek.release();
+    await expect(week.getByRole("button", { name: /制御工学/ })).toHaveCount(5);
+    await expect(rows).toHaveCount(count);
+    const nextLoaded = (await grid.boundingBox())!;
+    expect(Math.abs(nextPending.y - nextLoaded.y)).toBeLessThanOrEqual(1);
+    expect(Math.abs(nextPending.height - nextLoaded.height)).toBeLessThanOrEqual(1);
+  });
+}
+
 test("時間割の初回表示と週切り替えでスケルトンを表示する", async ({ page }) => {
   await mockAcademicAPI(page);
-  function deferResponse() {
-    let release!: () => void;
-    const wait = new Promise<void>((resolve) => { release = resolve; });
-    return { wait, release };
-  }
   const terms = deferResponse();
   const firstWeek = deferResponse();
   const nextWeek = deferResponse();
