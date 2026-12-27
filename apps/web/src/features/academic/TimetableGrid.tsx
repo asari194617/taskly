@@ -276,7 +276,7 @@ function TimetableGrid({ slots, periodsFrom, courses, selectedCodes, onOpen, mon
           </thead>
           <tbody>
             {rows.map((period, index) => (
-              <tr key={period} className="h-11 border-b last:border-b-0">
+              <tr key={period} className="h-13 border-b last:border-b-0">
                 <th scope="row" className="relative bg-muted/25 px-1 text-center text-xs font-medium text-muted-foreground">
                   <span className={cn(loading && "invisible")}>{copy.periodNumber(period)}</span>
                   {loading && <Skeleton className="absolute inset-x-3.5 top-1/2 h-3 -translate-y-1/2 animate-none" />}
