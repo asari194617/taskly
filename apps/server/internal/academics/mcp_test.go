@@ -179,10 +179,10 @@ func TestMCPAcademicRoutes(t *testing.T) {
 	t.Run("iCal settings links contain no subscription token", func(t *testing.T) {
 		var settings map[string]string
 		get(t, "ical-settings?kind=timetable&cohort_id=ec5", "viewer", 200, &settings)
-		if settings["url"] != "https://taskly.example.test/settings/ical/?cohort=ec5&kind=timetable" || len(settings) != 3 {
+		if settings["url"] != "https://taskly.example.test/settings/ical/?kind=timetable" || len(settings) != 2 {
 			t.Fatalf("wrong iCal settings link: %+v", settings)
 		}
-		get(t, "ical-settings?kind=events&cohort_id=ec5", "viewer", 400, nil)
+		get(t, "ical-settings?kind=unknown", "viewer", 400, nil)
 		get(t, "ical-settings?kind=tasks", "", 401, nil)
 	})
 }

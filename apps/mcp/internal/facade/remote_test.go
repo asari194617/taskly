@@ -23,8 +23,8 @@ func TestRemoteTransport(t *testing.T) {
 			url.Values{"search": {"制御 + A"}, "subject_id": {"7"}}.Encode(), `{"items":[{"name":"制御工学"}]}`, "制御工学"},
 		{"academic_events", "/academic/mcp/events", `{"from":"2026-10-01","to":"2026-11-02"}`,
 			"from=2026-10-01&to=2026-11-02", `{"items":[{"name":"未工祭"}]}`, "未工祭"},
-		{"ical_settings", "/academic/mcp/ical-settings", `{"kind":"timetable","cohort_id":"ec4"}`,
-			"cohort_id=ec4&kind=timetable", `{"url":"https://taskly.example.test/settings/ical?cohort=ec4&kind=timetable"}`, "/settings/ical"},
+		{"ical_settings", "/academic/mcp/ical-settings", `{"kind":"timetable"}`,
+			"kind=timetable", `{"url":"https://taskly.example.test/settings/ical?kind=timetable"}`, "/settings/ical"},
 	}
 	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 	if err != nil {

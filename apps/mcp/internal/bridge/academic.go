@@ -31,10 +31,9 @@ func (b bridge) addAcademicTools(s *mcp.Server) {
 		})
 	b.addAcademicTool(s, "academic_events", "List school events. Defaults to the current month in Japan and includes the whole school; use a class ID to see events applicable to that class. A date range can cover up to 366 days.",
 		"/academic/mcp/events", map[string]schema{"cohort_id": cohortID, "from": from, "to": to, "limit": limit, "offset": offset})
-	b.addAcademicTool(s, "ical_settings", "Get the authenticated Taskly settings link to issue or manage your subscriptions for tasks, a class timetable, or school events.",
+	b.addAcademicTool(s, "ical_settings", "Get the authenticated Taskly settings link for task, Taskly timetable, or school event subscriptions.",
 		"/academic/mcp/ical-settings", map[string]schema{
-			"kind":      {"type": "string", "enum": []string{"tasks", "timetable", "events"}},
-			"cohort_id": {"type": "string", "description": "Optional class ID for a timetable subscription."},
+			"kind": {"type": "string", "enum": []string{"tasks", "timetable", "events"}},
 		}, "kind")
 }
 

@@ -7,24 +7,24 @@ import (
 	"gorm.io/gorm"
 )
 
-// CohortPublished reports whether the cohort appears in any published timetable.
-func CohortPublished(ctx context.Context, db *gorm.DB, cohortID string) (bool, error) {
-	if !validID.MatchString(cohortID) {
-		return false, nil
+// timetableFeedCohort follows the 2026 Ec4 students through graduation.
+func timetableFeedCohort(academicYear int, legacyCohortID string) string {
+	if legacyCohortID != "" {
+		return legacyCohortID
 	}
-	terms, err := NewStore(db).listPublished(ctx)
-	if err != nil {
-		return false, err
+	switch academicYear {
+	case 2026:
+		return "ec4"
+	case 2027:
+		return "ec5"
+	default:
+		return ""
 	}
-	return slices.ContainsFunc(terms, func(term TermSummary) bool {
-		_, found := findCohort(term.Cohorts, cohortID)
-		return found
-	}), nil
 }
 
-// BuildTimetableFeed returns only the published lessons for a single cohort.
-func BuildTimetableFeed(ctx context.Context, db *gorm.DB, cohortID string) (string, error) {
-	if !validID.MatchString(cohortID) {
+// BuildTimetableFeed follows Taskly's students unless an older URL pinned a class.
+func BuildTimetableFeed(ctx context.Context, db *gorm.DB, legacyCohortID string) (string, error) {
+	if legacyCohortID != "" && !validID.MatchString(legacyCohortID) {
 		return "", ErrNotFound
 	}
 	store := NewStore(db)
@@ -33,14 +33,14 @@ func BuildTimetableFeed(ctx context.Context, db *gorm.DB, cohortID string) (stri
 		return "", err
 	}
 	terms = slices.DeleteFunc(terms, func(term TermSummary) bool {
-		_, found := findCohort(term.Cohorts, cohortID)
+		_, found := findCohort(term.Cohorts, timetableFeedCohort(term.AcademicYear, legacyCohortID))
 		return !found
 	})
 	documents, err := store.publishedDocuments(ctx, terms)
 	if err != nil {
 		return "", err
 	}
-	body, found := buildTimetableICalendar(documents, cohortID)
+	body, found := buildTimetableICalendar(documents, legacyCohortID)
 	if !found {
 		return "", ErrNotFound
 	}

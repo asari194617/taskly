@@ -38,7 +38,6 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { CircleHelp as CircleQuestionMark } from "lucide-react";
-import { loadTerms, type Cohort } from "@/features/academic/api";
 
 type FeedKind = "tasks" | "timetable" | "events";
 
@@ -49,10 +48,7 @@ type IItem = {
   created_at: string;
   expires_at?: string | null;
   kind?: FeedKind;
-  cohort_id?: string | null;
 };
-
-type CohortState = { status: "loading" | "failed" } | { status: "ready"; cohorts: Cohort[] };
 
 const selectTriggerClass = "w-full min-w-0 data-[size=default]:h-9 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate";
 const tokenFields = "id description url created_at expires_at";
@@ -63,7 +59,7 @@ function selectedFeedKind(value: string | null): FeedKind {
 
 async function loadTokens() {
   try {
-    const data = await gql<{ icalTokens: IItem[] }>(`query{ icalTokens{ ${tokenFields} kind cohort_id } }`);
+    const data = await gql<{ icalTokens: IItem[] }>(`query{ icalTokens{ ${tokenFields} kind } }`);
     return { items: data.icalTokens, supportsKinds: true };
   } catch (error) {
     // The Web release can become active before the API release.
@@ -80,14 +76,9 @@ export default function SettingsIcal() {
   const [items, setItems] = React.useState<IItem[]>([]);
   const [supportsKinds, setSupportsKinds] = React.useState(true);
   const [kind, setKind] = React.useState(() => selectedFeedKind(params.get("kind")));
-  const [cohortId, setCohortId] = React.useState(() => params.get("cohort") ?? "");
-  const [cohortState, setCohortState] = React.useState<CohortState>({ status: "loading" });
-  const [cohortRetry, setCohortRetry] = React.useState(0);
   const [creating, setCreating] = React.useState(false);
   const [desc, setDesc] = React.useState("");
-  const cohorts = cohortState.status === "ready" ? cohortState.cohorts : [];
-  const cohort = cohorts.find((entry) => entry.id === cohortId);
-  const canCreate = !creating && (kind === "tasks" || (supportsKinds && (kind === "events" || cohort != null)));
+  const canCreate = !creating && (kind === "tasks" || supportsKinds);
   const HELP_URL =
     "https://ritzy-lift-e38.notion.site/290a3874f8c880a6b1f6e67cef05ae56?source=copy_link";
 
@@ -107,23 +98,6 @@ export default function SettingsIcal() {
   React.useEffect(() => {
     load();
   }, []);
-  React.useEffect(() => {
-    const controller = new AbortController();
-    setCohortState({ status: "loading" });
-    loadTerms(controller.signal).then((terms) => {
-      if (controller.signal.aborted) return;
-      const byId = new Map<string, Cohort>();
-      for (const term of terms) {
-        for (const entry of term.cohorts) {
-          if (!byId.has(entry.id)) byId.set(entry.id, entry);
-        }
-      }
-      setCohortState({ status: "ready", cohorts: [...byId.values()] });
-    }).catch(() => {
-      if (!controller.signal.aborted) setCohortState({ status: "failed" });
-    });
-    return () => controller.abort();
-  }, [cohortRetry]);
   const [expires, setExpires] = React.useState<string>(""); // local "yyyy-MM-ddTHH:mm"
   async function create(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -135,8 +109,8 @@ export default function SettingsIcal() {
         await gql(`mutation($d:String,$e:String){ icalCreate(description:$d,expires_at:$e){ id url } }`, fields);
       } else {
         await gql(
-          `mutation($d:String,$e:String,$k:String,$c:String){ icalCreate(description:$d,expires_at:$e,kind:$k,cohort_id:$c){ id url } }`,
-          { ...fields, k: kind, c: kind === "timetable" ? cohort?.id : undefined },
+          `mutation($d:String,$e:String,$k:String){ icalCreate(description:$d,expires_at:$e,kind:$k){ id url } }`,
+          { ...fields, k: kind },
         );
       }
       setDesc("");
@@ -217,7 +191,11 @@ export default function SettingsIcal() {
                 <div className="grid min-w-0 content-start gap-1.5">
                   <label htmlFor="ical-feed-kind">{copy.feedKind}</label>
                   <Select value={kind} disabled={creating} onValueChange={(value) => setKind(selectedFeedKind(value))}>
-                    <SelectTrigger id="ical-feed-kind" className={selectTriggerClass}>
+                    <SelectTrigger
+                      id="ical-feed-kind"
+                      aria-describedby={kind === "timetable" && supportsKinds ? "ical-timetable-audience" : undefined}
+                      className={selectTriggerClass}
+                    >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent position="popper" align="start">
@@ -228,30 +206,9 @@ export default function SettingsIcal() {
                   </Select>
                 </div>
                 {kind === "timetable" && supportsKinds && (
-                  <div className="grid min-w-0 gap-1.5">
-                    <label htmlFor="ical-cohort">{copy.cohort}</label>
-                    <Select
-                      value={cohort?.id ?? ""}
-                      onValueChange={setCohortId}
-                      disabled={creating || cohortState.status !== "ready" || !cohorts.length}
-                      required
-                    >
-                      <SelectTrigger id="ical-cohort" className={selectTriggerClass}>
-                        <SelectValue placeholder={cohortState.status === "loading" ? dict.common.loading : copy.chooseCohort} />
-                      </SelectTrigger>
-                      <SelectContent position="popper" align="start">
-                        <SelectItem value="">{copy.chooseCohort}</SelectItem>
-                        {cohorts.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}
-                      </SelectContent>
-                    </Select>
-                    {cohortState.status === "failed" && (
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p role="alert" className="text-sm text-destructive">{copy.cohortsFailed}</p>
-                        <Button size="sm" type="button" variant="outline" onClick={() => setCohortRetry((retry) => retry + 1)}>{dict.common.reload}</Button>
-                      </div>
-                    )}
-                    {cohortState.status === "ready" && !cohorts.length && <p className="text-sm text-muted-foreground">{copy.noCohorts}</p>}
-                  </div>
+                  <p id="ical-timetable-audience" className="self-end pb-1 text-sm text-muted-foreground">
+                    {copy.timetableAudience}
+                  </p>
                 )}
               </div>
               {!supportsKinds && <p role="status" className="text-sm text-muted-foreground">{copy.kindsUnavailable}</p>}
@@ -292,7 +249,6 @@ export default function SettingsIcal() {
                   <TableCell>{it.id}</TableCell>
                   <TableCell className="whitespace-nowrap">
                     {copy.kinds[it.kind ?? "tasks"]}
-                    {it.cohort_id && <div className="text-xs text-muted-foreground">{cohorts.find((entry) => entry.id === it.cohort_id)?.name ?? it.cohort_id}</div>}
                   </TableCell>
                   <TableCell className="max-w-[240px] truncate">
                     {it.description || "-"}

@@ -375,34 +375,16 @@ func mcpSchoolEvents(documents []Publication, cohortID string, from, to time.Tim
 
 func (h *HTTP) mcpICalSettings(c *fiber.Ctx) error {
 	c.Set(fiber.HeaderCacheControl, "no-store")
-	kind, cohortID := c.Query("kind"), c.Query("cohort_id")
+	kind := c.Query("kind")
 	switch kind {
-	case "tasks", "events":
-		if cohortID != "" {
-			return httpError(invalid("cohort_id is only available for timetable"))
-		}
-	case "timetable":
-		if cohortID != "" {
-			found, err := CohortPublished(c.UserContext(), h.db, cohortID)
-			if err != nil {
-				return err
-			}
-			if !found {
-				return fiber.NewError(fiber.StatusNotFound, "cohort not published")
-			}
-		}
+	case "tasks", "timetable", "events":
 	default:
 		return httpError(invalid("kind must be tasks, timetable or events"))
 	}
-	query := url.Values{"kind": {kind}}
-	if cohortID != "" {
-		query.Set("cohort", cohortID)
-	}
 	return c.JSON(struct {
-		Kind     string `json:"kind"`
-		CohortID string `json:"cohortId,omitempty"`
-		URL      string `json:"url"`
-	}{Kind: kind, CohortID: cohortID, URL: mcpWebURL("/settings/ical/", query)})
+		Kind string `json:"kind"`
+		URL  string `json:"url"`
+	}{Kind: kind, URL: mcpWebURL("/settings/ical/", url.Values{"kind": {kind}})})
 }
 
 func filterMCPCohort(summaries []TermSummary, cohortID string) []TermSummary {
