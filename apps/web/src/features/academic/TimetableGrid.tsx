@@ -81,8 +81,8 @@ function ClassButton({ slot, course, selected, onOpen }: {
       aria-haspopup="dialog"
       onClick={() => onOpen(course, slot)}
       className={cn(
-        "flex min-h-14 w-full flex-col items-start justify-center gap-1 rounded-md border-l-[3px] px-2 py-1.5 text-left text-xs outline-offset-2 hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-ring sm:px-2.5",
-        slot.changed ? "border-l-amber-600 bg-amber-500/9" : "border-l-primary/55 bg-primary/7",
+        "relative flex min-h-14 w-full flex-col items-start justify-center gap-1 rounded-md py-1.5 pr-2 pl-3 text-left text-xs outline-offset-2 before:pointer-events-none before:absolute before:inset-y-2 before:left-0 before:w-[3px] hover:bg-primary/12 focus-visible:outline-2 focus-visible:outline-ring sm:pr-2.5 sm:pl-3.5",
+        slot.changed ? "bg-amber-500/9 before:bg-amber-600" : "bg-primary/7 before:bg-primary/55",
       )}
     >
       <span className="w-full wrap-break-word text-sm leading-snug font-semibold">{course.name}</span>
