@@ -69,6 +69,51 @@ async function mockAcademicAPI(page: Page, terms = [term], courses = [course]) {
   return () => assignmentFilter;
 }
 
+test("時間割の初回表示と週切り替えでスケルトンを表示する", async ({ page }) => {
+  await mockAcademicAPI(page);
+  function deferResponse() {
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => { release = resolve; });
+    return { wait, release };
+  }
+  const terms = deferResponse();
+  const firstWeek = deferResponse();
+  const nextWeek = deferResponse();
+  await page.route((url) => url.pathname.startsWith("/academic/terms"), async (route) => {
+    if (route.request().method() === "GET") {
+      const url = new URL(route.request().url());
+      if (url.pathname === "/academic/terms") await terms.wait;
+      if (url.searchParams.get("from") === "2026-10-05") await firstWeek.wait;
+      if (url.searchParams.get("from") === "2026-10-12") await nextWeek.wait;
+    }
+    await route.fallback();
+  });
+
+  await page.goto("/timetable?week=2026-10-05");
+  const status = page.getByRole("status").filter({ hasText: "読み込み中" });
+  const placeholder = status.locator('[data-slot="skeleton"]:visible').first();
+  await expect(placeholder).toBeVisible();
+  await expect(status.getByText("読み込み中", { exact: true })).toHaveClass("sr-only");
+  await expect(page.getByRole("tabpanel")).toHaveCount(0);
+
+  terms.release();
+  const week = page.getByRole("tabpanel", { name: "週ごと" });
+  await expect(week.getByRole("button", { name: "次の週" })).toBeEnabled();
+  await expect(week.getByRole("status").locator('[data-slot="skeleton"]:visible').first()).toBeVisible();
+  firstWeek.release();
+  await expect(week.getByRole("button", { name: /制御工学/ })).toBeVisible();
+  await expect(status).toHaveCount(0);
+
+  const next = week.getByRole("button", { name: "次の週" });
+  await next.click();
+  await expect(next).toBeFocused();
+  await expect(placeholder).toBeVisible();
+  await expect(week.getByRole("button", { name: /制御工学/ })).toHaveCount(0);
+  nextWeek.release();
+  await expect(week.getByText("この週に登録された授業はありません。")).toBeVisible();
+  await expect(status).toHaveCount(0);
+});
+
 test("授業変更からシラバスと課題へ移動し、時間割と年間行事の iCal 設定を開ける", async ({ page }) => {
   const assignmentFilter = await mockAcademicAPI(page);
   await page.goto("/timetable?week=2026-10-05");

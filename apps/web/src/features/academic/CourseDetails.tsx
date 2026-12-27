@@ -9,6 +9,7 @@ import type { Cohort, Course, Lesson, TermSummary } from "./api";
 import { academicCopy } from "./copy";
 import { clockTime, schoolDateRange } from "./dates";
 import type { ClassSlot } from "./TimetableGrid";
+import { AcademicListLoading } from "./TimetableLoading";
 
 export const SYLLAGET_URL = "https://syllaget.crystaworld.dev/";
 
@@ -77,7 +78,7 @@ function Assignments({ subjectId }: { subjectId: number }) {
             ))}
           </ul>
         ) : <p className="text-sm text-muted-foreground">{copy.noAssignments}</p>
-      ) : <p role="status" className="text-sm text-muted-foreground">{dict.common.loading}…</p>}
+      ) : <AcademicListLoading />}
       <Button asChild variant="outline" className="min-h-9">
         <a href={`/home?subject_id=${subjectId}`}><ListTodo aria-hidden="true" /> {copy.courseTasks}</a>
       </Button>
