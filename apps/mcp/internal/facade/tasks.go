@@ -38,6 +38,14 @@ func (s server) listTasks(w http.ResponseWriter, r *http.Request, user identity)
 		"limit":  {strconv.FormatInt(int64(limit), 10)},
 		"offset": {strconv.FormatInt(int64(offset), 10)},
 	}
+	if input.Has("subject_id") {
+		subject, err := strconv.ParseUint(input.Get("subject_id"), 10, 53)
+		if err != nil || subject == 0 {
+			writeError(w, http.StatusBadRequest, "invalid subject_id")
+			return
+		}
+		query.Set("subject_id", strconv.FormatUint(subject, 10))
+	}
 	if search := input.Get("q"); search != "" {
 		query.Set("q", search)
 	}

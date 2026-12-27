@@ -106,6 +106,12 @@ func (mw *Middleware) ApiKeyRouteScope(c *fiber.Ctx) error {
 			return c.Status(fiber.StatusForbidden).JSON(fiber.Map{"error": "ambiguous credentials"})
 		}
 		method, path := c.Method(), strings.TrimRight(c.Path(), "/")
+		if method == fiber.MethodGet {
+			switch path {
+			case "/academic/terms", "/academic/mcp/timetable", "/academic/mcp/courses", "/academic/mcp/events", "/academic/mcp/ical-settings":
+				return c.Next()
+			}
+		}
 		if (oauth && method == fiber.MethodGet && path == "/users/mcp-identity") || ((method == fiber.MethodGet || method == fiber.MethodPost) && path == "/tasks") ||
 			((method == fiber.MethodPatch || method == fiber.MethodDelete) && strings.HasPrefix(path, "/tasks/") && validTaskID(strings.TrimPrefix(path, "/tasks/"))) ||
 			(method == fiber.MethodPatch && path == "/users/me") {

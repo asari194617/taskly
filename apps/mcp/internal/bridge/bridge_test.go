@@ -18,7 +18,10 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-var toolNames = []string{"tasks_create", "tasks_delete", "tasks_list", "tasks_update", "user_get", "user_update"}
+var toolNames = []string{
+	"academic_events", "academic_search_courses", "academic_terms", "academic_timetable", "ical_settings",
+	"tasks_create", "tasks_delete", "tasks_list", "tasks_update", "user_get", "user_update",
+}
 
 func connect(t *testing.T, transport mcp.Transport) *mcp.ClientSession {
 	t.Helper()
@@ -48,6 +51,11 @@ func checkTools(t *testing.T, session *mcp.ClientSession) {
 	names := make([]string, 0, len(result.Tools))
 	for _, tool := range result.Tools {
 		names = append(names, tool.Name)
+		readOnly := strings.HasPrefix(tool.Name, "academic_") || tool.Name == "ical_settings" ||
+			tool.Name == "tasks_list" || tool.Name == "user_get"
+		if tool.Annotations == nil || tool.Annotations.ReadOnlyHint != readOnly {
+			t.Errorf("incorrect read-only hint for %s: %+v", tool.Name, tool.Annotations)
+		}
 		if tool.Name == "user_update" {
 			input := tool.InputSchema.(map[string]any)
 			patch := input["properties"].(map[string]any)["patch"].(map[string]any)
@@ -55,6 +63,14 @@ func checkTools(t *testing.T, session *mcp.ClientSession) {
 			if patch["additionalProperties"] != false || len(fields) != 2 ||
 				fields["display_name"] == nil || fields["notification_lang"] == nil {
 				t.Fatalf("unexpected user_update schema: %v", patch)
+			}
+		}
+		if tool.Name == "ical_settings" {
+			input := tool.InputSchema.(map[string]any)
+			kind := input["properties"].(map[string]any)["kind"].(map[string]any)
+			if !reflect.DeepEqual(input["required"], []any{"kind"}) ||
+				!reflect.DeepEqual(kind["enum"], []any{"tasks", "timetable", "events"}) {
+				t.Errorf("unexpected ical_settings schema: %v", input)
 			}
 		}
 	}
@@ -73,6 +89,18 @@ func TestBridge(t *testing.T) {
 		switch r.Method + " " + r.URL.RequestURI() {
 		case "GET /mcp/tasks?limit=1&q=integration+%26+report&scope=all":
 			fmt.Fprint(w, `[{ "id": 42, "title": "MCP integration test", "subject_name_ja": "数学", "is_completed": false }]`)
+		case "GET /mcp/tasks?scope=all&subject_id=25":
+			fmt.Fprint(w, `[{"id":42,"subject_id":25}]`)
+		case "GET /mcp/academic/terms":
+			fmt.Fprint(w, `[{"id":"2026-fall","cohorts":[{"id":"ec4"}]}]`)
+		case "GET /mcp/academic/mcp/timetable?cohort_id=ec4&from=2026-12-01&term_id=2026-fall&to=2026-12-02":
+			fmt.Fprint(w, `{"occurrences":[{"courseId":"control"}]}`)
+		case "GET /mcp/academic/mcp/courses?cohort_id=ec4&limit=5&offset=20&search=C%2B%2B+%26+%E6%BC%94%E7%BF%92&subject_id=25&term_id=2026-fall":
+			fmt.Fprint(w, `{"items":[{"name":"C++ 演習","subjectId":25}],"nextOffset":25}`)
+		case "GET /mcp/academic/mcp/events?cohort_id=ec4&from=2026-12-01&limit=5&offset=20&to=2026-12-31":
+			fmt.Fprint(w, `{"items":[{"name":"冬季休業"}]}`)
+		case "GET /mcp/academic/mcp/ical-settings?cohort_id=ec4&kind=timetable":
+			fmt.Fprint(w, `{"url":"https://taskly.example.test/settings/ical?cohort=ec4&kind=timetable"}`)
 		case "POST /mcp/tasks":
 			if string(body) != `{"is_completion_disabled":true,"title":"new"}` {
 				t.Errorf("unexpected create body %s", body)
@@ -121,7 +149,18 @@ func TestBridge(t *testing.T) {
 		fail bool
 	}{
 		{"tasks_list", map[string]any{"limit": 1, "search": "integration & report", "scope": "all"}, `[{"id":42,"title":"MCP integration test","subject_name_ja":"数学","is_completed":false}]`, false},
+		{"tasks_list", map[string]any{"scope": "all", "subject_id": 25}, `[{"id":42,"subject_id":25}]`, false},
 		{"tasks_list", map[string]any{"scope": "invalid"}, "invalid scope", true},
+		{"tasks_list", map[string]any{"subject_id": 0}, "invalid subject_id", true},
+		{"tasks_list", map[string]any{"subject_id": maxSafeInteger + 1}, "invalid subject_id", true},
+		{"academic_terms", nil, `[{"id":"2026-fall","cohorts":[{"id":"ec4"}]}]`, false},
+		{"academic_timetable", map[string]any{"cohort_id": "ec4", "from": "2026-12-01", "term_id": "2026-fall", "to": "2026-12-02"}, `{"occurrences":[{"courseId":"control"}]}`, false},
+		{"academic_search_courses", map[string]any{"cohort_id": "ec4", "limit": 5, "offset": 20, "search": "C++ & 演習", "subject_id": 25, "term_id": "2026-fall"}, `{"items":[{"name":"C++ 演習","subjectId":25}],"nextOffset":25}`, false},
+		{"academic_search_courses", map[string]any{"limit": "5"}, "invalid limit", true},
+		{"academic_events", map[string]any{"cohort_id": "ec4", "from": "2026-12-01", "limit": 5, "offset": 20, "to": "2026-12-31"}, `{"items":[{"name":"冬季休業"}]}`, false},
+		{"academic_events", map[string]any{"user_id": 42}, `unexpected argument "user_id"`, true},
+		{"ical_settings", map[string]any{"kind": "timetable", "cohort_id": "ec4"}, `{"url":"https://taskly.example.test/settings/ical?cohort=ec4&kind=timetable"}`, false},
+		{"ical_settings", nil, "missing kind", true},
 		{"tasks_create", map[string]any{"title": "new", "is_completion_disabled": true}, `{"id":42}`, false},
 		{"tasks_update", map[string]any{"id": 42, "patch": map[string]any{"deadline": nil, "is_require_hand_in": false}}, `{"ok":true}`, false},
 		{"tasks_delete", map[string]any{"id": 42}, `HTTP 403 Forbidden: {"error":"forbidden"}`, true},
@@ -142,13 +181,21 @@ func TestStdioBinary(t *testing.T) {
 		t.Skip("set TASKLY_MCP_TEST_BINARY to a built executable")
 	}
 	api := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path != "/tasks" || r.Header.Get("X-MCP-Token") != "stdio-test-token" {
-			t.Errorf("unexpected request to %s or missing token", r.URL)
+		if r.Header.Get("X-MCP-Token") != "stdio-test-token" {
+			t.Error("missing MCP token")
 			w.WriteHeader(500)
 			return
 		}
 		w.Header().Set("Content-Type", "application/json")
-		fmt.Fprint(w, `[]`)
+		switch r.Method + " " + r.URL.RequestURI() {
+		case "GET /tasks", "GET /academic/terms":
+			fmt.Fprint(w, `[]`)
+		case "GET /academic/mcp/ical-settings?kind=events":
+			fmt.Fprint(w, `{"url":"https://taskly.example.test/settings/ical?kind=events"}`)
+		default:
+			t.Errorf("unexpected request %s %s", r.Method, r.URL)
+			w.WriteHeader(500)
+		}
 	}))
 	t.Cleanup(api.Close)
 	binary, err := filepath.Abs(binary)
@@ -163,6 +210,8 @@ func TestStdioBinary(t *testing.T) {
 	session := connect(t, &mcp.CommandTransport{Command: cmd})
 	checkTools(t, session)
 	call(t, ctx, session, "tasks_list", nil, "[]", false)
+	call(t, ctx, session, "academic_terms", nil, "[]", false)
+	call(t, ctx, session, "ical_settings", map[string]any{"kind": "events"}, `{"url":"https://taskly.example.test/settings/ical?kind=events"}`, false)
 }
 
 func call(t *testing.T, ctx context.Context, session *mcp.ClientSession, name string, args map[string]any, want string, wantErr bool) {

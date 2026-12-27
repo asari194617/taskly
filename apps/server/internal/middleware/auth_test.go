@@ -12,7 +12,7 @@ import (
 	"gorm.io/gorm"
 )
 
-func TestMCPTokenOnlyAccessesTaskRoutes(t *testing.T) {
+func TestMCPTokenRouteScope(t *testing.T) {
 	db, err := gorm.Open(sqlite.Open("file:mcp-auth?mode=memory&cache=shared"), &gorm.Config{})
 	if err != nil {
 		t.Fatal(err)
@@ -33,15 +33,21 @@ func TestMCPTokenOnlyAccessesTaskRoutes(t *testing.T) {
 	mw := NewMiddleware(db, nil, nil)
 	app := fiber.New()
 	app.Use(mw.ApiKeyRouteScope)
-	app.Get("/tasks", mw.AuthRequired, func(c *fiber.Ctx) error {
+	respond := func(c *fiber.Ctx) error {
 		if c.Locals("mcpToken") != true {
 			return c.SendStatus(500)
 		}
 		return c.SendStatus(200)
-	})
-	app.Get("/settings", mw.AuthRequired, func(c *fiber.Ctx) error { return c.SendStatus(200) })
-	request := func(path, token string) int {
-		req := httptest.NewRequest("GET", path, nil)
+	}
+	paths := []string{
+		"/tasks", "/academic/terms", "/academic/mcp/timetable", "/academic/mcp/courses", "/academic/mcp/events", "/academic/mcp/ical-settings",
+	}
+	for _, path := range paths {
+		app.Get(path, mw.AuthRequired, respond)
+	}
+	request := func(method, path, token string) int {
+		t.Helper()
+		req := httptest.NewRequest(method, path, nil)
 		req.Header.Set("X-MCP-Token", token)
 		res, err := app.Test(req)
 		if err != nil {
@@ -50,14 +56,21 @@ func TestMCPTokenOnlyAccessesTaskRoutes(t *testing.T) {
 		defer res.Body.Close()
 		return res.StatusCode
 	}
-	if status := request("/tasks", "valid-token"); status != 200 {
-		t.Fatalf("valid task status = %d", status)
+	for _, path := range paths {
+		if status := request("GET", path, "valid-token"); status != 200 {
+			t.Errorf("GET %s with a valid token: status = %d", path, status)
+		}
+		if status := request("GET", path, "invalid-token"); status != 401 {
+			t.Errorf("GET %s with an invalid token: status = %d", path, status)
+		}
 	}
-	if status := request("/tasks", "invalid-token"); status != 401 {
-		t.Fatalf("invalid token status = %d", status)
+	for _, path := range []string{"/settings", "/admin/academic/terms", "/academic/terms/2026-undergrad-second", "/ical/tokens", "/academic/mcp/timetable/extra"} {
+		if status := request("GET", path, "valid-token"); status != 403 {
+			t.Errorf("GET %s out of scope: status = %d", path, status)
+		}
 	}
-	if status := request("/settings", "valid-token"); status != 403 {
-		t.Fatalf("out-of-scope status = %d", status)
+	if status := request("POST", "/academic/mcp/ical-settings", "valid-token"); status != 403 {
+		t.Errorf("academic write out of scope: status = %d", status)
 	}
 }
 
