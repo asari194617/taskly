@@ -37,11 +37,13 @@ Airflow イメージ内の `mysqldump` は MySQL 8.4 版であることを `mysq
 
 本番 DB に復元しないでください。検証用 MySQL に対し、次を実行します。
 
-```sh
-# FTPS から任意の正式名のバックアップを取得する。資格情報は対話入力または
-# 権限600の curl 設定ファイルに保存し、コマンドラインには載せない。
-curl --fail --ssl-reqd --ftp-ssl-control --user "$FTP_USER" \
-  "ftp://$FTP_HOST$FTP_DIR/backup-YYYYMMDD-HHMMSS.sql.gz.age" \
+```bash
+set -o pipefail
+# 取得対象がメタDBの場合は FTP_DIR の末尾に /airflow を指定する。
+# FTPS の制御とデータ転送の両方に TLS を必須とする。
+# パスワードは対話入力または権限600の curl 設定ファイルで渡す。
+curl --fail --ssl-reqd --user "$FTP_USER" \
+  "ftp://$FTP_HOST:${FTP_PORT:-21}/$FTP_DIR/backup-YYYYMMDD-HHMMSS.sql.gz.age" \
   -o backup.sql.gz.age
 age -d -i /safe/path/backup-age-key.txt backup.sql.gz.age | gzip -t
 age -d -i /safe/path/backup-age-key.txt backup.sql.gz.age | gzip -dc \
