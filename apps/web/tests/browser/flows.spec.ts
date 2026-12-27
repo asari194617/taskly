@@ -587,14 +587,25 @@ for (const width of [320, 390, 767, 1440]) {
       expect(desktopNav!.y).toBeLessThan(120);
       expect(desktopNav!.x).toBeLessThan(30);
     }
-    await mainNav.getByRole("link", { name: "設定" }).click();
-    await expect(page.getByRole("main").getByRole("heading", { name: "設定", exact: true })).toBeVisible();
-    await expect(mainNav.getByRole("link", { name: "設定" })).toHaveAttribute("aria-current", "page");
+    const moreLink = mainNav.getByRole("link", { name: "もっと見る" });
+    const main = page.getByRole("main");
+    await moreLink.click();
+    await expect(page).toHaveURL(/\/settings$/);
+    await expect(main.getByRole("heading", { name: "もっと見る" })).toBeVisible();
+    await expect(moreLink).toHaveAttribute("aria-current", "page");
+    await expect(main.getByRole("link", { name: /^Taskly Learn/ })).toHaveAttribute("href", "https://learn.taskly.iy0306.com/");
+    await expect(main.getByRole("link", { name: /^企業ガイダンス/ })).toHaveAttribute("href", "https://nnct-corp-guidance-2026.taskly.iy0306.com/");
+    await expect(page.getByRole("navigation", { name: "設定項目" })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
     if (width < 768) {
       const navBox = await mainNav.boundingBox();
       expect(navBox!.y).toBeGreaterThan(760);
     }
-    await page.getByRole("main").getByRole("link", { name: /基本設定/ }).click();
+    await main.getByRole("link", { name: "設定", exact: true }).click();
+    await expect(page).toHaveURL(/\/settings\/overview$/);
+    await expect(main.getByRole("heading", { name: "設定", exact: true })).toBeVisible();
+    await expect(moreLink).toHaveAttribute("aria-current", "location");
+    await main.getByRole("link", { name: /基本設定/ }).click();
     await expect(page.getByRole("heading", { name: "基本設定", exact: true })).toBeVisible();
 
     if (width < 768) {
@@ -635,6 +646,9 @@ test("リロードなしの遷移でダークテーマと英語表示を維持�
   await page.goto("/home");
   await expect(page.getByRole("heading", { name: "Task List" })).toBeVisible();
   const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+  await page.getByRole("link", { name: "More", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "More", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Company Guidance", exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Settings", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/dark/);
@@ -648,7 +662,7 @@ test("リロードなしの遷移でダークテーマと英語表示を維持�
 
 test("アカウントメニューからガイドに遷移し、履歴とメニューを操作できる", async ({ page }) => {
   await mockApi(page, { authenticated: true });
-  await page.goto("/settings");
+  await page.goto("/settings/overview");
   const account = page.getByRole("button", { name: /アカウントメニュー: Browser Tester/ });
   await expect(account).toBeVisible();
   const timeOrigin = await page.evaluate(() => performance.timeOrigin);
@@ -676,14 +690,14 @@ test("公開ページから保護ページへの遷移でもログインを要�
   await page.getByRole("link", { name: "設定へ →" }).click();
   await expect(page.getByText("OAuth start reached")).toBeVisible();
   await expect(page).toHaveURL((url) => url.origin === oauthStart.origin && url.pathname === oauthStart.pathname);
-  expect(new URL(page.url()).searchParams.get("next")).toBe("/settings");
+  expect(new URL(page.url()).searchParams.get("next")).toBe("/settings/overview");
 });
 
 test("公開ページから保護ページへの遷移でも規約同意を要求する", async ({ page }) => {
   await mockApi(page, { authenticated: true, agreedPolicies: false });
   await page.goto("/guide");
   await page.getByRole("link", { name: "設定へ →" }).click();
-  await expect(page).toHaveURL(/\/consent\?next=%2Fsettings$/);
+  await expect(page).toHaveURL(/\/consent\?next=%2Fsettings%2Foverview$/);
 });
 
 test("ヘッダーロゴは認証確認中も有効で、ログイン確認後にホームを指す", async ({ page }) => {
@@ -847,6 +861,7 @@ for (const width of [320, 390, 1440]) {
     }
 
     await account.click();
+    await expect(page.getByRole("menuitem", { name: "設定", exact: true })).toHaveAttribute("href", "/settings/overview");
     await expect(page.getByRole("menuitem", { name: "規約とポリシー" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/");
     await expect(page.getByRole("menuitem", { name: "退会後のデータ取扱い" })).toHaveCount(0);
     await expect(page.getByRole("menuitem", { name: "ガイド" })).toHaveAttribute("href", "/guide");
@@ -860,7 +875,7 @@ for (const width of [320, 390, 1440]) {
     await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
 
     await selectLanguage(page, "表示言語", "English");
-    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "More", exact: true })).toBeVisible();
     await expect(page.locator("html")).toHaveAttribute("lang", "en");
     await page.reload();
     await expect(page.locator("html")).toHaveClass(/dark/);

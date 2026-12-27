@@ -44,7 +44,7 @@ export default function GuidePage() {
             </p>
             <a
               className="mt-3 inline-block text-sm font-medium text-primary underline-offset-4 hover:underline"
-              href="/settings"
+              href="/settings/overview"
             >
               設定へ →
             </a>
