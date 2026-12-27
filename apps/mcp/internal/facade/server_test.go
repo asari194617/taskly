@@ -116,6 +116,9 @@ func TestTasks(t *testing.T) {
 			if query.Get("q") == "shared" && query.Get("scope") != "all" {
 				t.Errorf("missing shared scope: %v", query)
 			}
+			if query.Get("q") == "linked" && query.Get("subject_id") != "7" {
+				t.Errorf("missing exact subject filter: %v", query)
+			}
 			switch query.Get("q") {
 			case "report & 日本語":
 				if query.Get("limit") != "50" || query.Get("offset") != "10" {
@@ -157,6 +160,8 @@ func TestTasks(t *testing.T) {
 		{"GET", "/tasks", "", list, 200},
 		{"GET", "/tasks?limit=999&offset=-10&q=clamped", "", list, 200},
 		{"GET", "/tasks?q=shared&scope=all", "", list, 200},
+		{"GET", "/tasks?q=linked&scope=all&subject_id=7", "", list, 200},
+		{"GET", "/tasks?subject_id=7.5", "", `{"error":"invalid subject_id"}`, 400},
 		{"GET", "/tasks?scope=someone-else", "", `{"error":"invalid scope"}`, 400},
 		{"POST", "/tasks", `{"title":"new","subject_id":1}`, `{"id":8}`, 201},
 		{"PATCH", "/tasks/8", `{"title":"updated"}`, `{"ok":true}`, 200},
@@ -171,7 +176,7 @@ func TestTasks(t *testing.T) {
 			check(t, request(h, tt.method, tt.path, "allowed", tt.body), tt.status, tt.want)
 		})
 	}
-	if calls.Load() != 7 {
+	if calls.Load() != 8 {
 		t.Fatalf("upstream called %d times", calls.Load())
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"strings"
 	"testing"
 
@@ -12,6 +13,19 @@ import (
 )
 
 func TestRemoteTransport(t *testing.T) {
+	academicCalls := []struct {
+		name, path, arguments, query, response, marker string
+	}{
+		{"academic_terms", "/academic/terms", `{}`, "", `[{"id":"2026-undergrad-second"}]`, "2026-undergrad-second"},
+		{"academic_timetable", "/academic/mcp/timetable", `{"cohort_id":"ec4","from":"2026-12-21","to":"2026-12-25"}`,
+			"cohort_id=ec4&from=2026-12-21&to=2026-12-25", `{"occurrences":[{"period":"1–2"}]}`, "1–2"},
+		{"academic_search_courses", "/academic/mcp/courses", `{"search":"制御 + A","subject_id":7}`,
+			url.Values{"search": {"制御 + A"}, "subject_id": {"7"}}.Encode(), `{"items":[{"name":"制御工学"}]}`, "制御工学"},
+		{"academic_events", "/academic/mcp/events", `{"from":"2026-10-01","to":"2026-11-02"}`,
+			"from=2026-10-01&to=2026-11-02", `{"items":[{"name":"未工祭"}]}`, "未工祭"},
+		{"ical_settings", "/academic/mcp/ical-settings", `{"kind":"timetable","cohort_id":"ec4"}`,
+			"cohort_id=ec4&kind=timetable", `{"url":"https://taskly.example.test/settings/ical?cohort=ec4&kind=timetable"}`, "/settings/ical"},
+	}
 	db, mock, err := sqlmock.New(sqlmock.QueryMatcherOption(sqlmock.QueryMatcherEqual))
 	if err != nil {
 		t.Fatal(err)
@@ -38,6 +52,19 @@ func TestRemoteTransport(t *testing.T) {
 			}
 			fmt.Fprint(w, `{"items":[{"ID":1,"Title":"test task","subject_name_ja":"数学","is_completed":true}]}`)
 		default:
+			for _, call := range academicCalls {
+				if r.URL.Path != call.path {
+					continue
+				}
+				if r.Header.Get("X-MCP-OAuth-Token") != "oauth-token" && r.Header.Get("X-MCP-Token") != "legacy-token" {
+					t.Error("academic request missing the user's credential")
+				}
+				if r.Method != http.MethodGet || r.URL.Query().Encode() != call.query {
+					t.Errorf("unexpected academic request: %s %s", r.Method, r.URL)
+				}
+				fmt.Fprint(w, call.response)
+				return
+			}
 			t.Errorf("unexpected upstream path %s", r.URL.Path)
 		}
 	}))
@@ -82,28 +109,48 @@ func TestRemoteTransport(t *testing.T) {
 	var tools struct {
 		Result struct {
 			Tools []struct {
-				Name string
-				Meta map[string]any `json:"_meta"`
+				Name        string
+				Meta        map[string]any `json:"_meta"`
+				Annotations struct {
+					ReadOnlyHint bool `json:"readOnlyHint"`
+				}
 			}
 		}
 	}
-	if list.Code != 200 || json.Unmarshal(list.Body.Bytes(), &tools) != nil || len(tools.Result.Tools) != 6 {
+	if list.Code != 200 || json.Unmarshal(list.Body.Bytes(), &tools) != nil || len(tools.Result.Tools) != 6+len(academicCalls) {
 		t.Fatalf("list %d: %s", list.Code, list.Body)
 	}
+	readOnly := make(map[string]bool, len(tools.Result.Tools))
 	for _, tool := range tools.Result.Tools {
 		if tool.Meta["securitySchemes"] == nil {
 			t.Errorf("missing auth metadata for %s", tool.Name)
 		}
+		readOnly[tool.Name] = tool.Annotations.ReadOnlyHint
 	}
-	for _, token := range []string{"legacy-token", "oauth-token"} {
+	for _, call := range academicCalls {
+		if !readOnly[call.name] {
+			t.Errorf("missing read-only tool: %s", call.name)
+		}
+	}
+	authorize := func(token string) {
 		if token == "legacy-token" {
 			allowToken(mock, token)
-		} else {
-			expectToken(mock, token).WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
+			return
 		}
+		expectToken(mock, token).WillReturnRows(sqlmock.NewRows([]string{"user_id"}))
+	}
+	for _, token := range []string{"legacy-token", "oauth-token"} {
+		authorize(token)
 		result := request(token, "", "tools/call", `{"name":"tasks_list","arguments":{"scope":"all"}}`)
 		if result.Code != 200 || !strings.Contains(result.Body.String(), "test task") || !strings.Contains(result.Body.String(), `\"subject_name_ja\":\"数学\"`) || !strings.Contains(result.Body.String(), `\"is_completed\":true`) {
 			t.Fatalf("call %d: %s", result.Code, result.Body)
+		}
+		for _, call := range academicCalls {
+			authorize(token)
+			result := request(token, "", "tools/call", `{"name":"`+call.name+`","arguments":`+call.arguments+`}`)
+			if result.Code != 200 || !strings.Contains(result.Body.String(), call.marker) || strings.Contains(result.Body.String(), `"isError":true`) {
+				t.Fatalf("%s over %s: %d %s", call.name, token, result.Code, result.Body)
+			}
 		}
 	}
 	// OAuth identities must not be reused by a different request.

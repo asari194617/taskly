@@ -74,6 +74,12 @@ func TestMCPOAuthResourceAndRouteBoundaries(t *testing.T) {
 		return c.SendStatus(200)
 	})
 	app.Get("/users/mcp-identity", func(c *fiber.Ctx) error { return c.SendStatus(200) })
+	app.Get("/academic/mcp/timetable", func(c *fiber.Ctx) error {
+		if c.Locals("user").(*domain.User).ID != user.ID {
+			return c.SendStatus(500)
+		}
+		return c.SendStatus(200)
+	})
 	app.Get("/settings", func(c *fiber.Ctx) error { return c.SendStatus(200) })
 	call := func(path, token string, ambiguous bool) int {
 		req := httptest.NewRequest("GET", path, nil)
@@ -93,6 +99,15 @@ func TestMCPOAuthResourceAndRouteBoundaries(t *testing.T) {
 	}
 	if got := call("/users/mcp-identity", "valid", false); got != 200 {
 		t.Fatalf("identity status %d", got)
+	}
+	if got := call("/academic/mcp/timetable", "valid", false); got != 200 {
+		t.Fatalf("academic route status %d", got)
+	}
+	if got := call("/academic/mcp/timetable", "wrong-aud", false); got != 401 {
+		t.Fatalf("wrong audience on academic route: %d", got)
+	}
+	if got := call("/ical/tokens", "valid", false); got != 403 {
+		t.Fatalf("token management reachable through OAuth: %d", got)
 	}
 	for _, token := range []string{"wrong-aud", "wrong-client", "wrong-scope", "wrong-issuer", "expired", "revoked"} {
 		if got := call("/tasks", token, false); got != 401 {

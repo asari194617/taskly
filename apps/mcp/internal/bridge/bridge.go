@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -25,6 +26,8 @@ type bridge struct {
 }
 
 type schema map[string]any
+
+const maxSafeInteger = 1<<53 - 1
 
 func object(properties schema) schema {
 	return schema{"type": "object", "properties": properties}
@@ -73,29 +76,31 @@ func (b bridge) server(name, version string) *mcp.Server {
 	id := object(schema{"id": integer})
 
 	b.addTool(s, "tasks_list", "List tasks with subject names, details, attachments, and your completion status. Use scope=all to include visible tasks created by other users, including your assignments; scope=own (default) lists tasks you created.", object(schema{
-		"limit":  schema{"type": "integer", "minimum": 1, "maximum": 500},
-		"offset": schema{"type": "integer", "minimum": 0},
-		"search": text,
-		"scope":  schema{"type": "string", "enum": []string{"own", "all"}, "description": "all: visible tasks including other creators; own: tasks you created (default)"},
-	}), b.listTasks)
-	b.addTool(s, "tasks_create", "Create a new task", task, b.createTask)
+		"limit":      schema{"type": "integer", "minimum": 1, "maximum": 500},
+		"offset":     schema{"type": "integer", "minimum": 0},
+		"search":     text,
+		"scope":      schema{"type": "string", "enum": []string{"own", "all"}, "description": "all: visible tasks including other creators; own: tasks you created (default)"},
+		"subject_id": schema{"type": "integer", "minimum": 1, "maximum": maxSafeInteger, "description": "Filter by the exact Taskly subject ID returned by academic_search_courses or academic_timetable."},
+	}), true, b.listTasks)
+	b.addTool(s, "tasks_create", "Create a new task", task, false, b.createTask)
 	b.addTool(s, "tasks_update", "Patch update a task", object(schema{"id": integer, "patch": task}),
-		b.byID(http.MethodPatch, "/tasks/"))
-	b.addTool(s, "tasks_delete", "Delete a task by id", id, b.byID(http.MethodDelete, "/tasks/"))
-	b.addTool(s, "user_get", "Get a user by id", id, b.byID(http.MethodGet, "/users/"))
+		false, b.byID(http.MethodPatch, "/tasks/"))
+	b.addTool(s, "tasks_delete", "Delete a task by id", id, false, b.byID(http.MethodDelete, "/tasks/"))
+	b.addTool(s, "user_get", "Get a user by id", id, true, b.byID(http.MethodGet, "/users/"))
 	b.addTool(s, "user_update", "Update your display name or notification language",
-		object(schema{"id": integer, "patch": profile}), b.byID(http.MethodPatch, "/users/"))
+		object(schema{"id": integer, "patch": profile}), false, b.byID(http.MethodPatch, "/users/"))
+	b.addAcademicTools(s)
 	return s
 }
 
-func (b bridge) addTool(s *mcp.Server, name, description string, input schema,
+func (b bridge) addTool(s *mcp.Server, name, description string, input schema, readOnly bool,
 	run func(context.Context, json.RawMessage) (string, error)) {
-	tool := &mcp.Tool{Name: name, Description: description, InputSchema: input}
-	if b.handler != nil {
-		tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: name == "tasks_list" || name == "user_get"}
-		if b.oauth {
-			tool.Meta = mcp.Meta{"securitySchemes": []map[string]any{{"type": "oauth2", "scopes": []string{"taskly:mcp"}}}}
-		}
+	tool := &mcp.Tool{
+		Name: name, Description: description, InputSchema: input,
+		Annotations: &mcp.ToolAnnotations{ReadOnlyHint: readOnly},
+	}
+	if b.oauth {
+		tool.Meta = mcp.Meta{"securitySchemes": []map[string]any{{"type": "oauth2", "scopes": []string{"taskly:mcp"}}}}
 	}
 	s.AddTool(tool,
 		func(ctx context.Context, request *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -116,10 +121,11 @@ func (b bridge) addTool(s *mcp.Server, name, description string, input schema,
 
 func (b bridge) listTasks(ctx context.Context, args json.RawMessage) (string, error) {
 	var input struct {
-		Limit  json.Number
-		Offset json.Number
-		Search string
-		Scope  string
+		Limit     json.Number
+		Offset    json.Number
+		Search    string
+		Scope     string
+		SubjectID *uint64 `json:"subject_id"`
 	}
 	if err := json.Unmarshal(args, &input); err != nil {
 		return "", errors.New("invalid task list arguments")
@@ -140,11 +146,13 @@ func (b bridge) listTasks(ctx context.Context, args json.RawMessage) (string, er
 		}
 		query.Set("scope", input.Scope)
 	}
-	path := "/tasks"
-	if len(query) > 0 {
-		path += "?" + query.Encode()
+	if input.SubjectID != nil {
+		if *input.SubjectID == 0 || *input.SubjectID > maxSafeInteger {
+			return "", errors.New("invalid subject_id")
+		}
+		query.Set("subject_id", strconv.FormatUint(*input.SubjectID, 10))
 	}
-	return b.request(ctx, http.MethodGet, path, nil)
+	return b.get(ctx, "/tasks", query)
 }
 
 func (b bridge) createTask(ctx context.Context, args json.RawMessage) (string, error) {
@@ -161,7 +169,7 @@ func (b bridge) byID(method, prefix string) func(context.Context, json.RawMessag
 			return "", errors.New("invalid tool arguments")
 		}
 		id, err := input.ID.Float64()
-		if err != nil || id < 1 || id > 1<<53-1 || id != float64(uint64(id)) {
+		if err != nil || id < 1 || id > maxSafeInteger || id != float64(uint64(id)) {
 			return "", errors.New("invalid id")
 		}
 		var body []byte
@@ -173,6 +181,13 @@ func (b bridge) byID(method, prefix string) func(context.Context, json.RawMessag
 		}
 		return b.request(ctx, method, prefix+input.ID.String(), body)
 	}
+}
+
+func (b bridge) get(ctx context.Context, path string, query url.Values) (string, error) {
+	if len(query) != 0 {
+		path += "?" + query.Encode()
+	}
+	return b.request(ctx, http.MethodGet, path, nil)
 }
 
 func (b bridge) request(ctx context.Context, method, path string, body []byte) (string, error) {

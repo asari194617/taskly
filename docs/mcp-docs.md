@@ -24,22 +24,46 @@ Bearer ヘッダーを指定できるクライアントでは、Web UI の **設
 
 ## 提供ツール
 
-- `tasks_list`: `{ limit?, offset?, search?, scope? }`
-- `tasks_create`: `{ title, subject_id, deadline, description?, type?, is_require_hand_in?, is_self_check_required?, is_completion_disabled?, deadline_since?, deadline_until? }`
-- `tasks_update`: `{ id, patch }`
-- `tasks_delete`: `{ id }`
-- `user_get`: `{ id }`
-- `user_update`: `{ id, patch: { display_name?, notification_lang? } }`（本人のみ。`notification_lang` は `ja` または `en`）
+リモート MCP と stdio ブリッジで同じツールを利用できます。
+
+### 課題とアカウント
+
+| ツール | 引数 |
+| --- | --- |
+| `tasks_list` | `limit?`, `offset?`, `search?`, `scope?`, `subject_id?` |
+| `tasks_create` | `title`, `subject_id`, `deadline`, `description?`, `type?`, `is_require_hand_in?`, `is_self_check_required?`, `is_completion_disabled?`, `deadline_since?`, `deadline_until?` |
+| `tasks_update` | `id`, `patch` |
+| `tasks_delete` | `id` |
+| `user_get` | `id` |
+| `user_update` | `id`, `patch`（本人の `display_name` または `notification_lang`。言語は `ja` または `en`） |
 
 `tasks_list` は課題のタイトル・説明・科目 ID と日英の科目名 (`subject_name_ja` / `subject_name_en`)、種別、提出・自己採点・完了入力の設定、期限と時限、登録者 ID、登録・更新日時、添付画像のキーと閲覧 URL を返します。画像の閲覧 URL は発行から15分間有効です。
 
 - `scope: "all"` を指定すると、他のユーザーが登録した公開課題も含めて取得できます。省略時または `scope: "own"` の場合は本人が登録した課題を返します。いずれも非表示課題は除外され、期限を問わず ID の降順で取得できます（最大500件ずつ）。
+- `subject_id` を指定すると、その教科の課題に絞り込みます。
 - 各課題の `is_completed` と `completed_at` は認証された本人の完了状況と完了日時です。未完了または完了入力が無効な課題では `false` と `null` が返ります。
 - 例えば、自分の未完了課題を確認するには `tasks_list` を `{ "scope": "all" }` で呼び出し、`is_completed` と `is_completion_disabled` を確認してください。
 
 `AUTH_PROFILE_EXTERNAL=1` の環境では表示名は taskly-auth で変更します。
 MCP からの表示名更新は HTTP 409 になり、通知言語の更新は利用できます。
-HTTP endpoint の詳細は [MCP README](../apps/mcp/README.md) を参照してください。
+
+### 時間割と年間行事
+
+| ツール | 引数 | 取得内容 |
+| --- | --- | --- |
+| `academic_terms` | なし | 公開済みの学期と各学期のクラス |
+| `academic_timetable` | `term_id?`, `cohort_id?`, `from?`, `to?` | クラスの授業日・時限・教室と関連行事。休講、振替、教室変更を反映 |
+| `academic_search_courses` | `term_id?`, `cohort_id?`, `search?`, `subject_id?`, `limit?`, `offset?` | 科目の検索結果。登録済みのシラバスへのリンクや関連する Taskly の教科 ID を含む |
+| `academic_events` | `cohort_id?`, `from?`, `to?`, `limit?`, `offset?` | 年間行事予定。クラスを指定するとそのクラスに関係する行事 |
+| `ical_settings` | `kind`, `cohort_id?` | 種類を選択した Taskly の iCal 設定画面へのリンク |
+
+`academic_timetable` は、既定で電子制御工学科4年（`ec4`）を優先し、日本時間の現在の学期と週を選びます。別の学期やクラスを指定する場合は `academic_terms` で ID を確認できます。応答の期間は選んだ学期の範囲内です。`academic_events` の既定の範囲は日本時間の当月です。`from` と `to` は `YYYY-MM-DD` で、両端の日付を含みます。片方だけを指定すると、その日だけを取得します。時間割は最大31日間、年間行事は最大366日間を指定できます。
+
+`academic_search_courses` は公開済みの学期をまとめて検索でき、学期やクラスで絞り込めます。`search` は科目名・科目コード・別名・担当教員名を検索します。結果に関連する `subjectId` がある場合は、`tasks_list` の `subject_id` に指定できます。例えば `{"subject_id":42,"scope":"all"}` は、教科 ID `42` の閲覧可能な課題を返します。科目と年間行事は既定で20件ずつ、最大50件ずつ取得できます。続きがある場合は応答の `nextOffset` を次回の `offset` に指定します。
+
+`ical_settings` の `kind` は課題の `tasks`、授業時間割の `timetable`、年間行事予定の `events` です。`cohort_id` は `timetable` を指定したときに使えます。例えば `{"kind":"timetable","cohort_id":"ec4"}` で電子制御工学科4年を選択した設定画面を開けます。ユーザー固有の購読 URL は、リンク先でログインしたうえで発行します。[iCal フィード](ical-feed.md)
+
+HTTP API の詳細は [MCP README](../apps/mcp/README.md) を参照してください。
 
 ## ローカルで使う
 
@@ -66,6 +90,8 @@ MCP クライアントの URL は `http://localhost:3066/mcp` です。既存の
 ## 既存の stdio クライアント
 
 従来の `taskly-mcp` ブリッジも利用できます。ビルド済みクライアントのインストールは [配布ガイド](../apps/mcp-client-files/README.md) を参照してください。設定に `TASKLY_MCP_BASE_URL=https://mcp.taskly.iy0306.com` と `TASKLY_MCP_TOKEN` を指定します。
+
+stdio で公開するツールは実行ファイルに含まれます。旧版のブリッジから時間割などのツールを使うには、最新の実装をビルドしてクライアントを再起動します。[stdio ブリッジのビルド手順](../apps/mcp/README.md#stdio-ブリッジ)
 
 ## トラブルシュート
 

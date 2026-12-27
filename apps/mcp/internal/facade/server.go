@@ -84,6 +84,11 @@ func NewRemote(db *sql.DB, apiBaseURL, resource, issuer string) (http.Handler, e
 	mux.HandleFunc("DELETE /tasks/{id}", s.authenticate(s.modifyTask))
 	mux.HandleFunc("GET /users/{id}", s.authenticate(s.profile))
 	mux.HandleFunc("PATCH /users/{id}", s.authenticate(s.patchProfile))
+	for _, path := range []string{
+		"/academic/terms", "/academic/mcp/timetable", "/academic/mcp/courses", "/academic/mcp/events", "/academic/mcp/ical-settings",
+	} {
+		mux.HandleFunc("GET "+path, s.authenticate(s.academic(path)))
+	}
 	limiter := peerLimiter{peers: make(map[string]peerWindow)}
 	return limiter.wrap(mux), nil
 }
