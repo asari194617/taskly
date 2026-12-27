@@ -3,6 +3,7 @@ import { useLocation } from "react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { IcalSettingsLink } from "@/components/IcalSettingsLink";
 import { Button } from "@/components/ui/button";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
@@ -20,7 +21,7 @@ type Selection = { termId: string; cohortId: string; courseId?: string };
 type Bootstrap = { terms: TermSummary[]; selection: Selection; unlinked: boolean; unavailableCohort: boolean };
 const defaultCohortId = "ec4";
 const blankSelection = { termId: "", cohortId: "" };
-const selectClass = "h-10 w-full rounded-md border border-input bg-background px-2.5 text-sm text-foreground focus-visible:outline-2 focus-visible:outline-ring";
+const selectTriggerClass = "w-full min-w-0 px-2.5 text-foreground data-[size=default]:h-10 *:data-[slot=select-value]:block *:data-[slot=select-value]:truncate";
 
 function initialTerm(terms: TermSummary[], today: string) {
   return terms.find((term) => term.startsOn <= today && today <= term.endsOn)
@@ -276,41 +277,52 @@ export default function TimetablePage() {
         bootstrap.terms.length ? (
           <>
             <div className="flex flex-wrap gap-3 border-b pb-4">
-              <label className="grid min-w-[9rem] flex-1 gap-1 text-xs font-medium text-muted-foreground sm:max-w-52">
-                {copy.term}
-                <select
-                  className={selectClass}
+              <div className="grid min-w-36 flex-1 gap-1 text-xs font-medium text-muted-foreground sm:max-w-52">
+                <label htmlFor="timetable-term">{copy.term}</label>
+                <Select
                   value={selection.termId}
-                  onChange={(event) => {
-                    const next = bootstrap.terms.find((entry) => entry.id === event.currentTarget.value);
+                  onValueChange={(termId) => {
+                    const next = bootstrap.terms.find((entry) => entry.id === termId);
                     if (!next) return;
                     const preferred = next.cohorts.find((entry) => entry.id === selection.cohortId);
                     const fallback = next.cohorts.find((entry) => entry.id === defaultCohortId) ?? next.cohorts[0];
                     setSelection({ termId: next.id, cohortId: (preferred ?? fallback)?.id ?? "" });
                   }}
                 >
-                  {bootstrap.terms.map((entry) => {
-                    const year = lang === "ja" ? `${entry.academicYear}年度` : String(entry.academicYear);
-                    return <option key={entry.id} value={entry.id}>{entry.name.includes(String(entry.academicYear)) ? entry.name : `${year} ${entry.name}`}</option>;
-                  })}
-                </select>
-              </label>
-              <label className="grid min-w-[9rem] flex-1 gap-1 text-xs font-medium text-muted-foreground sm:max-w-60">
-                {copy.cohort}
-                <select
-                  className={selectClass}
+                  <SelectTrigger id="timetable-term" className={selectTriggerClass}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent position="popper" align="start">
+                    {bootstrap.terms.map((entry) => {
+                      const year = lang === "ja" ? `${entry.academicYear}年度` : String(entry.academicYear);
+                      return (
+                        <SelectItem key={entry.id} value={entry.id}>
+                          {entry.name.includes(String(entry.academicYear)) ? entry.name : `${year} ${entry.name}`}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="grid min-w-36 flex-1 gap-1 text-xs font-medium text-muted-foreground sm:max-w-60">
+                <label htmlFor="timetable-cohort">{copy.cohort}</label>
+                <Select
                   value={selection.cohortId}
                   disabled={!term?.cohorts.length}
-                  onChange={(event) => setSelection({
+                  onValueChange={(cohortId) => setSelection({
                     termId: selection.termId,
-                    cohortId: event.currentTarget.value,
+                    cohortId,
                     courseId: cohort ? undefined : selection.courseId,
                   })}
                 >
-                  {!cohort && term?.cohorts.length ? <option value="" disabled>{copy.chooseCohort}</option> : null}
-                  {(term?.cohorts ?? []).map((entry) => <option key={entry.id} value={entry.id}>{entry.name}</option>)}
-                </select>
-              </label>
+                  <SelectTrigger id="timetable-cohort" className={selectTriggerClass}>
+                    <SelectValue placeholder={term?.cohorts.length ? copy.chooseCohort : undefined} />
+                  </SelectTrigger>
+                  <SelectContent position="popper" align="start">
+                    {term?.cohorts.map((entry) => <SelectItem key={entry.id} value={entry.id}>{entry.name}</SelectItem>)}
+                  </SelectContent>
+                </Select>
+              </div>
             </div>
             {bootstrap.unlinked && bootstrap.selection.termId === selection.termId && (
               <p role="status" className="rounded-md border px-3 py-2 text-sm text-muted-foreground">{copy.unlinked}</p>

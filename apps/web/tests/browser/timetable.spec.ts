@@ -264,16 +264,35 @@ test("課題からのリンクがモバイルでも科目の詳細を開く", as
 });
 
 test("学期に年度を表示し、指定した学年・学科がある学期を開く", async ({ page }) => {
-  const advanced = { ...term, id: "2026-advanced-3", name: "専攻科 第3学期", cohorts: [{ id: "em1", name: "専攻科1年" }] };
-  await mockAcademicAPI(page, [advanced, term]);
+  const advancedCohort = { id: "em1", name: "専攻科1年" };
+  const advanced = { ...term, id: "2026-advanced-3", name: "専攻科 第3学期", cohorts: [advancedCohort] };
+  const empty = { ...term, id: "2026-advanced-4", name: "専攻科 第4学期", cohorts: [] };
+  await mockAcademicAPI(page, [advanced, term, empty]);
   await page.goto("/timetable?cohort=ec5");
-  await expect(page.getByRole("combobox", { name: "年度・学期" })).toHaveValue(term.id);
-  await expect(page.getByRole("option", { name: "2026年度 学科 後期" })).toHaveCount(1);
-  await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveValue(cohort.id);
+  const termSelect = page.getByRole("combobox", { name: "年度・学期" });
+  const cohortSelect = page.getByRole("combobox", { name: "学年・学科" });
+  await expect(termSelect).toHaveText("2026年度 学科 後期");
+  await expect(cohortSelect).toHaveText(cohort.name);
+
+  await termSelect.click();
+  await page.getByRole("option", { name: "2026年度 専攻科 第3学期" }).click();
+  await expect(cohortSelect).toHaveText(advancedCohort.name);
+
+  await termSelect.click();
+  await page.getByRole("option", { name: "2026年度 専攻科 第4学期" }).click();
+  await expect(cohortSelect).toBeDisabled();
+  await expect(page.getByText("この学期は学年・学科が登録されていません。")).toBeVisible();
 
   await page.goto(`/timetable?term=${advanced.id}&cohort=ec5`);
-  await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveValue("");
+  await expect(cohortSelect).toHaveText("学年・学科を選択");
   await expect(page.getByText(/指定された学年・学科はこの学期にありません/)).toBeVisible();
+  await cohortSelect.press("ArrowDown");
+  const option = page.getByRole("option", { name: advancedCohort.name });
+  await expect(option).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(cohortSelect).toHaveText(advancedCohort.name);
+  await expect(cohortSelect).toBeFocused();
+  await expect(page.getByRole("link", { name: "時間割のiCal設定" })).toHaveAttribute("href", `/settings/ical?kind=timetable&cohort=${advancedCohort.id}`);
 });
 
 test("初回表示では電子制御工学科4年の現在の学期を日本時間で選ぶ", async ({ page }) => {
@@ -286,12 +305,12 @@ test("初回表示では電子制御工学科4年の現在の学期を日本時�
   await page.clock.setFixedTime(new Date("2026-09-24T15:30:00Z"));
 
   await page.goto("/timetable");
-  await expect(page.getByRole("combobox", { name: "年度・学期" })).toHaveValue(current.id);
-  await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveValue(ec4.id);
+  await expect(page.getByRole("combobox", { name: "年度・学期" })).toHaveText("2026年度 学科 後期");
+  await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveText(ec4.name);
 
   await page.goto(`/timetable?term=${previous.id}&cohort=${cohort.id}`);
-  await expect(page.getByRole("combobox", { name: "年度・学期" })).toHaveValue(previous.id);
-  await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveValue(cohort.id);
+  await expect(page.getByRole("combobox", { name: "年度・学期" })).toHaveText("2026年度 学科 前期");
+  await expect(page.getByRole("combobox", { name: "学年・学科" })).toHaveText(cohort.name);
 });
 
 test("科目の検索結果はスクロールで続きが表示され、絞り込みで先頭の件数に戻る", async ({ page }) => {
