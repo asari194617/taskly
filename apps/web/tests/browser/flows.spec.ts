@@ -672,6 +672,7 @@ test("アカウントメニューからガイドに遷移し、履歴とメニ�
   await expect(page.getByRole("menu")).toHaveCount(0);
   await account.click();
   await expect(page.getByRole("menuitem", { name: "課題一覧" })).toBeVisible();
+  await expect(page.getByRole("menuitem", { name: "設定", exact: true })).toHaveAttribute("href", "/settings/overview");
   await page.goBack();
   await expect(page.getByRole("heading", { name: "設定", exact: true })).toBeVisible();
   await expect(account).toHaveAttribute("aria-expanded", "false");
@@ -861,7 +862,6 @@ for (const width of [320, 390, 1440]) {
     }
 
     await account.click();
-    await expect(page.getByRole("menuitem", { name: "設定", exact: true })).toHaveAttribute("href", "/settings/overview");
     await expect(page.getByRole("menuitem", { name: "規約とポリシー" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/");
     await expect(page.getByRole("menuitem", { name: "退会後のデータ取扱い" })).toHaveCount(0);
     await expect(page.getByRole("menuitem", { name: "ガイド" })).toHaveAttribute("href", "/guide");
