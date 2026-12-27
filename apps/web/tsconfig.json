@@ -5,16 +5,14 @@
     "jsx": "react-jsx",
     "strict": true,
     "skipLibCheck": true,
-    "baseUrl": ".",
     "paths": {
-      "@/*": ["src/*"]
+      "@/*": ["./src/*"]
     },
     "types": ["vite/client", "node"],
     "moduleResolution": "Bundler",
     "allowJs": true,
     "resolveJsonModule": true,
-    "noEmit": true,
-    "ignoreDeprecations": "6.0"
+    "noEmit": true
   },
   "exclude": ["dist", "public", "node_modules"]
 }
