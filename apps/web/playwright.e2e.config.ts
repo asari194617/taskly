@@ -12,9 +12,8 @@ export default defineConfig({
     trace: "retain-on-failure",
   },
   webServer: {
-    command: "PUBLIC_API_URL=http://localhost:3063 ASTRO_DEV_BACKGROUND=0 npm run dev -- --host localhost --port 4321",
+    command: "PUBLIC_API_URL=http://localhost:3063 npm run dev -- --host localhost --port 4321",
     url: "http://localhost:4321/login",
-    // cf forwards SIGTERM to the Astro process it starts in a separate process group.
     gracefulShutdown: { signal: "SIGTERM", timeout: 10_000 },
     reuseExistingServer: !process.env.CI,
     timeout: 120_000,

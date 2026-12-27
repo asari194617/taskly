@@ -1,4 +1,4 @@
-import { navigate } from "astro:transitions/client";
+import { useNavigate } from "react-router";
 import * as React from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
 import {
@@ -52,6 +52,7 @@ function startOfDay(d: Date): Date {
 }
 
 export default function TasksList() {
+  const navigate = useNavigate();
   const { dict } = useLang();
   const [enrolledElectivesOnly, setEnrolledElectivesOnly] = React.useState(true);
 
@@ -135,7 +136,7 @@ export default function TasksList() {
   const openCreate = React.useCallback(() => {
     if (window.matchMedia("(min-width: 768px)").matches) setCreateOpen(true);
     else void navigate("/tasks/new");
-  }, [setCreateOpen]);
+  }, [navigate, setCreateOpen]);
   // One-time bootstrap: subjects and my role; avoid reloading on each search
   React.useEffect(() => {
     loadSubjects()

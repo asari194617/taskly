@@ -1,4 +1,4 @@
-import { navigate } from "astro:transitions/client";
+import { useNavigate } from "react-router";
 import * as React from "react";
 import { gql } from "@/lib/graphql";
 import { Button } from "@/components/ui/button";
@@ -21,6 +21,7 @@ type Report = {
 };
 
 export default function AdminReports() {
+  const navigate = useNavigate();
   const [idParam, setIdParam] = React.useState<number | null>(null);
   const [qTaskId, setQTaskId] = React.useState<string>("");
   const [items, setItems] = React.useState<Report[] | null>(null);
@@ -101,7 +102,7 @@ export default function AdminReports() {
               onClick={() => {
                 const url = new URL(window.location.href);
                 url.searchParams.delete("id");
-                void navigate(url.toString());
+                void navigate(url.pathname + url.search + url.hash);
               }}
             >
               Back to list
@@ -141,7 +142,7 @@ export default function AdminReports() {
                     onClick={() => {
                       const url = new URL(window.location.href);
                       url.searchParams.set("id", String(r.id));
-                      void navigate(url.toString());
+                      void navigate(url.pathname + url.search + url.hash);
                     }}
                   >
                     Open

@@ -176,7 +176,7 @@ npm --prefix apps/web ci
 npm --prefix apps/web run dev
 ```
 
-`npm run dev` は `cf dev` から Astro を起動します。Web クライアントの待受先は `http://localhost:4321` です。ログイン、ログアウト、プロフィール、セキュリティ画面を試す場合は、使用する認証環境に合わせて `PUBLIC_AUTH_*` の URL を設定します。
+`npm run dev` は Vite を起動します。Web クライアントの待受先は `http://localhost:4321` です。ログイン、ログアウト、プロフィール、セキュリティ画面を試す場合は、使用する認証環境に合わせて `PUBLIC_AUTH_*` の URL を設定します。
 
 API と MCP のループバックポートはそれぞれ `3063` と `3066` です。MySQL、Redis、email-compose には Compose のネットワークから接続します。Go や MCP をホストで直接起動する場合は、開発用のポートマッピングかトンネルを用意し、`DB_HOST`、`DB_PORT`、Redis の接続設定を合わせてください。
 

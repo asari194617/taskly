@@ -20,9 +20,6 @@ bin/
 *.test
 **/vendor/
 
-# Astro
-/.astro/
-
 # macOS
 *.swp
 

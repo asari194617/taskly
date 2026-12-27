@@ -1,4 +1,4 @@
-import { navigate } from "astro:transitions/client";
+import { useNavigate } from "react-router";
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { TaskFormFields } from "@/features/tasks/TaskFormFields";
@@ -7,6 +7,7 @@ import { loadSubjects, type Subject, type Task } from "@/features/tasks/api";
 import { useLang } from "@/react/LanguageProvider";
 
 export default function TaskCreatePage() {
+  const navigate = useNavigate();
   const { lang, dict } = useLang();
   const [items, setItems] = React.useState<Task[] | null>(null);
   const { createValues, createSetters, createTask, creating } = useTaskActions(

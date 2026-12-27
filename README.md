@@ -8,7 +8,7 @@ Taskly は日直と課題を管理するサービスです。
 
 | パス | 役割 |
 | --- | --- |
-| [`apps/web/`](apps/web/) | Astro と React による Web クライアント。Cloudflare Pages に配信 |
+| [`apps/web/`](apps/web/) | Vite と React による Web クライアント。Cloudflare Workers Assets に配信 |
 | [`apps/server/`](apps/server/) | Go と Fiber による GraphQL・REST API。MySQL と Redis を使用 |
 | [`apps/mcp/`](apps/mcp/) と [`apps/mcp-client-files/`](apps/mcp-client-files/) | Go 製の MCP HTTP サービス、stdio ブリッジ、クライアント配布用ファイル |
 | [`apps/email-compose/`](apps/email-compose/) | 通知や認証メールを生成する Node.js 製の gRPC サービス |
@@ -65,7 +65,7 @@ curl -fsS http://localhost:3066/readyz
 
 MySQL、Redis、email-compose、API、MCP が起動します。Airflow を使う場合は3つのサービスを起動する前に、[Airflow のセットアップ手順](docs/local-development.md#optional-airflow)に従ってメタデータ用DBを初期化します。
 
-Web クライアントは別のターミナルで起動します。`npm run dev` はプロジェクトに固定した Cloudflare CLI（`cf`）から Astro を起動します。
+Web クライアントは別のターミナルで起動します。`npm run dev` はVite 開発サーバーを起動します。
 
 ```bash
 cp apps/web/.env.example apps/web/.env
@@ -136,7 +136,7 @@ Web の[ブラウザテスト](apps/web/tests/browser/README.md)、[実 API を�
 
 ## 本番デプロイ
 
-対象パスに変更がある PR が `main` にマージされると、[`deploy-prod.yml`](.github/workflows/deploy-prod.yml) が起動します。コミット SHA をタグとするイメージをリリースし、アプリケーションのスキーマを直前に確定した本番の基準状態と照合してから、リポジトリを同期して Docker Compose でサービスを更新します。スキーマ変更は別途レビューして保守作業を行います。Web クライアントは Cloudflare Pages が個別にデプロイします。
+対象パスに変更がある PR が `main` にマージされると、[`deploy-prod.yml`](.github/workflows/deploy-prod.yml) が起動します。コミット SHA をタグとするイメージをリリースし、アプリケーションのスキーマを直前に確定した本番の基準状態と照合してから、リポジトリを同期して Docker Compose でサービスを更新します。スキーマ変更は別途レビューして保守作業を行います。Web クライアントは Cloudflare Workers Builds が個別にデプロイします。
 
 4 つすべてのサービスイメージにリリースの SHA タグを付けます。実行中の Airflow コンテナを再作成するのはイメージや Compose 設定が変わったとき、またはサービスが存在しないときです。このため Airflow の稼働中の SHA は API、MCP、email-compose の SHA と異なる場合があります。`apps/server`、`apps/mcp`、`apps/email-compose`、`batches`、`infra` 配下は README だけの変更もデプロイ対象です。GitHub-hosted runner と本番 SSH の設定は[デプロイ手順](docs/initial-settings.md)を参照してください。
 

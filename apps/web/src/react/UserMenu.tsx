@@ -1,4 +1,5 @@
 import * as React from "react";
+import { useLocation } from "react-router";
 import { Avatar, AvatarFallback } from "../components/ui/avatar";
 import {
   DropdownMenu,
@@ -43,6 +44,7 @@ type Me = { id: number; email: string; display_name?: string | null; is_admin: b
 const itemClass = "min-h-10 cursor-pointer";
 
 export default function UserMenu({ workspace = false }: { workspace?: boolean }) {
+  const { key } = useLocation();
   const [me, setMe] = React.useState<Me | null | undefined>(undefined);
   const [open, setOpen] = React.useState(false);
   const { lang, setLang, dict } = useLang();
@@ -50,28 +52,16 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
   const d = dict.common;
 
   React.useEffect(() => {
-    let controller: AbortController | undefined;
-    const refresh = () => {
-      controller?.abort();
-      const request = new AbortController();
-      controller = request;
-      gql<{ me: Me }>(`query{ me{ id email display_name is_admin is_manager } }`, undefined, {
-        redirectOnUnauthorized: false,
-        signal: request.signal,
-      })
-        .then((data) => { if (!request.signal.aborted) setMe(data.me ?? null); })
-        .catch(() => { if (!request.signal.aborted) setMe(null); });
-    };
-    const close = () => setOpen(false);
-    refresh();
-    document.addEventListener("astro:before-preparation", close);
-    document.addEventListener("astro:page-load", refresh);
-    return () => {
-      controller?.abort();
-      document.removeEventListener("astro:before-preparation", close);
-      document.removeEventListener("astro:page-load", refresh);
-    };
-  }, []);
+    setOpen(false);
+    const request = new AbortController();
+    gql<{ me: Me }>(`query{ me{ id email display_name is_admin is_manager } }`, undefined, {
+      redirectOnUnauthorized: false,
+      signal: request.signal,
+    })
+      .then((data) => { if (!request.signal.aborted) setMe(data.me ?? null); })
+      .catch(() => { if (!request.signal.aborted) setMe(null); });
+    return () => request.abort();
+  }, [key]);
 
   const logout = async () => {
     try {

@@ -63,7 +63,7 @@ SSH は environment に登録したホスト鍵と照合します。鍵を更新
 `production-nginx-maintenance` の `inspect` を実行して接続を確認します。
 
 パス条件には拡張子の除外がないため、上記ディレクトリ内の README 変更も本番デプロイを起動します。
-Web は Cloudflare Pages で別途配信し、この Compose ワークフローではビルドしません。
+Web は Cloudflare Workers Assets で別途配信し、この Compose ワークフローではビルドしません。
 
 ### デプロイの流れ
 

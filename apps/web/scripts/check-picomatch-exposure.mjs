@@ -32,10 +32,6 @@ const packageJson = JSON.parse(
 const packageLock = JSON.parse(
   await readFile(path.join(appRoot, "package-lock.json"), "utf8"),
 );
-const astroConfig = await readFile(
-  path.join(appRoot, "astro.config.mjs"),
-  "utf8",
-);
 
 for (const dependencyType of [
   "dependencies",
@@ -56,10 +52,6 @@ if (picomatchCopies.length === 0) {
   fail(
     "package-lock.json no longer contains picomatch; remove this temporary guard and reassess the risk acceptance",
   );
-}
-
-if (!/\boutput\s*:\s*["']static["']/.test(astroConfig)) {
-  fail('Astro must keep an explicit output: "static" setting');
 }
 
 const importPattern =

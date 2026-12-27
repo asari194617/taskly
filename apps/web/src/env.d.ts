@@ -1,9 +1,7 @@
-/// <reference path="../.astro/types.d.ts" />
-/// <reference types="react" />
-/// <reference types="react-dom" />
-
 interface ImportMetaEnv {
+  readonly PUBLIC_SITE_URL: string;
   readonly PUBLIC_API_URL?: string;
+  readonly PUBLIC_AUTH_OAUTH_START_URL?: string;
   readonly PUBLIC_AUTH_LOGOUT_URL?: string;
   readonly PUBLIC_AUTH_PASSKEY_URL?: string;
   readonly PUBLIC_AUTH_PASSWORD_URL?: string;
@@ -17,6 +15,3 @@ interface ImportMetaEnv {
 interface ImportMeta {
   readonly env: ImportMetaEnv;
 }
-
-// Allow importing global CSS in .astro files
-declare module "*.css";
