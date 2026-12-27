@@ -156,8 +156,27 @@ func uploadAndPrune(path string) error {
 	if err := c.Rename(tmp, name); err != nil {
 		return err
 	}
+	if err := recordVerifiedBackup(path); err != nil {
+		return fmt.Errorf("record verified backup: %w", err)
+	}
 	log.Printf("Verified FTPS backup %s", name)
 	return pruneRemote(c, name)
+}
+
+// Publish the snapshot name only after the FTPS checksum and rename succeed.
+// Use a rename on the same volume so scrapes cannot read a partial update.
+func recordVerifiedBackup(path string) error {
+	dir := filepath.Dir(path)
+	f, err := os.CreateTemp(dir, ".last-verified-*")
+	if err != nil {
+		return err
+	}
+	defer os.Remove(f.Name())
+	_, writeErr := fmt.Fprintln(f, filepath.Base(path))
+	if err := errors.Join(writeErr, f.Close()); err != nil {
+		return err
+	}
+	return os.Rename(f.Name(), filepath.Join(dir, ".last-verified"))
 }
 
 func ftpsTLSConfig(host string) *tls.Config {

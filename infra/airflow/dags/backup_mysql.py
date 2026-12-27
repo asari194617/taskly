@@ -7,13 +7,18 @@ import os
 with DAG(
     dag_id="backup_mysql",
     description="Encrypted Taskly MySQL backup via FTPS",
-    schedule="0 18 * * *",  # 03:00 JST (UTC 18:00)
+    schedule="0 2,10,18 * * *",  # 03:00, 11:00, 19:00 JST
     start_date=datetime(2024, 1, 1),
     catchup=False,
+    max_active_runs=1,
     tags=["taskly"],
     on_failure_callback=discord_failure_callback,
     on_success_callback=discord_success_callback,
-    default_args={"retries": 2, "retry_delay": timedelta(minutes=10)},
+    default_args={
+        "retries": 2,
+        "retry_delay": timedelta(minutes=10),
+        "execution_timeout": timedelta(minutes=45),
+    },
 ) as dag:
 
     run_backup = BashOperator(

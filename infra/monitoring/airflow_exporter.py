@@ -8,7 +8,9 @@ import logging
 import os
 import sys
 import json
+from datetime import datetime, timezone
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
 from urllib.request import urlopen
 
 import mysql.connector
@@ -29,6 +31,22 @@ NOTIFICATION_TASKS = {
     "discord_delivery": "discord",
 }
 AIRFLOW_COMPONENTS = ("metadatabase", "scheduler", "dag_processor")
+BACKUP_DIRS = {
+    "application": Path("/opt/airflow/backups"),
+    "airflow_metadata": Path("/opt/airflow/backups/airflow"),
+}
+
+
+def verified_backup_timestamp(directory: Path) -> float:
+    try:
+        name = (directory / ".last-verified").read_text().strip()
+        stamp = datetime.strptime(name, "backup-%Y%m%d-%H%M%S.sql.gz.age")
+        return stamp.replace(tzinfo=timezone.utc).timestamp()
+    except FileNotFoundError:
+        return 0
+    except (ValueError, OSError) as exc:
+        logging.error("Backup marker in %s could not be read: %s", directory, type(exc).__name__)
+        return 0
 
 
 def collect() -> bytes:
@@ -99,6 +117,15 @@ def collect() -> bytes:
                 f'taskly_notification_batch_last_run_timestamp_seconds{{channel="{channel}",outcome="{outcome}"}} '
                 f"{delivery_latest.get((channel, outcome), 0):.0f}"
             )
+    lines.extend([
+        "# HELP taskly_mysql_backup_last_verified_snapshot_timestamp_seconds Snapshot start time of the last backup verified on FTPS, or zero.",
+        "# TYPE taskly_mysql_backup_last_verified_snapshot_timestamp_seconds gauge",
+    ])
+    for database, directory in BACKUP_DIRS.items():
+        lines.append(
+            f'taskly_mysql_backup_last_verified_snapshot_timestamp_seconds{{database="{database}"}} '
+            f"{verified_backup_timestamp(directory):.0f}"
+        )
     try:
         with urlopen("http://airflow-webserver:3065/api/v2/monitor/health", timeout=3) as response:
             health = json.load(response)
