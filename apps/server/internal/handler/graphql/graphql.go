@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/netip"
 	"strings"
 	"time"
 
@@ -35,19 +36,15 @@ func (h *Handler) RegisterGraphQL(router fiber.Router) {
 		return
 	}
 	bindRequestResolvers(&schema)
+	trustedProxy, _ := netip.ParseAddr(utils.Env("GRAPHQL_TRUSTED_PROXY_IP", ""))
+	trustedProxy = trustedProxy.Unmap()
 
 	// GraphQL POST-only endpoint with security features
 	router.Post("/", func(c *fiber.Ctx) error {
 		if len(c.Body()) > maxGraphQLBodyBytes {
 			return c.Status(413).JSON(fiber.Map{"error": "request too large"})
 		}
-		// Rate limit: max 150 req/min per IP
-		ipKey := "graphql_rate:" + c.IP()
-		ipCount, _ := h.rdb.Incr(c.Context(), ipKey).Result()
-		if ipCount == 1 {
-			_ = h.rdb.Expire(c.Context(), ipKey, 60*time.Second)
-		}
-		if ipCount > 150 {
+		if h.rateLimited(c, trustedProxy) {
 			return c.Status(429).JSON(fiber.Map{"error": "rate limit"})
 		}
 

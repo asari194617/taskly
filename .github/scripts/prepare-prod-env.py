@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Merge dedicated settings into the existing, complete deployment environment."""
 
+import ipaddress
 import json
 import os
 import re
@@ -141,6 +142,15 @@ def main():
     values.update(guidance_values())
     for key in MCP_RESOURCE_KEYS:
         values.update(mcp_resource_value(key))
+    proxy = os.environ.get("DEPLOY_GRAPHQL_TRUSTED_PROXY_IP", "")
+    if proxy:
+        try:
+            address = ipaddress.ip_address(proxy)
+            if "%" in proxy:
+                raise ValueError("scoped IP")
+        except ValueError:
+            raise SystemExit("DEPLOY_GRAPHQL_TRUSTED_PROXY_IP must be a single IP address") from None
+        values["GRAPHQL_TRUSTED_PROXY_IP"] = str(address)
     if not values:
         return  # Existing PROD_ENV can already contain these settings.
     original = os.environ.get("PROD_ENV", "")
