@@ -8,6 +8,19 @@ PROMETHEUS_URL="${MONITORING_PROMETHEUS_URL:-http://127.0.0.1:3068}"
 ALERTMANAGER_URL="${MONITORING_ALERTMANAGER_URL:-http://127.0.0.1:3069}"
 
 healthy=true
+source_name='Prometheus, Alertmanager, or a scrape target'
+if docker inspect taskly-dagu >/dev/null 2>&1; then
+  source_name='Dagu, Datadog Agent, or an application service'
+  for url in http://127.0.0.1:3063/readyz http://127.0.0.1:3066/readyz \
+    "http://127.0.0.1:${TASKLY_DAGU_PORT:-3074}/api/v1/health"; do
+    if ! curl --fail --silent --show-error --max-time 5 "$url" >/dev/null; then
+      healthy=false
+    fi
+  done
+  if ! systemctl is-active --quiet datadog-agent || [[ ! -S /var/run/datadog/dsd.socket ]]; then
+    healthy=false
+  fi
+else
 for url in "$PROMETHEUS_URL/-/ready" "$ALERTMANAGER_URL/-/ready"; do
   if ! curl --fail --silent --show-error --max-time 5 "$url" >/dev/null; then
     healthy=false
@@ -30,6 +43,8 @@ for job, count in expected.items():
   healthy=false
 fi
 
+fi
+
 mkdir -p "$STATE_DIR"
 previous=$(cat "$STATE_FILE" 2>/dev/null || true)
 current=down
@@ -50,7 +65,7 @@ if [[ -z "$webhook" ]]; then
   exit 1
 fi
 
-message='Taskly monitoring watchdog: Prometheus, Alertmanager, or a scrape target is unavailable.'
+message="Taskly monitoring watchdog: $source_name is unavailable."
 [[ "$current" == ok ]] && message='Taskly monitoring watchdog: monitoring collection recovered.'
 printf '%s' "$message" | python3 -S -c 'import json,sys; print(json.dumps({"content": sys.stdin.read()}))' | \
   curl --fail --silent --show-error --max-time 10 -H 'Content-Type: application/json' --data-binary @- "$webhook" >/dev/null

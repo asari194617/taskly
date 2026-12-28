@@ -2,9 +2,15 @@
 set -Eeuo pipefail
 
 # Run from infra/ after `docker compose up --wait`. The Compose healthchecks
-# cover every container; these probes also cover the host port mappings and
-# Airflow components whose health endpoint returns 200 even when unhealthy.
-services=(db redis server email-compose mcp airflow-webserver airflow-scheduler airflow-dag-processor prometheus alertmanager blackbox)
+# cover every container; these probes also cover host port mappings.
+services=(db redis server email-compose mcp)
+dagu=false
+if [[ ${COMPOSE_FILE:-} == *:docker-compose.dagu.prod.yml ]] && [[ -n $(docker compose ps -q dagu) ]]; then
+  dagu=true
+  services+=(dagu)
+else
+  services+=(airflow-webserver airflow-scheduler airflow-dag-processor prometheus alertmanager blackbox)
+fi
 
 diagnose() {
   echo "Deployment health verification failed: ${failure:-unknown failure}" >&2
@@ -50,9 +56,16 @@ probe() {
 
 probe 'API host port' http://127.0.0.1:3063/readyz
 probe 'MCP host port' http://127.0.0.1:3066/readyz
-probe 'Airflow host port' http://127.0.0.1:3065/api/v2/monitor/health
-probe 'Prometheus host port' http://127.0.0.1:3068/-/ready
-probe 'Alertmanager host port' http://127.0.0.1:3069/-/ready
+if [[ $dagu == true ]]; then
+  probe 'Dagu host port' http://127.0.0.1:${TASKLY_DAGU_PORT:-3074}/api/v1/health
+  failure='Dagu scheduling is disabled or the Airflow scheduler is also running'
+  docker compose exec -T dagu sh -ec 'test "$TASKLY_DAGU_JOBS_ENABLED" = 1' </dev/null
+  test -z "$(docker compose ps -q airflow-scheduler)"
+else
+  probe 'Airflow host port' http://127.0.0.1:3065/api/v2/monitor/health
+  probe 'Prometheus host port' http://127.0.0.1:3068/-/ready
+  probe 'Alertmanager host port' http://127.0.0.1:3069/-/ready
+fi
 
 failure='API metrics endpoint is unavailable or missing required series'
 curl --fail --silent --show-error --max-time 10 http://127.0.0.1:3064/metrics | python3 -c '
@@ -65,14 +78,19 @@ if missing:
     sys.exit(1)
 print("API metrics endpoint: required series present")
 '
-failure='Airflow metrics exporter is unavailable or missing DAG metrics'
-docker compose exec -T airflow-scheduler curl --fail --silent --show-error --max-time 10 \
-  http://127.0.0.1:9470/metrics | grep -q '^taskly_airflow_dag_last_run_timestamp_seconds'
-docker compose exec -T airflow-scheduler curl --fail --silent --show-error --max-time 10 \
-  http://127.0.0.1:9470/metrics | grep -q '^taskly_airflow_dag_active'
-echo 'Airflow metrics exporter: required series present'
+if [[ $dagu == false ]]; then
+  failure='Airflow metrics exporter is unavailable or missing DAG metrics'
+  docker compose exec -T airflow-scheduler curl --fail --silent --show-error --max-time 10 \
+    http://127.0.0.1:9470/metrics | grep -q '^taskly_airflow_dag_last_run_timestamp_seconds'
+  docker compose exec -T airflow-scheduler curl --fail --silent --show-error --max-time 10 \
+    http://127.0.0.1:9470/metrics | grep -q '^taskly_airflow_dag_active'
+  echo 'Airflow metrics exporter: required series present'
 
-for name in API MCP Airflow; do
+fi
+
+public_services=(API MCP)
+[[ $dagu == true ]] || public_services+=(Airflow)
+for name in "${public_services[@]}"; do
   variable="PROD_PUBLIC_${name}_HEALTH_URL"
   if [[ -n "${!variable:-}" ]]; then
     url=${!variable}
@@ -87,6 +105,7 @@ for name in API MCP Airflow; do
   fi
 done
 
+if [[ $dagu == false ]]; then
 failure='Airflow metadatabase, scheduler, or DAG processor is unhealthy'
 curl --fail --silent --show-error --max-time 10 \
   http://127.0.0.1:3065/api/v2/monitor/health \
@@ -99,6 +118,7 @@ if failed:
     sys.exit(1)
 print("Airflow metadatabase, scheduler, and DAG processor: healthy")
 '
+fi
 
 ids=()
 restarts=()

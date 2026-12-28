@@ -96,9 +96,11 @@ test('failed/skipped image planning cannot publish or deploy', () => {
   }), true, 'a successful plan with no changed images still tags the release');
 });
 
-test('production deploy keeps metric collection active without starting the optional dashboard', () => {
+test('production deploy starts Dagu without starting legacy monitoring services', () => {
   const deploy = job('deploy-prod', 'deploy');
-  assert.match(deploy, /docker compose up .*prometheus alertmanager blackbox/);
+  assert.match(deploy, /docker compose pull server email-compose mcp dagu/);
+  assert.match(deploy, /start-dagu-services[.]sh/);
+  assert.doesNotMatch(deploy, /docker compose (?:pull|up|start) .*\b(?:airflow-scheduler|prometheus|alertmanager|blackbox)\b/);
   assert.doesNotMatch(deploy, /docker compose (?:pull|up|start) .*\bgrafana\b/);
 });
 

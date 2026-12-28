@@ -113,22 +113,29 @@ pre_deploy() {
   fi
 }
 
-cleanup_airflow_files() {
-  if ! docker inspect "$AIRFLOW_CONTAINER" >/dev/null 2>&1; then
+cleanup_batch_files() {
+  local batch=$AIRFLOW_CONTAINER backup_dir=/opt/airflow/backups
+  if [[ $(docker inspect --format '{{.State.Running}}' taskly-dagu 2>/dev/null) == true ]]; then
+    batch=taskly-dagu
+    backup_dir=/var/lib/taskly/backups
+  elif ! docker inspect "$AIRFLOW_CONTAINER" >/dev/null 2>&1; then
     echo "Airflow cleanup skipped: container $AIRFLOW_CONTAINER not found"
     return 0
   fi
 
-  docker exec "$AIRFLOW_CONTAINER" find /opt/airflow/logs -xdev -type f \
-    -mtime "+$AIRFLOW_LOG_RETENTION_DAYS" -delete
+  if [[ $batch == "$AIRFLOW_CONTAINER" ]]; then
+    docker exec "$batch" find /opt/airflow/logs -xdev -type f \
+      -mtime "+$AIRFLOW_LOG_RETENTION_DAYS" -delete
+  fi
 
   # Keep at least the newest BACKUP_MIN_COPIES old backups even when all
   # backups exceed the retention age. Recent backups are always retained.
   docker exec \
     -e BACKUP_RETENTION_DAYS="$BACKUP_RETENTION_DAYS" \
     -e BACKUP_MIN_COPIES="$BACKUP_MIN_COPIES" \
-    "$AIRFLOW_CONTAINER" bash -euo pipefail -c '
-      for directory in /opt/airflow/backups /opt/airflow/backups/airflow; do
+    -e BACKUP_CLEANUP_DIR="$backup_dir" \
+    "$batch" bash -euo pipefail -c '
+      for directory in "$BACKUP_CLEANUP_DIR" "$BACKUP_CLEANUP_DIR/airflow"; do
         test -d "$directory" || continue
         mapfile -d "" old < <(find "$directory" -maxdepth 1 -type f -name "backup-*.sql.gz.age" \
           -mtime "+$BACKUP_RETENTION_DAYS" -print0 | sort -zr)
@@ -142,7 +149,7 @@ cleanup() {
   echo "Pruning unused Docker images and build cache older than ${DOCKER_RETENTION_HOURS}h"
   docker image prune --all --force --filter "until=${DOCKER_RETENTION_HOURS}h"
   docker builder prune --all --force --filter "until=${DOCKER_RETENTION_HOURS}h"
-  cleanup_airflow_files
+  cleanup_batch_files
   echo "Docker volumes were not pruned"
   report_status
 }

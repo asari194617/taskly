@@ -1,8 +1,11 @@
 services:
   dagu:
+    container_name: taskly-dagu
+    stop_grace_period: 90s
     environment:
+      TASKLY_DAGU_JOBS_ENABLED: ${TASKLY_DAGU_JOBS_ENABLED:-1}
       DD_DOGSTATSD_URL: unix:///var/run/datadog/dsd.socket
     volumes:
       - /var/run/datadog:/var/run/datadog:ro
     labels:
-      com.datadoghq.ad.logs: '[{"source":"dagu","service":"taskly-dagu"}]'
+      com.datadoghq.ad.logs_exclude: "true"

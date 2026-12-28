@@ -19,7 +19,10 @@ set -euo pipefail
 printf '%s\n' "$*" >> "$MOCK_CALLS"
 case "$1 $2" in
   'compose ps')
-    printf '%s\n' "${*: -1}"
+    service=${*: -1}
+    if [[ $service == dagu && ${MOCK_DAGU_ACTIVE:-0} != 1 ]]; then exit 0; fi
+    if [[ $service == airflow-* && ${MOCK_AIRFLOW_STOPPED:-0} == 1 ]]; then exit 0; fi
+    printf '%s\n' "$service"
     ;;
   'compose exec')
     if [[ $* == *mysqldump* ]]; then cat "$MOCK_SCHEMA"; else cat "$MOCK_MIGRATIONS"; fi
@@ -29,6 +32,8 @@ case "$1 $2" in
       '{{.Config.Image}}')
         if [[ $4 == airflow-dag-processor && -n ${MOCK_AIRFLOW_DAG_SHA:-} ]]; then
           printf 'ghcr.io/asari194617/taskly/airflow:%s\n' "$MOCK_AIRFLOW_DAG_SHA"
+        elif [[ $4 == dagu ]]; then
+          printf 'ghcr.io/asari194617/taskly/dagu:%s\n' "$MOCK_DAGU_SHA"
         elif [[ $4 == airflow-* ]]; then
           printf 'ghcr.io/asari194617/taskly/airflow:%s\n' "$(cat "$MOCK_AIRFLOW_SHA")"
         else
@@ -227,5 +232,22 @@ bash "$guard" schema-baseline "$temp/host" "$new" > "$temp/output"
 if grep -q '"atlas_schema":' "$temp/output"; then
   echo 'A consumed Atlas receipt was still active' >&2; exit 1
 fi
+
+# The first switch records the Dagu image, and checks refuse two schedulers.
+dagu_release=3333333333333333333333333333333333333333
+touch "$temp/host/infra/docker-compose.dagu.yml" "$temp/host/infra/docker-compose.dagu.prod.yml"
+bash "$guard" begin "$temp/host" "$dagu_release" "$new" "$atlas_digest" false dagu
+[[ $(sed -n '6p' "$temp/host/.deploy-state") == "$dagu_release" ]]
+printf '%s\n' "$dagu_release" > "$temp/running-sha"
+export MOCK_DAGU_ACTIVE=1 MOCK_DAGU_SHA="$dagu_release"
+if bash "$guard" complete "$temp/host" "$dagu_release" "$new" "$atlas_digest" >"$temp/output" 2>&1; then
+  echo 'Two active schedulers were accepted' >&2; exit 1
+fi
+grep -q 'both Dagu and Airflow schedulers are running' "$temp/output"
+export MOCK_AIRFLOW_STOPPED=1
+bash "$guard" complete "$temp/host" "$dagu_release" "$new" "$atlas_digest"
+bash "$guard" schema-baseline "$temp/host" "$new" >/dev/null
+bash "$guard" begin "$temp/host" "$new" "$dagu_release" "$atlas_digest" false dagu
+[[ $(sed -n '6p' "$temp/host/.deploy-state") == "$dagu_release" ]]
 
 echo 'Production deployment state guard tests passed'
