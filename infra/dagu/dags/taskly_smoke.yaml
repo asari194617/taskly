@@ -1,0 +1,4 @@
+description: Verify the job runner without calling Taskly or external services
+steps:
+  - id: runner
+    run: taskly-jobs smoke

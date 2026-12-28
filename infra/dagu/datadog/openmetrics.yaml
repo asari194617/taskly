@@ -1,0 +1,12 @@
+# Host Agent: conf.d/openmetrics.d/taskly.yaml
+init_config:
+instances:
+  - openmetrics_endpoint: http://127.0.0.1:3064/metrics
+    namespace: taskly
+    tags: [service:taskly-api]
+    metrics:
+      - taskly_http_requests: api.requests
+      - taskly_http_request_duration_seconds: api.request.duration
+      - taskly_integration_jobs: integration.jobs
+      - taskly_integration_job_oldest_age_seconds: integration.oldest_age_seconds
+      - taskly_notification_deliveries: notification.deliveries

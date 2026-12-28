@@ -1,0 +1,26 @@
+description: Notify the active day-shift group by email and web push
+schedule: "30 8 * * *"
+catchup_window: ""
+hist_retention_days: 14
+max_active_runs: 1
+preconditions: 'test "$TASKLY_DAGU_JOBS_ENABLED" = 1'
+env:
+  TASKLY_SCHEDULED_AT: '${context.run.scheduled_at}'
+steps:
+  - id: notify_day_shift
+    run: taskly-jobs day-shift-notify
+    retry_policy:
+      limit: 2
+      interval_sec: 300
+    continue_on: failed
+  - id: deliver_day_shift_push
+    depends: [notify_day_shift]
+    run: notifications-delivery-channels-web-push
+    retry_policy:
+      limit: 2
+      interval_sec: 300
+handler_on:
+  failure:
+    run: taskly-jobs report day_shift_notify_0830 failure
+  success:
+    run: taskly-jobs report day_shift_notify_0830 success

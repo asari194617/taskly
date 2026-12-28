@@ -5,6 +5,7 @@ api=false
 email_compose=false
 mcp=false
 airflow=false
+dagu=false
 all=false
 
 if [[ "${1:-}" == "--all" ]]; then
@@ -23,8 +24,15 @@ for path in "$@"; do
     apps/mcp/*)
       mcp=true
       ;;
-    batches/*|infra/airflow/*|.dockerignore)
+    batches/*|.dockerignore)
       airflow=true
+      dagu=true
+      ;;
+    infra/airflow/*)
+      airflow=true
+      ;;
+    infra/dagu/Dockerfile|infra/dagu/dags/*)
+      dagu=true
       ;;
     .github/workflows/compose-build.yml|.github/workflows/deploy-prod.yml|.github/scripts/image-matrix.sh|.github/scripts/test-image-matrix.sh)
       all=true
@@ -37,6 +45,7 @@ if [[ "$all" == true ]]; then
   email_compose=true
   mcp=true
   airflow=true
+  dagu=true
 fi
 
 matrix='[]'
@@ -51,6 +60,10 @@ if [[ "$mcp" == true ]]; then
 fi
 if [[ "$airflow" == true ]]; then
   matrix=$(jq -c '. + [{"service":"airflow","context":".","file":"./infra/airflow/Dockerfile","cache_scope":"airflow"}]' <<<"$matrix")
+fi
+
+if [[ "$dagu" == true ]]; then
+  matrix=$(jq -c '. + [{"service":"dagu","context":".","file":"./infra/dagu/Dockerfile","cache_scope":"dagu"}]' <<<"$matrix")
 fi
 
 jq -cn --argjson include "$matrix" '{include: $include}'

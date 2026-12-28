@@ -1,0 +1,9 @@
+description: Report the timestamp of the last FTPS-verified application snapshot
+schedule: "*/5 * * * *"
+catchup_window: ""
+hist_retention_days: 14
+max_active_runs: 1
+preconditions: 'test "$TASKLY_DAGU_JOBS_ENABLED" = 1'
+steps:
+  - id: report_freshness
+    run: taskly-jobs backup-freshness

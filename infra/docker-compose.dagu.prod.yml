@@ -1,0 +1,8 @@
+services:
+  dagu:
+    environment:
+      DD_DOGSTATSD_URL: unix:///var/run/datadog/dsd.socket
+    volumes:
+      - /var/run/datadog:/var/run/datadog:ro
+    labels:
+      com.datadoghq.ad.logs: '[{"source":"dagu","service":"taskly-dagu"}]'

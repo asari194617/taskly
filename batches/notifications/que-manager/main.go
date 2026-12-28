@@ -59,9 +59,9 @@ func main() {
 	}
 
 	// Always use Asia/Tokyo (JST)
-	now := time.Now()
-	if loc, err := time.LoadLocation("Asia/Tokyo"); err == nil {
-		now = now.In(loc)
+	now, err := dcCommon.DigestTime(time.Now())
+	if err != nil {
+		log.Fatal(err)
 	}
 	items := make([]NotifyItem, 0, 256)
 

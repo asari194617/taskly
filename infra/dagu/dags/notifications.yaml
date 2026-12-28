@@ -1,0 +1,30 @@
+description: Queue and deliver the morning and evening assignment digest
+schedule: "0 7,17 * * *"
+catchup_window: ""
+hist_retention_days: 14
+max_active_runs: 1
+preconditions: 'test "$TASKLY_DAGU_JOBS_ENABLED" = 1'
+env:
+  TASKLY_SCHEDULED_AT: '${context.run.scheduled_at}'
+  DISCORD_SCHEDULED_AT: '${context.run.scheduled_at}'
+defaults:
+  retry_policy:
+    limit: 2
+    interval_sec: 300
+steps:
+  - id: queue_manager
+    run: notifications-que-manager
+  - id: email_delivery
+    depends: [queue_manager]
+    run: notifications-delivery-channels-email
+  - id: webpush_delivery
+    depends: [queue_manager]
+    run: notifications-delivery-channels-web-push
+  - id: discord_delivery
+    depends: [queue_manager]
+    run: notifications-delivery-channels-discord
+handler_on:
+  failure:
+    run: taskly-jobs report notifications failure
+  success:
+    run: taskly-jobs report notifications success
