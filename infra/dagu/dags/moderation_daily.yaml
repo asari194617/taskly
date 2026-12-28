@@ -1,0 +1,14 @@
+description: Review tasks with the moderation batch
+schedule: "15 11 * * *"
+catchup_window: ""
+hist_retention_days: 14
+max_active_runs: 1
+preconditions: 'test "$TASKLY_DAGU_JOBS_ENABLED" = 1'
+steps:
+  - id: run_moderation
+    run: taskly-jobs moderation
+handler_on:
+  failure:
+    run: taskly-jobs report moderation_daily failure
+  success:
+    run: taskly-jobs report moderation_daily success

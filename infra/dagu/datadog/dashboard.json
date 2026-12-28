@@ -1,0 +1,51 @@
+{
+  "title": "Taskly workflows",
+  "description": "Dagu workflow outcomes, scheduler heartbeat and verified MySQL backups.",
+  "layout_type": "ordered",
+  "template_variables": [{"name": "env", "prefix": "env", "defaults": ["*"]}],
+  "widgets": [
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Workflow runs by outcome",
+        "requests": [
+          {
+            "q": "sum:taskly.dagu.runs{$env} by {workflow,outcome}.as_count()",
+            "display_type": "bars"
+          }
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Scheduler heartbeat",
+        "requests": [
+          {"q": "max:taskly.dagu.scheduler.heartbeat{$env} by {host}.fill(null)", "display_type": "line"}
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Verified app database backup age (seconds)",
+        "requests": [
+          {"q": "max:taskly.backup.verified_age_seconds{$env,database:application}", "display_type": "line"}
+        ],
+        "markers": [
+          {"label": "14 h", "value": "y = 50400", "display_type": "warning dashed"},
+          {"label": "24 h RPO", "value": "y = 86400", "display_type": "error dashed"}
+        ]
+      }
+    },
+    {
+      "definition": {
+        "type": "timeseries",
+        "title": "Integration jobs by status",
+        "requests": [
+          {"q": "max:taskly.integration.jobs{$env} by {status}", "display_type": "line"}
+        ]
+      }
+    }
+  ]
+}

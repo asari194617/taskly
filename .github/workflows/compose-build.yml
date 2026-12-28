@@ -57,6 +57,8 @@ jobs:
         run: |
           cp .env.example .env
           docker compose --env-file .env.example --file infra/docker-compose.yml config --quiet
+          docker compose --env-file .env.example --file infra/docker-compose.yml --file infra/docker-compose.prod.yml \
+            --file infra/docker-compose.dagu.yml --file infra/docker-compose.dagu.prod.yml config --quiet
       - name: Test Compose port exposure policy
         run: infra/ops/test-port-exposure.sh
       - name: Test Airflow database separation
@@ -104,7 +106,7 @@ jobs:
           file: ${{ matrix.file }}
           platforms: linux/amd64
           push: false
-          load: ${{ matrix.service == 'airflow' }}
+          load: ${{ matrix.service == 'airflow' || matrix.service == 'dagu' }}
           provenance: false
           tags: taskly-ci-${{ matrix.service }}:${{ github.sha }}
           cache-from: type=gha,scope=pr-${{ matrix.cache_scope }}
@@ -126,10 +128,15 @@ jobs:
             --entrypoint python \
             "taskly-ci-airflow:${{ github.sha }}" \
             -m unittest discover -s /opt/airflow/ci/tests -v
-      - name: Remove CI-only Airflow image
-        if: always() && matrix.service == 'airflow'
+      - name: Verify Dagu workflows and batch runtime
+        if: matrix.service == 'dagu'
         env:
-          CI_IMAGE: taskly-ci-airflow:${{ github.sha }}
+          CI_IMAGE: taskly-ci-dagu:${{ github.sha }}
+        run: infra/dagu/test-workflows.sh "$CI_IMAGE"
+      - name: Remove CI-only batch image
+        if: always() && (matrix.service == 'airflow' || matrix.service == 'dagu')
+        env:
+          CI_IMAGE: taskly-ci-${{ matrix.service }}:${{ github.sha }}
         run: docker image rm "$CI_IMAGE" || true
       - name: Build timing
         if: always()

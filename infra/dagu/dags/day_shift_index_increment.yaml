@@ -1,0 +1,16 @@
+description: Advance the active day-shift cycle on school days
+schedule: "0 3 * * *"
+catchup_window: ""
+hist_retention_days: 14
+max_active_runs: 1
+preconditions: 'test "$TASKLY_DAGU_JOBS_ENABLED" = 1'
+env:
+  TASKLY_SCHEDULED_AT: '${context.run.scheduled_at}'
+steps:
+  - id: increment_index
+    run: taskly-jobs day-shift-increment
+handler_on:
+  failure:
+    run: taskly-jobs report day_shift_index_increment failure
+  success:
+    run: taskly-jobs report day_shift_index_increment success

@@ -1,0 +1,17 @@
+description: Erase closed accounts after the 30-day retention period
+schedule: "30 2 * * *"
+catchup_window: ""
+hist_retention_days: 14
+max_active_runs: 1
+preconditions: 'test "$TASKLY_DAGU_JOBS_ENABLED" = 1'
+steps:
+  - id: erase_accounts
+    run: taskly-jobs account-erasure
+    retry_policy:
+      limit: 2
+      interval_sec: 600
+handler_on:
+  failure:
+    run: taskly-jobs report account_erasure failure
+  success:
+    run: taskly-jobs report account_erasure success

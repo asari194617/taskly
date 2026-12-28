@@ -44,9 +44,9 @@ func main() {
 		AppName: os.Getenv("APP_NAME"),
 	}
 
-	now := time.Now()
-	if loc, err := time.LoadLocation("Asia/Tokyo"); err == nil {
-		now = now.In(loc)
+	now, err := dcCommon.DigestTime(time.Now())
+	if err != nil {
+		log.Fatal(err)
 	}
 	groups, err := computeLiveDigestGroupsAt(db, now)
 	if err != nil {

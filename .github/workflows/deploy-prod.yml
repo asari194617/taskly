@@ -167,6 +167,11 @@ jobs:
               --tag "ghcr.io/$REPOSITORY/$service:latest" \
               "ghcr.io/$REPOSITORY/$service:$RELEASE_SHA"
           done
+          if jq -e 'any(.include[]; .service == "dagu")' <<<"$CHANGED_MATRIX" >/dev/null; then
+            docker buildx imagetools create \
+              --tag "ghcr.io/$REPOSITORY/dagu:latest" \
+              "ghcr.io/$REPOSITORY/dagu:$RELEASE_SHA"
+          fi
           echo "All production images are available at tag $RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:

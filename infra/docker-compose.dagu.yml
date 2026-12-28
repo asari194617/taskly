@@ -1,0 +1,45 @@
+# Opt-in overlay for validating Dagu and switching schedulers.
+services:
+  dagu:
+    image: ghcr.io/asari194617/taskly/dagu:${TASKLY_DAGU_IMAGE_TAG:-latest}
+    build:
+      context: ..
+      dockerfile: infra/dagu/Dockerfile
+    env_file:
+      - ../.env
+    environment:
+      DB_HOST: db
+      DB_PORT: "3306"
+      DB_USER: ${MYSQL_USER}
+      DB_PASSWORD: ${MYSQL_PASSWORD}
+      DB_NAME: ${MYSQL_DATABASE}
+      MYSQL_HOST: db
+      MYSQL_PORT: "3306"
+      MYSQL_ROOT_PASSWORD: ""
+      EMAIL_COMPOSE_GRPC_ADDR: email-compose:50051
+      BACKUP_DIR: /var/lib/taskly/backups
+      DISCORD_DELIVERY_STATE_DIR: /var/lib/taskly/backups/discord-delivery
+      DD_SERVICE: taskly-dagu
+      TASKLY_DAGU_JOBS_ENABLED: ${TASKLY_DAGU_JOBS_ENABLED:-0}
+    ports:
+      - "127.0.0.1:${TASKLY_DAGU_PORT:-3074}:8080"
+    volumes:
+      - dagu-data:/var/lib/dagu
+      - airflow-backups:/var/lib/taskly/backups
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    init: true
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "taskly-jobs", "health", "http://127.0.0.1:8080/api/v1/health"]
+      interval: 20s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+
+volumes:
+  dagu-data:
+  airflow-backups:

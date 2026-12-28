@@ -1,0 +1,12 @@
+# Host Agent: conf.d/http_check.d/taskly.yaml
+init_config:
+instances:
+  - name: taskly-api
+    url: http://127.0.0.1:3063/readyz
+    tags: [service:taskly-api]
+  - name: taskly-mcp
+    url: http://127.0.0.1:3066/readyz
+    tags: [service:taskly-mcp]
+  - name: taskly-dagu
+    url: http://127.0.0.1:3074/api/v1/health
+    tags: [service:taskly-dagu]

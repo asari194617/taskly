@@ -16,10 +16,13 @@ assert_services() {
 }
 
 assert_services "mcp" apps/mcp/go.mod
-assert_services "airflow" batches/go.mod
+assert_services "airflow,dagu" batches/go.mod
+assert_services "airflow" infra/airflow/Dockerfile
+assert_services "dagu" infra/dagu/dags/notifications.yaml
+assert_services "" infra/dagu/datadog/dashboard.json
 assert_services "" infra/docker-compose.yml
 assert_services "api,email-compose" apps/server/main.go apps/email-compose/package.json apps/server/Dockerfile
-assert_services "airflow,api,email-compose,mcp" .github/workflows/deploy-prod.yml
-assert_services "airflow,api,email-compose,mcp" --all
+assert_services "airflow,api,dagu,email-compose,mcp" .github/workflows/deploy-prod.yml
+assert_services "airflow,api,dagu,email-compose,mcp" --all
 
 echo "image matrix tests passed"

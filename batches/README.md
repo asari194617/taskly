@@ -40,6 +40,7 @@
 Go のバッチ実行ファイルは Airflow イメージ内の `/opt/airflow/bin` に配置します。
 ローカルの初期化は [開発手順](../docs/local-development.md#optional-airflow)、
 Python の検証は [Airflow テスト](../docs/operations/airflow-python-tests.md)を参照してください。
+Go のジョブを実行する新しい構成は [Dagu 移行](../docs/operations/dagu-migration.md)を参照してください。
 
 ## 各バッチの説明
 
