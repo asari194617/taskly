@@ -79,6 +79,22 @@ class PrepareProdEnvTest(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "DEPLOY_TASK_IMAGE_CDN_SECRET"):
             self.run_prepare()
 
+    def test_graphql_trusted_proxy_overrides_existing_setting(self):
+        self.env["PROD_ENV"] += "GRAPHQL_TRUSTED_PROXY_IP=192.0.2.1\n"
+        self.env["DEPLOY_GRAPHQL_TRUSTED_PROXY_IP"] = "2001:0db8::1"
+        self.run_prepare()
+        merged = self.merged()
+        self.assertEqual(merged.count("\nGRAPHQL_TRUSTED_PROXY_IP="), 1)
+        self.assertIn("\nGRAPHQL_TRUSTED_PROXY_IP=2001:db8::1\n", merged)
+
+    def test_graphql_trusted_proxy_requires_a_single_unscoped_address(self):
+        for invalid in ("192.0.2.0/24", "192.0.2.1\nOTHER=1", "fe80::1%eth0"):
+            with self.subTest(invalid=invalid):
+                self.env["DEPLOY_GRAPHQL_TRUSTED_PROXY_IP"] = invalid
+                with self.assertRaisesRegex(SystemExit, "DEPLOY_GRAPHQL_TRUSTED_PROXY_IP"):
+                    self.run_prepare()
+                self.assertFalse(self.output.exists())
+
     def test_no_dedicated_secrets_leaves_existing_environment_alone(self):
         self.env = {k: v for k, v in self.env.items() if not k.startswith("TASK_IMAGES_")}
         self.run_prepare()

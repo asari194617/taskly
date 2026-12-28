@@ -212,6 +212,7 @@ jobs:
           DEPLOY_NNCT_GUIDANCE_TASK_BINDINGS: ${{ secrets.NNCT_GUIDANCE_TASK_BINDINGS }}
           DEPLOY_NNCT_GUIDANCE_MCP_PARENT_RESOURCE: ${{ vars.NNCT_GUIDANCE_MCP_PARENT_RESOURCE }}
           DEPLOY_MCP_OAUTH_RESOURCE: ${{ vars.MCP_OAUTH_RESOURCE }}
+          DEPLOY_GRAPHQL_TRUSTED_PROXY_IP: ${{ vars.GRAPHQL_TRUSTED_PROXY_IP }}
         run: python3 .github/scripts/prepare-prod-env.py
       - name: Require production environment
         run: .github/scripts/require-prod-env.sh
