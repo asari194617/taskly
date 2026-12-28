@@ -10,7 +10,6 @@ on:
       - "apps/email-compose/**"
       - "batches/**"
       - "infra/**"
-      - ".github/scripts/check-prod-airflow.sh"
       - ".dockerignore"
       - ".github/scripts/image-matrix.sh"
       - ".github/scripts/require-prod-env.sh"
@@ -47,7 +46,7 @@ jobs:
       count: ${{ steps.matrix.outputs.count }}
       matrix: ${{ steps.matrix.outputs.matrix }}
       redis_acl_changed: ${{ steps.matrix.outputs.redis_acl_changed }}
-      airflow_changed: ${{ steps.matrix.outputs.airflow_changed }}
+      dagu_changed: ${{ steps.matrix.outputs.dagu_changed }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -59,7 +58,7 @@ jobs:
           FULL_BUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.full_build }}
         run: |
           redis_acl_changed=false
-          airflow_config_changed=false
+          dagu_config_changed=false
           if [[ "$FULL_BUILD" == true ]]; then
             matrix=$(.github/scripts/image-matrix.sh --all)
             redis_acl_changed=true
@@ -71,21 +70,21 @@ jobs:
             mapfile -t files < <(git diff --name-only "$base...HEAD")
             matrix=$(.github/scripts/image-matrix.sh -- "${files[@]}")
             for file in "${files[@]}"; do
-              if [[ "$file" == infra/redis/entrypoint.sh ]]; then
-                redis_acl_changed=true
-              fi
-              if [[ "$file" == infra/docker-compose.yml || "$file" == infra/docker-compose.prod.yml ]]; then
-                airflow_config_changed=true
-              fi
+              case "$file" in
+                infra/redis/entrypoint.sh) redis_acl_changed=true ;;
+                infra/docker-compose.dagu.yml|infra/docker-compose.dagu.prod.yml) dagu_config_changed=true ;;
+              esac
             done
             echo "Changed files: ${files[*]}"
           fi
-          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
-          echo "count=$(jq '.include | length' <<<"$matrix")" >> "$GITHUB_OUTPUT"
-          echo "redis_acl_changed=$redis_acl_changed" >> "$GITHUB_OUTPUT"
-          airflow_changed=$(jq -r 'any(.include[]; .service == "airflow")' <<<"$matrix")
-          if [[ "$airflow_config_changed" == true ]]; then airflow_changed=true; fi
-          echo "airflow_changed=$airflow_changed" >> "$GITHUB_OUTPUT"
+          dagu_changed=$(jq -r 'any(.include[]; .service == "dagu")' <<<"$matrix")
+          if [[ "$dagu_config_changed" == true ]]; then dagu_changed=true; fi
+          {
+            echo "matrix=$matrix"
+            echo "count=$(jq '.include | length' <<<"$matrix")"
+            echo "redis_acl_changed=$redis_acl_changed"
+            echo "dagu_changed=$dagu_changed"
+          } >> "$GITHUB_OUTPUT"
           echo "Image matrix: $matrix"
 
   publish-images:
@@ -153,7 +152,7 @@ jobs:
           CHANGED_MATRIX: ${{ needs.plan.outputs.matrix }}
         run: |
           set -euo pipefail
-          for service in api email-compose mcp airflow; do
+          for service in api email-compose mcp airflow dagu; do
             source_tag=latest
             if jq -e --arg service "$service" '[.include[].service] | index($service) != null' <<<"$CHANGED_MATRIX" >/dev/null; then
               source_tag="$RELEASE_SHA"
@@ -162,16 +161,11 @@ jobs:
               --tag "ghcr.io/$REPOSITORY/$service:$RELEASE_SHA" \
               "ghcr.io/$REPOSITORY/$service:$source_tag"
           done
-          for service in api email-compose mcp airflow; do
+          for service in api email-compose mcp airflow dagu; do
             docker buildx imagetools create \
               --tag "ghcr.io/$REPOSITORY/$service:latest" \
               "ghcr.io/$REPOSITORY/$service:$RELEASE_SHA"
           done
-          if jq -e 'any(.include[]; .service == "dagu")' <<<"$CHANGED_MATRIX" >/dev/null; then
-            docker buildx imagetools create \
-              --tag "ghcr.io/$REPOSITORY/dagu:latest" \
-              "ghcr.io/$REPOSITORY/dagu:$RELEASE_SHA"
-          fi
           echo "All production images are available at tag $RELEASE_SHA" >> "$GITHUB_STEP_SUMMARY"
 
   deploy:
@@ -198,10 +192,9 @@ jobs:
       GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
       RELEASE_SHA: ${{ github.sha }}
       REDIS_ACL_CHANGED: ${{ needs.plan.outputs.redis_acl_changed }}
-      AIRFLOW_CHANGED: ${{ needs.plan.outputs.airflow_changed }}
+      DAGU_CHANGED: ${{ needs.plan.outputs.dagu_changed }}
       PROD_PUBLIC_API_HEALTH_URL: ${{ secrets.PROD_PUBLIC_API_HEALTH_URL }}
       PROD_PUBLIC_MCP_HEALTH_URL: ${{ secrets.PROD_PUBLIC_MCP_HEALTH_URL }}
-      PROD_PUBLIC_AIRFLOW_HEALTH_URL: ${{ secrets.PROD_PUBLIC_AIRFLOW_HEALTH_URL }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -268,7 +261,7 @@ jobs:
         run: |
           test "$SCHEMA_TARGET_SHA" = "$RELEASE_SHA"
           .github/scripts/run-prod-script.sh 120 begin "$PROD_WORKDIR" "$RELEASE_SHA" \
-            "$SCHEMA_BASELINE_SHA" "$SCHEMA_DATABASE_DIGEST" "$AIRFLOW_CHANGED" < infra/ops/deploy-state.sh
+            "$SCHEMA_BASELINE_SHA" "$SCHEMA_DATABASE_DIGEST" "$DAGU_CHANGED" dagu < infra/ops/deploy-state.sh
       - name: Rsync repository to server
         timeout-minutes: 5
         run: |
@@ -319,17 +312,15 @@ jobs:
           set +x
           api_health_b64=$(printf '%s' "$PROD_PUBLIC_API_HEALTH_URL" | base64 | tr -d '\n')
           mcp_health_b64=$(printf '%s' "$PROD_PUBLIC_MCP_HEALTH_URL" | base64 | tr -d '\n')
-          airflow_health_b64=$(printf '%s' "$PROD_PUBLIC_AIRFLOW_HEALTH_URL" | base64 | tr -d '\n')
           .github/scripts/run-prod-script.sh 1740 <<EOS
           set -euxo pipefail
           cd "$PROD_WORKDIR/infra"
-          export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+          export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.dagu.yml:docker-compose.dagu.prod.yml
           export COMPOSE_PROFILES="${PROD_COMPOSE_PROFILES:-}"
-          export TASKLY_IMAGE_TAG="$RELEASE_SHA"
+          export TASKLY_IMAGE_TAG="$RELEASE_SHA" TASKLY_DAGU_IMAGE_TAG="$RELEASE_SHA"
           set +x
           export PROD_PUBLIC_API_HEALTH_URL=\$(printf '%s' '$api_health_b64' | base64 -d)
           export PROD_PUBLIC_MCP_HEALTH_URL=\$(printf '%s' '$mcp_health_b64' | base64 -d)
-          export PROD_PUBLIC_AIRFLOW_HEALTH_URL=\$(printf '%s' '$airflow_health_b64' | base64 -d)
           set -x
           printf '%s' "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USERNAME" --password-stdin
           ./ops/disk-maintenance.sh cleanup
@@ -339,27 +330,18 @@ jobs:
           # The application deployment never invokes Atlas or starts a schema
           # dev database. Keep the existing database/Redis containers running even
           # when new application variables change their env_file contents.
-          # Naming the optional Grafana service explicitly would bypass its Compose profile.
-          docker compose pull server email-compose mcp airflow-webserver airflow-scheduler airflow-dag-processor prometheus alertmanager blackbox
+          docker compose pull server email-compose mcp dagu
           if [ "$REDIS_ACL_CHANGED" = true ]; then
-            # The ACL is generated by Redis's entrypoint, so a bind-mount update
-            # requires container recreation before the new policy takes effect.
             docker compose up -d --no-deps --no-build --force-recreate redis
           fi
-          # A release SHA is assigned to all images, but unchanged Airflow
-          # containers must keep running instead of being recreated for its tag.
-          if ! docker compose up -d --no-deps --wait --wait-timeout 600 --no-build --remove-orphans server email-compose mcp prometheus alertmanager blackbox; then
+          if ! docker compose up -d --no-deps --wait --wait-timeout 600 --no-build server email-compose mcp; then
             docker compose ps
-            docker compose logs --tail=50 --no-color db redis server email-compose mcp airflow-webserver airflow-scheduler airflow-dag-processor prometheus alertmanager blackbox
+            docker compose logs --tail=50 --no-color db redis server email-compose mcp
             exit 1
           fi
-          if [ "$AIRFLOW_CHANGED" = true ] || [ -z "\$(docker compose ps -q airflow-webserver)" ] || [ -z "\$(docker compose ps -q airflow-scheduler)" ] || [ -z "\$(docker compose ps -q airflow-dag-processor)" ]; then
-            ./ops/start-airflow-services.sh
+          if [ "$DAGU_CHANGED" = true ] || [ -z "\$(docker compose ps -q dagu)" ]; then
+            ./ops/start-dagu-services.sh </dev/null
           fi
-          # Retention enforcement must never remain paused after deployment.
-          docker compose exec -T airflow-scheduler airflow dags unpause account_erasure </dev/null
-          docker compose exec -T airflow-scheduler airflow dags details account_erasure -o plain </dev/null \
-            | grep -Eq '^is_paused +False$'
           ./ops/verify-deploy-health.sh
           docker compose exec -T server curl --fail --silent --show-error --max-time 10 \
             --unix-socket /var/run/datadog/apm.socket http://localhost/info </dev/null >/dev/null
@@ -369,13 +351,6 @@ jobs:
             socket.on("connect", () => { clearTimeout(timeout); socket.end(); });
             socket.on("close", () => process.exit(0));
             socket.on("error", () => process.exit(1));
-          ' </dev/null
-          # Do not let compose consume the remaining SSH heredoc from stdin.
-          docker compose exec -T airflow-scheduler sh -ec '
-            test -x /opt/airflow/bin/notifications-que-manager
-            test -x /opt/airflow/bin/backup-mysql
-            test -x /opt/airflow/bin/moderation
-            mysqldump --version | grep -q "MySQL Community Server"
           ' </dev/null
           docker compose ps
           docker ps --format 'table {{.Names}}\t{{.Image}}\t{{.Status}}\t{{.Ports}}'
@@ -398,11 +373,6 @@ jobs:
             --baseline-file "$RUNNER_TEMP/taskly-completed-baseline.json" \
             --committed-digest "$SCHEMA_DATABASE_DIGEST" \
             --output "$RUNNER_TEMP/taskly-completed-proof.json"
-      - name: Check Airflow after deploy failure
-        timeout-minutes: 5
-        if: ${{ (failure() || cancelled()) && steps.production_ssh.outcome == 'success' }}
-        continue-on-error: true
-        run: .github/scripts/check-prod-airflow.sh
       - name: Deploy summary
         if: always()
         run: |

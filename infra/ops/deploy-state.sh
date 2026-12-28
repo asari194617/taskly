@@ -37,19 +37,23 @@ workdir=${2:?production workdir required}
 release=${3-}
 expected_baseline=${4-}
 expected_digest=${5-}
-airflow_changed=${6-}
+batch_changed=${6-}
+scheduler_target=${7-}
 if [[ $action == recovery-baseline || $action == atlas-plan || $action == atlas-apply ]]; then
   [[ $# == 2 ]] || { echo 'Unexpected recovery baseline arguments' >&2; exit 1; }
 else
-  [[ $# -le 6 && $release =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid deployment guard arguments' >&2; exit 1; }
+  [[ $# -le 7 && $release =~ ^[0-9a-f]{40}$ ]] || { echo 'Invalid deployment guard arguments' >&2; exit 1; }
 fi
 if [[ -n $expected_baseline || -n $expected_digest ]]; then
   [[ ( $action == begin || $action == complete ) && $expected_baseline =~ ^[0-9a-f]{40}$ && $expected_digest =~ ^[0-9a-f]{64}$ ]] || {
     echo 'Invalid expected deployment baseline' >&2; exit 1;
   }
 fi
-if [[ -n $airflow_changed ]]; then
-  [[ $action == begin && $airflow_changed =~ ^(true|false)$ ]] || { echo 'Invalid Airflow change flag' >&2; exit 1; }
+if [[ -n $batch_changed ]]; then
+  [[ $action == begin && $batch_changed =~ ^(true|false)$ ]] || { echo 'Invalid scheduler change flag' >&2; exit 1; }
+fi
+if [[ -n $scheduler_target ]]; then
+  [[ $action == begin && $scheduler_target == dagu ]] || { echo 'Invalid scheduler target' >&2; exit 1; }
 fi
 [[ -d $workdir/infra && -f $workdir/infra/.env ]] || {
   echo 'Production Compose directory or environment is missing' >&2; exit 1;
@@ -58,6 +62,9 @@ state_file=$workdir/.deploy-state
 atlas_receipt=$workdir/.atlas-schema-release
 cd "$workdir/infra"
 export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+if [[ -f docker-compose.dagu.yml && -f docker-compose.dagu.prod.yml ]]; then
+  COMPOSE_FILE+=:docker-compose.dagu.yml:docker-compose.dagu.prod.yml
+fi
 
 fail() {
   echo "Production deployment guard: $*; inspect the host and follow docs/operations/recovery-drill.md before retrying" >&2
@@ -98,11 +105,26 @@ airflow_sha() {
   printf '%s\n' "$expected"
 }
 
+dagu_running() {
+  [[ $COMPOSE_FILE == *:docker-compose.dagu.prod.yml ]] &&
+    [[ -n $(docker compose ps -q dagu) ]]
+}
+
+scheduler_sha() {
+  if dagu_running; then
+    [[ -z $(docker compose ps -q airflow-scheduler) ]] || fail 'both Dagu and Airflow schedulers are running'
+    require_healthy_service dagu
+    running_sha dagu
+  else
+    airflow_sha
+  fi
+}
+
 deployment_images() {
-  local application airflow
+  local application scheduler
   application=$(application_sha) || return 1
-  airflow=$(airflow_sha) || return 1
-  printf 'application=%s airflow=%s\n' "$application" "$airflow"
+  scheduler=$(scheduler_sha) || return 1
+  printf 'application=%s scheduler=%s\n' "$application" "$scheduler"
 }
 
 dump_schema() {
@@ -171,11 +193,11 @@ source_digest() {
 }
 
 write_state() {
-  local temp airflow=${5-}
+  local temp scheduler=${5-}
   temp=$(mktemp "$workdir/.deploy-state.XXXXXXXX")
   chmod 600 "$temp"
-  if [[ -n $airflow ]]; then
-    printf '%s\n%s\n%s\n%s\nschema-v2\n%s\n' "$1" "$2" "$3" "$4" "$airflow" > "$temp"
+  if [[ -n $scheduler ]]; then
+    printf '%s\n%s\n%s\n%s\nschema-v2\n%s\n' "$1" "$2" "$3" "$4" "$scheduler" > "$temp"
   else
     printf '%s\n%s\n%s\n%s\nschema-v1\n' "$1" "$2" "$3" "$4" > "$temp"
   fi
@@ -215,10 +237,10 @@ read_committed() {
   require_private_file "$state_file"
   for service in server email-compose mcp db redis; do require_healthy_service "$service"; done
   current=$(application_sha)
-  airflow=$(airflow_sha)
+  scheduler=$(scheduler_sha)
   [[ $current == "${state[1]}" ]] || fail 'running SHA differs from the last successful deployment'
   if [[ $state_version == schema-v2 ]]; then
-    [[ $airflow == "${state[5]}" ]] || fail 'running Airflow SHA differs from the last successful deployment'
+    [[ $scheduler == "${state[5]}" ]] || fail 'running scheduler SHA differs from the last successful deployment'
   fi
 }
 
@@ -293,11 +315,14 @@ case "$action" in
     [[ ${state[0]} == in_progress && $state_version == schema-v2 && -O $state_file ]] || fail 'an owned unfinished schema-v2 deployment is required'
     mode=$(stat -c %a "$state_file" 2>/dev/null || stat -f %Lp "$state_file")
     [[ $mode == 600 ]] || fail 'unfinished deployment state must have mode 0600'
-    for service in server email-compose mcp db redis airflow-webserver airflow-scheduler airflow-dag-processor; do require_healthy_service "$service"; done
+    for service in server email-compose mcp db redis; do require_healthy_service "$service"; done
+    if ! dagu_running; then
+      for service in airflow-webserver airflow-scheduler airflow-dag-processor; do require_healthy_service "$service"; done
+    fi
     current=$(application_sha)
-    airflow=$(airflow_sha)
+    scheduler=$(scheduler_sha)
     digest=$(schema_digest)
-    [[ $current == "${state[2]}" && $airflow == "${state[5]}" && $digest == "${state[3]}" ]] || fail 'unfinished release does not match healthy running application, Airflow and schema state'
+    [[ $current == "${state[2]}" && $scheduler == "${state[5]}" && $digest == "${state[3]}" ]] || fail 'unfinished release does not match healthy running application, scheduler and schema state'
     read_atlas_receipt
     print_baseline "${state[2]}"
     ;;
@@ -313,10 +338,10 @@ case "$action" in
       fi
     fi
     current=$(application_sha)
-    airflow=$(airflow_sha)
+    scheduler=$(scheduler_sha)
     digest=$(schema_digest)
     if [[ -e $state_file && $state_version == schema-v2 ]]; then
-      [[ $airflow == "${state[5]}" ]] || fail 'running Airflow SHA differs from the last successful deployment'
+      [[ $scheduler == "${state[5]}" ]] || fail 'running scheduler SHA differs from the last successful deployment'
     fi
     if [[ -n $expected_baseline ]]; then
       [[ $current == "$expected_baseline" && $digest == "$expected_digest" ]] || fail 'verified schema baseline changed before deployment'
@@ -332,26 +357,28 @@ case "$action" in
       fi
       [[ $current == "${state[1]}" && ( -n $applied_schema || $recorded_digest == "${state[3]}" ) ]] || fail 'running SHA or database schema differs from the last successful deployment'
     fi
-    desired_airflow=$airflow
-    if [[ $airflow_changed == true ]]; then desired_airflow=$release; fi
-    write_state in_progress "$current" "$release" "$digest" "$desired_airflow"
-    echo "Deployment started: current=$current target=$release airflow=$airflow schema_digest=$digest"
+    desired_scheduler=$scheduler
+    if [[ $batch_changed == true ]] || { [[ $scheduler_target == dagu ]] && ! dagu_running; }; then
+      desired_scheduler=$release
+    fi
+    write_state in_progress "$current" "$release" "$digest" "$desired_scheduler"
+    echo "Deployment started: current=$current target=$release scheduler=$scheduler schema_digest=$digest"
     ;;
   complete)
     read_state
     [[ ${state[0]} == in_progress && ${state[2]} == "$release" ]] || fail 'deployment marker does not match this release'
     current=$(application_sha)
     [[ $current == "$release" ]] || fail "running SHA $current differs from target $release"
-    airflow=$(airflow_sha)
+    scheduler=$(scheduler_sha)
     if [[ $state_version == schema-v2 ]]; then
-      [[ $airflow == "${state[5]}" ]] || fail "running Airflow SHA $airflow differs from target ${state[5]}"
+      [[ $scheduler == "${state[5]}" ]] || fail "running scheduler SHA $scheduler differs from target ${state[5]}"
     fi
     digest=$(schema_digest)
     if [[ -n $expected_baseline ]]; then
       [[ ( $state_version == schema-v1 || $state_version == schema-v2 ) && ${state[1]} == "$expected_baseline" && ${state[3]} == "$expected_digest" && $digest == "$expected_digest" ]] || fail 'deployment changed its verified database schema'
     fi
-    write_state committed "$release" "$release" "$digest" "$airflow"
-    echo "Deployment complete: sha=$release airflow=$airflow schema_digest=$digest"
+    write_state committed "$release" "$release" "$digest" "$scheduler"
+    echo "Deployment complete: sha=$release scheduler=$scheduler schema_digest=$digest"
     ;;
   *) echo 'Unrecognized deployment or Atlas action' >&2; exit 2 ;;
 esac

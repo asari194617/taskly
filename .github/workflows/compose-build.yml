@@ -51,6 +51,8 @@ jobs:
         run: bash infra/ops/test-deploy-state.sh
       - name: Test Airflow deploy recovery
         run: infra/ops/test-airflow-deploy-recovery.sh
+      - name: Test Dagu cutover and scheduler rollback
+        run: infra/ops/test-dagu-cutover.sh
       - name: Test disk maintenance safeguards
         run: infra/ops/test-disk-maintenance.sh
       - name: Validate Compose configuration

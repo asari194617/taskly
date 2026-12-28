@@ -70,10 +70,4 @@ run_case staged-fail-airflow-webserver failure "$web" start-airflow-services.sh
 run_case staged-fail-airflow-dag-processor failure "$web$processor" start-airflow-services.sh
 run_case staged-fail-airflow-scheduler failure "$web$processor$scheduler" start-airflow-services.sh
 
-# A second push waits for the first deploy; the normal deploy has no stop or
-# metadata migration command. These assertions guard the workflow contract.
-grep -q 'cancel-in-progress: false' "$root/.github/workflows/deploy-prod.yml"
-grep -Fq './ops/start-airflow-services.sh' "$root/.github/workflows/deploy-prod.yml"
-! grep -q 'docker compose stop airflow-' "$root/.github/workflows/deploy-prod.yml"
-! grep -q 'prepare-airflow-db.sh' "$root/.github/workflows/deploy-prod.yml"
-echo 'Airflow deploy recovery tests passed'
+echo 'Legacy Airflow recovery tests passed'

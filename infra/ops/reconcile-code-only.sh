@@ -12,6 +12,9 @@ for hash in "${hashes[@]}"; do [[ $hash =~ ^[0-9a-f]{64}$ ]] || fail; done
 cd "$workdir/infra"
 [[ $(pwd -P) == "$workdir/infra" && ! -L ops && ! -L ../apps && ! -L ../apps/server ]] || fail
 export COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml
+if [[ -f docker-compose.dagu.yml && -f docker-compose.dagu.prod.yml ]]; then
+  COMPOSE_FILE+=:docker-compose.dagu.yml:docker-compose.dagu.prod.yml
+fi
 # Refuse host files that differ from the immutable target checkout selected by
 # the owned schema-v2 marker. The workflow passes only bounded SHA-256 values.
 relatives=(
@@ -41,8 +44,22 @@ if (len(lines) != 6 or lines[:5] != ['in_progress', sys.argv[3], sys.argv[2], sy
 PYTHON
 # All commands before complete are observations only; never unpause or reinstall.
 ./ops/verify-deploy-health.sh >/dev/null 2>&1 || fail
-docker compose exec -T airflow-scheduler airflow dags details account_erasure -o plain </dev/null \
-  | grep -Eq '^is_paused +False$' || fail
+if [[ ${COMPOSE_FILE:-} == *:docker-compose.dagu.prod.yml ]] && [[ -n $(docker compose ps -q dagu) ]]; then
+  docker compose exec -T dagu sh -ec '
+    test "$TASKLY_DAGU_JOBS_ENABLED" = 1
+    command -v taskly-jobs backup-mysql moderation >/dev/null
+    mysqldump --version | grep -q "MySQL Community Server"
+  ' </dev/null >/dev/null 2>&1 || fail
+else
+  docker compose exec -T airflow-scheduler airflow dags details account_erasure -o plain </dev/null \
+    | grep -Eq '^is_paused +False$' || fail
+  docker compose exec -T airflow-scheduler sh -ec '
+    test -x /opt/airflow/bin/notifications-que-manager
+    test -x /opt/airflow/bin/backup-mysql
+    test -x /opt/airflow/bin/moderation
+    mysqldump --version | grep -q "MySQL Community Server"
+  ' </dev/null >/dev/null 2>&1 || fail
+fi
 docker compose exec -T server curl --fail --silent --show-error --max-time 10 \
   --unix-socket /var/run/datadog/apm.socket http://localhost/info </dev/null >/dev/null 2>&1 || fail
 docker compose exec -T email-compose node -e '
@@ -51,12 +68,6 @@ docker compose exec -T email-compose node -e '
   socket.on("connect", () => { clearTimeout(timeout); socket.end(); });
   socket.on("close", () => process.exit(0));
   socket.on("error", () => process.exit(1));
-' </dev/null >/dev/null 2>&1 || fail
-docker compose exec -T airflow-scheduler sh -ec '
-  test -x /opt/airflow/bin/notifications-que-manager
-  test -x /opt/airflow/bin/backup-mysql
-  test -x /opt/airflow/bin/moderation
-  mysqldump --version | grep -q "MySQL Community Server"
 ' </dev/null >/dev/null 2>&1 || fail
 # Compare the exact existing cron block without changing or printing any entry.
 crontab -l | python3 -c '

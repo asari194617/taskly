@@ -38,12 +38,11 @@ docker compose exec -T dagu dagu start /etc/dagu/dags/taskly_smoke.yaml
 
 ## 本番切り替え時の確認
 
-通常の本番デプロイは、Airflow と Prometheus を含む構成および既存のリリース検証を使用しています。Dagu の有効化と同じリリースで、デプロイ、リリース照合、監視 watchdog、バックアップのローカル世代削除を Dagu 構成に更新します。これにより、後続デプロイが旧スケジューラを再起動することを防ぎます。
+本番リリースは Dagu の Compose 設定を重ねます。初回は Dagu からバックアップと Discord の配信状態を確認し、Airflow の実行中・待機中ジョブがない場合にスケジューラを切り替えます。Dagu 起動に失敗した場合は旧コンテナを再起動します。切り替え時は、予定枠の前後にかからないようにします。
 
-1. Airflow で有効な DAG と直近の実行結果を確認します。予定時刻の間で切り替え、稼働中・待機中の実行を完了させます。切り替え中に通過した時刻は履歴で確認します。
-2. 段階検証時は本番 Compose に Dagu の 2 ファイルを重ね、実ジョブを無効にしてイメージ、管理画面、Agent 接続を確認します。両スケジューラは同じ `airflow-backups` ボリュームを参照します。アプリ DB の `.last-verified` と Discord 配信の `discord-delivery/` を Dagu ユーザー（UID 50000）が読み書きできるようにします。独自の配信状態ディレクトリを使っている場合は、切り替え前に既存データを配置します。
-3. Airflow のワークフローが停止した後に Dagu を有効化します。予定実行と必要な再試行を確認します。Dagu は過去の予定枠を自動実行しません。
-4. Dagu での通知と FTPS の読み戻し検証、Datadog の監視・Discord 通知を確認してから、旧 Airflow / Prometheus 系コンテナを停止・削除します。Airflow のメタ DB、バックアップ、Discord 配信状態のボリュームは切り替えに伴うコンテナ削除から除外します。
+両スケジューラは同じ `airflow-backups` ボリュームを参照します。アプリ DB の `.last-verified` と Discord 配信の `discord-delivery/` を Dagu ユーザー（UID 50000）が読み書きできる状態にします。独自の配信状態ディレクトリを使っている場合は、切り替え前に既存データを配置します。
+
+Dagu で FTPS の読み戻し検証と Discord 通知を確認し、Datadog に本番メトリクスが到達したら、旧 Airflow / Prometheus 系コンテナを停止・削除します。Airflow のメタ DB、バックアップと Discord 配信状態のボリュームはそのまま保持します。
 
 保留の解除と期限超過件数の監査は [アカウントデータ運用](account-data.md) を参照してください。Dagu の履歴と管理アカウント情報は `dagu-data` にあり、アプリ DB の暗号化バックアップとは別の永続ストレージです。
 
