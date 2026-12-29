@@ -44,6 +44,6 @@ Taskly は授業の時間割、課題、日直を管理するサービスです�
 | 機能 | 利用方法と制約 |
 | --- | --- |
 | 公開 REST API | 設定から API キーを発行し、`X-API-Key` で認証します。発行時の上限は無効化していないキーを数え、一般ユーザーは既定で 10 件、`manager` は 100 件、`admin` は無制限です。一般ユーザーの上限は個別に設定できます。[公開 OpenAPI](../apps/docs/openapi/openapi.yaml) |
-| iCal | 課題、授業時間割、年間行事予定の購読 URL を設定から個別に発行します。課題一覧と課題登録からも設定へ移動できます。アカウント固有のトークンは `/ical/{token}.ics` のパスに含まれます。[iCal フィード](ical-feed.md) |
+| iCal | 課題、授業時間割、年間行事予定の購読 URL を設定から個別に発行します。課題一覧からも設定へ移動できます。アカウント固有のトークンは `/ical/{token}.ics` のパスに含まれます。[iCal フィード](ical-feed.md) |
 | MCP | Streamable HTTP の `/mcp` に直接接続します。環境設定に応じた taskly-auth OAuth または既存の MCP トークンで認証します。公開課題と本人の完了状況を取得し、教科 ID で絞り込めます。課題の更新・削除は接続ユーザーが登録した課題に限られます。学期・時間割・科目・年間行事の参照と、種類を選択した iCal 設定へのリンクを利用できます。[MCP ガイド](mcp-docs.md) |
 | Teams | Power Automate と連携して、課題の受信と投稿を行います。連携の契約と非同期処理は [Teams・日直の連携](apps/server/day-shift-skip.md)と[連携ジョブ](integration-jobs.md)を参照してください。 |

@@ -209,8 +209,10 @@ test("モバイル幅で課題作成と完了・設定への移動を操作で�
   await page.getByLabel("サブジェクト", { exact: true }).click();
   await page.getByRole("menuitem", { name: "数学" }).click();
   await page.getByLabel("期限", { exact: true }).click();
-  await page.getByRole("combobox", { name: "年を選択" }).selectOption("2099");
-  await page.getByRole("combobox", { name: "月を選択" }).selectOption("9");
+  await page.getByRole("combobox", { name: "年を選択" }).click();
+  await page.getByRole("option", { name: "2099", exact: true }).click();
+  await page.getByRole("combobox", { name: "月を選択" }).click();
+  await page.getByRole("option", { name: "10月", exact: true }).click();
   await page.getByRole("button", { name: /2099年10月16日/ }).click();
   await page.getByRole("button", { name: "適用" }).click();
   await page.getByRole("button", { name: "新規作成", exact: true }).click();

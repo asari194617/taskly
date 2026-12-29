@@ -179,8 +179,10 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
 }
 
 async function showOctober2099(page: Page) {
-  await page.getByRole("combobox", { name: "年を選択" }).selectOption("2099");
-  await page.getByRole("combobox", { name: "月を選択" }).selectOption("9");
+  await page.getByRole("combobox", { name: "年を選択" }).click();
+  await page.getByRole("option", { name: "2099", exact: true }).click();
+  await page.getByRole("combobox", { name: "月を選択" }).click();
+  await page.getByRole("option", { name: "10月", exact: true }).click();
 }
 
 async function login(page: Page) {
@@ -210,6 +212,14 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   const typeWhileOpen = await dialog.getByLabel("タイプ", { exact: true }).boundingBox();
   expect(typeWhileOpen!.y).toBeCloseTo(typeBefore!.y, 0);
 
+  const month = deadline.getByRole("combobox", { name: "月を選択" });
+  await month.press("Enter");
+  await expect(page.getByRole("listbox")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(page.getByRole("listbox")).toBeHidden();
+  await expect(deadline).toBeVisible();
+  await expect(month).toBeFocused();
+
   await deadline.getByRole("button", { name: /^今日、/ }).click();
   await page.keyboard.press("Escape");
   await expect(deadline).toBeHidden();
@@ -218,7 +228,8 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   await expect(deadlineTrigger).toHaveText("日付を選択");
 
   await deadlineTrigger.click();
-  await deadline.getByRole("button", { name: /^今日、/ }).click();
+  await showOctober2099(page);
+  await deadline.getByRole("button", { name: /2099年10月16日/ }).click();
   await deadline.getByRole("button", { name: "1コマ", exact: true }).click();
   await deadline.getByRole("combobox", { name: "コマ", exact: true }).click();
   await page.getByRole("option", { name: "3限", exact: true }).click();
@@ -228,7 +239,7 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   await dialog.getByRole("button", { name: "作成" }).click();
   await expect(page.getByText("ブラウザテスト課題")).toBeVisible();
   await expect.poll(() => api.tasks.length).toBe(1);
-  expect(api.tasks[0]).toMatchObject({ deadline_since: "P3", deadline_until: "P3" });
+  expect(api.tasks[0]).toMatchObject({ deadline: "2099-10-16", deadline_since: "P3", deadline_until: "P3" });
 
   await page.getByRole("button", { name: "アクション" }).click();
   await page.getByRole("button", { name: "編集" }).click();
