@@ -8,9 +8,10 @@ async function start() {
   const root = document.getElementById("app")!;
   const route = getRoute(location.pathname);
   const { default: Page } = await route.load();
+  const initialLanguage = root.dataset.initialLanguage === "en" ? "en" : "ja";
   const app = (
     <BrowserRouter>
-      <App initial={{ path: route.path, component: Page }} />
+      <App initial={{ path: route.path, component: Page }} initialLanguage={initialLanguage} />
     </BrowserRouter>
   );
   if (root.dataset.page === route.path) hydrateRoot(root, app);

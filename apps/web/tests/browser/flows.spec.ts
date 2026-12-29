@@ -1,3 +1,7 @@
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
+import { basename } from "node:path";
+import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
 
 // Mocked API requests must stay visible to Playwright, including in WebKit.
@@ -636,6 +640,43 @@ for (const width of [320, 390, 767, 1440]) {
 
 test.describe("英語ブラウザーの画面遷移", () => {
   test.use({ locale: "en-US", colorScheme: "dark" });
+
+  test("配信ビルドの課題一覧を直接開くとアプリの起動前から英語で表示する", async ({ page }) => {
+    const dist = new URL("../../dist/", import.meta.url);
+    const home = new URL("home/index.html", dist);
+    test.skip(!process.env.CI && !existsSync(home), "Run npm run build to produce the deployed HTML.");
+    const html = await readFile(home, "utf8");
+    await mockApi(page, { authenticated: true });
+    let releaseScripts!: () => void;
+    const appScripts = new Promise<void>((resolve) => { releaseScripts = resolve; });
+    await page.route("**/assets/*", async (route) => {
+      const asset = basename(new URL(route.request().url()).pathname);
+      if (route.request().resourceType() === "script") await appScripts;
+      await route.fulfill({ path: fileURLToPath(new URL(`assets/${asset}`, dist)) });
+    });
+
+    try {
+      // Leave the English template out of the first response to simulate an
+      // HTML document that has only streamed as far as the Japanese markup.
+      const partial = html.slice(0, html.indexOf('<template id="home-english">'));
+      await page.route("**/home/", (route) => route.fulfill({ body: partial, contentType: "text/html" }), { times: 1 });
+      await page.goto("/home/", { waitUntil: "commit" });
+      const japaneseHeading = page.locator("main h1").filter({ hasText: "課題一覧" });
+      await expect(japaneseHeading).toHaveCount(1);
+      await expect(japaneseHeading).toBeHidden();
+
+      await page.route("**/home/", (route) => route.fulfill({ body: html, contentType: "text/html" }));
+      await page.reload({ waitUntil: "commit" });
+      await expect(page.getByRole("heading", { level: 1, name: "Task List" })).toBeVisible();
+      await expect(japaneseHeading).toHaveCount(0);
+      await expect(page.locator("html")).toHaveAttribute("lang", "en");
+      expect(await page.locator("#app").getAttribute("data-ready")).toBeNull();
+    } finally {
+      releaseScripts();
+    }
+    await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
+    await expect(page.getByRole("heading", { level: 1, name: "Task List" })).toBeVisible();
+  });
 
   test("保存済み設定に関係なく、端末テーマとブラウザー言語がリロードなしの遷移で維持される", async ({ page }) => {
     await mockApi(page, { authenticated: true });
