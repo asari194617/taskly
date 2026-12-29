@@ -5,7 +5,6 @@ const email = "browser@example.test";
 
 async function mockApi(page: Page) {
   let authenticated = false;
-  await page.addInitScript(() => localStorage.setItem("display_lang", "ja"));
   await page.route(`${api}/**`, async (route) => {
     const path = new URL(route.request().url()).pathname;
     const body = route.request().postDataJSON?.() || {};

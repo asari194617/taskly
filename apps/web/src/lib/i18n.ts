@@ -12,10 +12,6 @@ export const t = (lang: Lang) => ({
     apiDocumentation: lang === "ja" ? "API リファレンス" : "API reference",
     accountMenu: lang === "ja" ? "アカウントメニュー" : "Account menu",
     termsAndPolicies: lang === "ja" ? "規約とポリシー" : "Terms and policies",
-    theme: lang === "ja" ? "テーマ" : "Theme",
-    themeLight: lang === "ja" ? "ライト" : "Light",
-    themeDark: lang === "ja" ? "ダーク" : "Dark",
-    themeSystem: lang === "ja" ? "システムに合わせる" : "System",
     support: lang === "ja" ? "サポート" : "Support",
     contact: lang === "ja" ? "お問い合わせ" : "Contact",
     releaseNotes: lang === "ja" ? "リリースノート" : "Release Notes",
@@ -27,7 +23,6 @@ export const t = (lang: Lang) => ({
       lang === "ja"
         ? "サービスの継続性確保に関する声明"
         : "Service Continuity Statement",
-    language: lang === "ja" ? "表示言語" : "Language",
     japanese: lang === "ja" ? "日本語" : "Japanese",
     creatorIconAlt: lang === "ja" ? "asari194617のアイコン" : "asari194617's icon",
     english: lang === "ja" ? "英語" : "English",
@@ -120,7 +115,7 @@ export const t = (lang: Lang) => ({
             : "Daily digest and test notifications.",
       },
       api: {
-        title: "APIキー",
+        title: lang === "ja" ? "APIキー" : "API keys",
         desc:
           lang === "ja"
             ? "CI/CDや外部連携に使えるAPIキーを発行。"

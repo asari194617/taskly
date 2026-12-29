@@ -10,6 +10,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     ...devices["Desktop Chrome"],
+    locale: "ja-JP",
     // WebAuthn accepts localhost as a relying-party domain, but not an IP address.
     baseURL: `http://localhost:${port}`,
     screenshot: "only-on-failure",

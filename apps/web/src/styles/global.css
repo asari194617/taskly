@@ -3,8 +3,6 @@
 @import "shadcn/tailwind.css";
 @import "@fontsource-variable/inter";
 
-@custom-variant dark (&:is(.dark *));
-
 @theme inline {
     --font-heading: var(--font-sans);
     --font-sans: 'Inter Variable', sans-serif;
@@ -50,6 +48,7 @@
 }
 
 :root {
+    color-scheme: light;
     --background: oklch(1 0 0);
     --foreground: oklch(0.145 0 0);
     --card: oklch(1 0 0);
@@ -85,7 +84,9 @@
     --sidebar-ring: oklch(0.57 0.22 260);
 }
 
-.dark {
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
     --background: oklch(0.145 0 0);
     --foreground: oklch(0.985 0 0);
     --card: oklch(0.205 0 0);
@@ -118,6 +119,7 @@
     --sidebar-accent-foreground: oklch(0.985 0 0);
     --sidebar-border: oklch(1 0 0 / 10%);
     --sidebar-ring: oklch(0.68 0.19 256);
+  }
 }
 
 @layer base {
@@ -167,6 +169,8 @@
   fill: black;
 }
 
-.dark .logo > path {
-  fill: white;
+@media (prefers-color-scheme: dark) {
+  .logo > path {
+    fill: white;
+  }
 }

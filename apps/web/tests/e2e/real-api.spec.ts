@@ -9,7 +9,6 @@ test.beforeEach(() => {
 });
 
 async function login(page: Page, email: string) {
-  await page.addInitScript(() => localStorage.setItem("display_lang", "ja"));
   const response = await page.request.post(`${api}/auth/login`, {
     data: { email, password: "e2e-password" },
     headers: { "X-Client-Platform": "web", Origin: "http://localhost:4321" },

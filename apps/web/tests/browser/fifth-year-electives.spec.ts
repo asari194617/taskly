@@ -77,7 +77,6 @@ test("希望順位と開講枠を反映し、履修プランをアカウント�
   const database = new Map<number, StoredPlan>();
   await mockSession(page, () => account, true, database);
   await page.addInitScript(() => {
-    localStorage.setItem("display_lang", "ja");
     localStorage.setItem("taskly:fifth-year-electives:2027:1", '{"preferences":{"general-1":["14-0100"]},"electives":[]}');
   });
   await page.goto("/fifth-year-electives?entry=menu-test");

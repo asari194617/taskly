@@ -10,12 +10,6 @@
     <link rel="icon" href="https://cdn.taskly.iy0306.com/assets/favicon.webp" type="image/webp" />
     <link rel="apple-touch-icon" href="https://cdn.taskly.iy0306.com/assets/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
-    <script>
-      try {
-        const theme = localStorage.getItem("theme");
-        document.documentElement.classList.toggle("dark", theme ? theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches);
-      } catch {}
-    </script>
   </head>
   <body>
     <div id="app" class="flex min-h-dvh flex-col"><!--page-content--></div>

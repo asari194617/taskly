@@ -33,7 +33,6 @@ async function mockCompletionAPI(page: Page, hasElectivePlan = false) {
     state.tasks[1] = { ...state.tasks[1], title: "ネットワーク演習の提出", subject_id: 3 };
     state.tasks.push({ id: 3, title: "卒業研究の進捗報告", subject_id: 4, deadline: "2099-01-01", is_completed: true });
   }
-  await page.addInitScript(() => localStorage.setItem("display_lang", "ja"));
   await page.route("http://localhost:3063/**", async (route) => {
     const headers = {
       "Access-Control-Allow-Origin": `http://localhost:${process.env.PLAYWRIGHT_PORT || "4321"}`,
