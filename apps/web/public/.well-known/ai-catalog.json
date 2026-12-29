@@ -22,6 +22,16 @@
         "How do I list assignments using a Taskly API key?",
         "What fields does the Taskly REST API return for a task?"
       ]
+    },
+    {
+      "identifier": "urn:air:taskly.iy0306.com:public-guide-a2a",
+      "type": "application/json",
+      "url": "https://taskly.iy0306.com/.well-known/agent-card.json",
+      "displayName": "Taskly Public Guide",
+      "representativeQueries": [
+        "How do I find the Taskly Learn course information?",
+        "Where are the current Taskly privacy policies?"
+      ]
     }
   ]
 }
