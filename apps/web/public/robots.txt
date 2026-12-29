@@ -1,5 +1,8 @@
 User-agent: *
 Allow: /
+Content-Signal: search=no, ai-train=no, ai-input=yes
 
 # Pages and assets return X-Robots-Tag: noindex, nofollow.
 # Crawlers must be allowed to fetch them to observe that directive.
+
+Sitemap: https://taskly.iy0306.com/sitemap.xml

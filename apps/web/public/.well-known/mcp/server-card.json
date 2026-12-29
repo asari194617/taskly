@@ -1,0 +1,8 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+  "name": "com.iy0306.taskly/mcp",
+  "title": "Taskly MCP",
+  "version": "1.0.0",
+  "description": "Manage Taskly assignments and check class timetables and academic events.",
+  "remotes": [{ "type": "streamable-http", "url": "https://mcp.taskly.iy0306.com/mcp" }]
+}

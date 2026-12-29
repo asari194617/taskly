@@ -1,3 +1,5 @@
 /.well-known/change-password /settings/security?change-password=1 302
 /account-data https://policies.taskly.iy0306.com/account-data/ 301
 /account-data/ https://policies.taskly.iy0306.com/account-data/ 301
+
+/.well-known/ard.json /.well-known/ai-catalog.json 302

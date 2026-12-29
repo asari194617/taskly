@@ -10,12 +10,12 @@
     "test:canonical": "node --test scripts/canonical-url.test.mjs && node scripts/check-canonical-urls.mjs",
     "test:picomatch-exposure": "node scripts/check-picomatch-exposure.mjs",
     "test:security-headers": "node scripts/check-security-headers.mjs",
-    "test:unit": "node --test src/features/tasks/state.test.mjs scripts/bimi-logo.test.mjs && vitest run",
+    "test:unit": "node --test src/features/tasks/state.test.mjs scripts/bimi-logo.test.mjs worker/index.test.mjs && vitest run",
     "test:browser": "playwright test",
     "test:e2e": "playwright test -c playwright.e2e.config.ts",
     "storybook": "storybook dev -p 6006",
     "build-storybook": "storybook build",
-    "deploy:assets": "cf deploy dist"
+    "deploy:assets": "cd worker && vite build && cf deploy --prebuilt"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.3.2",
@@ -43,6 +43,7 @@
     "zod": "4.6.7"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "2.2.3",
     "@playwright/test": "^1.66.1",
     "@storybook/addon-docs": "11.1.0",
     "@storybook/addon-links": "11.1.0",
