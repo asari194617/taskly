@@ -2,7 +2,7 @@
   "specVersion": "1.0",
   "entries": [
     {
-      "id": "urn:air:taskly.iy0306.com:taskly-mcp",
+      "identifier": "urn:air:taskly.iy0306.com:taskly-mcp",
       "type": "application/mcp-server-card+json",
       "url": "https://taskly.iy0306.com/.well-known/mcp/server-card.json",
       "displayName": "Taskly MCP",
@@ -13,7 +13,7 @@
       ]
     },
     {
-      "id": "urn:air:taskly.iy0306.com:taskly-rest-api",
+      "identifier": "urn:air:taskly.iy0306.com:taskly-rest-api",
       "type": "application/vnd.oai.openapi",
       "url": "https://cdn.taskly.iy0306.com/docs/api/openapi.yaml",
       "displayName": "Taskly REST API",

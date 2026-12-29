@@ -119,6 +119,7 @@ func newServerApp(db *gorm.DB, rdb *redis.Client, wAuth *webauthn.WebAuthn, serv
 	app.Use(middleware.ApiKeyRouteScope)
 
 	registerHealthRoutes(app, db, rdb)
+	registerAgentDiscovery(app)
 	appHandler.RegisterAuthProfileSyncRoutes(app.Group("/internal/auth"))
 
 	/* GraphQL */

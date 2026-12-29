@@ -70,6 +70,7 @@ func NewRemote(db *sql.DB, apiBaseURL, resource, issuer string) (http.Handler, e
 		return nil, err
 	}
 	mux.Handle("/mcp", remote)
+	registerDiscovery(mux, resource)
 	if resource != "" {
 		mux.HandleFunc("GET /.well-known/oauth-protected-resource/mcp", resourceMetadata(resource, strings.TrimRight(issuer, "/")))
 		mux.HandleFunc("GET /.well-known/oauth-protected-resource", resourceMetadata(resource, strings.TrimRight(issuer, "/")))
