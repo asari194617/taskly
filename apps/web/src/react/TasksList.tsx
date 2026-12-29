@@ -1,7 +1,6 @@
 import { useNavigate, useSearchParams } from "react-router";
 import * as React from "react";
 import { useWindowVirtualizer } from "@tanstack/react-virtual";
-import { IcalSettingsLink } from "@/components/IcalSettingsLink";
 import {
   taskRows,
   visibleTasks,
@@ -409,11 +408,10 @@ export default function TasksList() {
             set={createSetters}
             subjects={subjects}
           />
-          <div className="mt-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="mt-3">
             <Button onClick={createTask} disabled={creating}>
               {dict.tasks.create}
             </Button>
-            <IcalSettingsLink kind="tasks" newTab />
           </div>
         </DialogContent>
       </Dialog>

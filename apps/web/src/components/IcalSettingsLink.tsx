@@ -5,10 +5,9 @@ import { useLang } from "@/react/LanguageProvider";
 
 type IcalSettingsLinkProps = {
   kind: "tasks" | "timetable" | "events";
-  newTab?: boolean;
 };
 
-export function IcalSettingsLink({ kind, newTab }: IcalSettingsLinkProps) {
+export function IcalSettingsLink({ kind }: IcalSettingsLinkProps) {
   const { lang } = useLang();
   const labels = lang === "ja"
     ? { tasks: "課題のiCal設定", timetable: "時間割のiCal設定", events: "年間行事のiCal設定" }
@@ -17,13 +16,8 @@ export function IcalSettingsLink({ kind, newTab }: IcalSettingsLinkProps) {
 
   return (
     <Button asChild variant="outline" className="min-h-9">
-      <Link
-        to={`/settings/ical?${params}`}
-        target={newTab ? "_blank" : undefined}
-        rel={newTab ? "noopener noreferrer" : undefined}
-      >
+      <Link to={`/settings/ical?${params}`}>
         <CalendarPlus aria-hidden="true" /> {labels[kind]}
-        {newTab && <span className="sr-only">{lang === "ja" ? "（別タブ）" : "(new tab)"}</span>}
       </Link>
     </Button>
   );

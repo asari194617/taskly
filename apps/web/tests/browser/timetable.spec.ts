@@ -232,22 +232,22 @@ test("授業変更からシラバスと課題へ移動し、時間割と年間�
   await expect(page).toHaveURL(/\/settings\/ical\?kind=events$/);
 });
 
-test("課題一覧と課題登録から課題の iCal 設定を開ける", async ({ page }) => {
+test("課題の iCal 設定リンクは課題一覧に表示される", async ({ page }) => {
   await mockAcademicAPI(page);
-  const href = "/settings/ical?kind=tasks";
+  const link = page.getByRole("link", { name: /課題のiCal設定/ });
 
   await page.goto("/home");
-  await expect(page.getByRole("link", { name: "課題のiCal設定" })).toHaveAttribute("href", href);
+  await expect(link).toHaveAttribute("href", "/settings/ical?kind=tasks");
   await page.getByRole("button", { name: "新規作成", exact: true }).first().click();
-  const dialogLink = page.getByRole("dialog").getByRole("link", { name: /課題のiCal設定/ });
-  await expect(dialogLink).toHaveAttribute("href", href);
-  await expect(dialogLink).toHaveAttribute("target", "_blank");
+  const dialog = page.getByRole("dialog", { name: "新規課題の作成" });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole("link", { name: /課題のiCal設定/ })).toHaveCount(0);
 
   await page.setViewportSize({ width: 320, height: 640 });
   await page.goto("/tasks/new");
-  const pageLink = page.getByRole("link", { name: /課題のiCal設定/ });
-  await expect(pageLink).toHaveAttribute("href", href);
-  await expect(pageLink).toHaveAttribute("target", "_blank");
+  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
+  await expect(page.getByRole("heading", { name: "新規課題の作成" })).toBeVisible();
+  await expect(link).toHaveCount(0);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
