@@ -40,7 +40,10 @@ export async function authDiscovery(request, path) {
       return new Response(request.method === "HEAD" ? null : source.body, { headers });
     }
     const metadata = await source.json();
-    if (metadata.resource !== resource || !metadata.authorization_servers?.includes(issuer)) return authError(503);
+    const servers = metadata?.authorization_servers;
+    if (metadata?.resource !== resource || !Array.isArray(servers) || servers.length !== 1 || servers[0] !== issuer) {
+      return authError(503);
+    }
     return new Response(request.method === "HEAD" ? null : JSON.stringify(metadata), { headers });
   } catch {
     return authError(503);
