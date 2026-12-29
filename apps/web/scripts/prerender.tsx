@@ -3,7 +3,38 @@ import { dirname, join } from "node:path";
 import { renderToStaticMarkup, renderToString } from "react-dom/server";
 import { StaticRouter } from "react-router";
 import App from "@/App";
+import { readBrowserLanguage } from "@/lib/browser-language";
+import type { Lang } from "@/lib/i18n";
 import { pageMetadata, routes } from "@/routes";
+
+// Hide the Japanese markup while the rest of the HTML is still streaming.
+// The inline scripts run before the deferred client bundle.
+const homeInitialization = `
+    <style>html[data-home-english-pending] #app { display: none; }</style>
+    <script>
+      if ((${readBrowserLanguage.toString()})(navigator) === "en") {
+        document.documentElement.lang = "en";
+        document.documentElement.setAttribute("data-home-english-pending", "");
+      }
+    </script>`;
+
+function homeTemplate(content: string) {
+  return `
+    <template id="home-english">${content}</template>
+    <script>
+      (() => {
+        const root = document.documentElement;
+        const template = document.getElementById("home-english");
+        if (root.hasAttribute("data-home-english-pending")) {
+          const app = document.getElementById("app");
+          app.replaceChildren(template.content);
+          app.dataset.initialLanguage = "en";
+          root.removeAttribute("data-home-english-pending");
+        }
+        template.remove();
+      })();
+    </script>`;
+}
 
 function PageMetadata({ path }: { path: string }) {
   const { title, description, canonical } = pageMetadata(path);
@@ -41,9 +72,9 @@ function PageMetadata({ path }: { path: string }) {
 export async function prerender(template: string, outDir: string) {
   for (const [path, route] of routes) {
     const { default: Page } = await route.load();
-    const content = renderToString(
+    const renderPage = (initialLanguage: Lang) => renderToString(
       <StaticRouter location={path}>
-        <App initial={{ path, component: Page }} />
+        <App initial={{ path, component: Page }} initialLanguage={initialLanguage} />
       </StaticRouter>,
     );
     const html = template
@@ -52,8 +83,10 @@ export async function prerender(template: string, outDir: string) {
         route.workspace ? '<html lang="ja" class="workspace-page">' : '<html lang="ja">',
       )
       .replace('<div id="app"', `<div id="app" data-page="${path}"`)
+      .replace("<!--page-initialization-->", () => path === "/home" ? homeInitialization : "")
       .replace("<!--page-metadata-->", () => renderToStaticMarkup(<PageMetadata path={path} />))
-      .replace("<!--page-content-->", () => content);
+      .replace("<!--page-content-->", () => renderPage("ja"))
+      .replace("<!--page-templates-->", () => path === "/home" ? homeTemplate(renderPage("en")) : "");
     const file = join(outDir, path === "/404" ? "404.html" : `.${path}/index.html`);
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, html);

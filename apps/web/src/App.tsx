@@ -1,6 +1,7 @@
 import { Suspense, useEffect, useLayoutEffect, type ComponentType } from "react";
 import { useLocation } from "react-router";
 import { redirectIfAuthed, requireAuth } from "@/lib/auth-guard";
+import type { Lang } from "@/lib/i18n";
 import AdminLayout from "./layouts/AdminLayout";
 import AppLayout from "./layouts/AppLayout";
 import { usePageNavigation } from "./navigation";
@@ -69,9 +70,9 @@ function PageView({ initial }: { initial: InitialPage }) {
   );
 }
 
-export default function App({ initial }: { initial: InitialPage }) {
+export default function App({ initial, initialLanguage }: { initial: InitialPage; initialLanguage?: Lang }) {
   return (
-    <LanguageProvider>
+    <LanguageProvider initialLanguage={initialLanguage}>
       <PageView initial={initial} />
     </LanguageProvider>
   );
