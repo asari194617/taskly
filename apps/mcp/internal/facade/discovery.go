@@ -42,7 +42,11 @@ func registerDiscovery(mux *http.ServeMux, resource string) {
 	mux.HandleFunc("GET /.well-known/mcp/server-card.json", func(w http.ResponseWriter, r *http.Request) {
 		http.Redirect(w, r, "/mcp/server-card", http.StatusTemporaryRedirect)
 	})
-	for _, path := range []string{"/.well-known/api-catalog", "/.well-known/ai-catalog.json", "/.well-known/ard.json"} {
+	for _, path := range []string{
+		"/.well-known/api-catalog", "/.well-known/ai-catalog.json", "/.well-known/ard.json",
+		"/.well-known/agent-card.json", "/.well-known/agent-skills/index.json",
+		"/.well-known/agent-skills/taskly-mcp/SKILL.md",
+	} {
 		mux.HandleFunc("GET "+path, func(w http.ResponseWriter, r *http.Request) {
 			http.Redirect(w, r, tasklySite+path, http.StatusTemporaryRedirect)
 		})

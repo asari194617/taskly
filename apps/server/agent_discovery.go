@@ -32,7 +32,11 @@ func registerAgentDiscovery(app *fiber.App) {
 		c.Set(fiber.HeaderContentType, "application/xml; charset=utf-8")
 		return c.SendString(`<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"><url><loc>` + apiOrigin + `/</loc></url></urlset>`)
 	})
-	for _, path := range []string{"/.well-known/api-catalog", "/.well-known/ai-catalog.json", "/.well-known/ard.json"} {
+	for _, path := range []string{
+		"/.well-known/api-catalog", "/.well-known/ai-catalog.json", "/.well-known/ard.json",
+		"/.well-known/agent-card.json", "/.well-known/agent-skills/index.json",
+		"/.well-known/agent-skills/taskly-mcp/SKILL.md",
+	} {
 		app.Get(path, func(c *fiber.Ctx) error {
 			return c.Redirect(tasklyWeb+path, fiber.StatusTemporaryRedirect)
 		})
