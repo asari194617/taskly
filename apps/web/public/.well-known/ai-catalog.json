@@ -1,0 +1,27 @@
+{
+  "specVersion": "1.0",
+  "entries": [
+    {
+      "id": "urn:air:taskly.iy0306.com:taskly-mcp",
+      "type": "application/mcp-server-card+json",
+      "url": "https://taskly.iy0306.com/.well-known/mcp/server-card.json",
+      "displayName": "Taskly MCP",
+      "description": "Manage Taskly assignments and look up school timetables and events.",
+      "representativeQueries": [
+        "Which Taskly assignments have I not completed?",
+        "What classes are on my timetable this week?"
+      ]
+    },
+    {
+      "id": "urn:air:taskly.iy0306.com:taskly-rest-api",
+      "type": "application/vnd.oai.openapi",
+      "url": "https://cdn.taskly.iy0306.com/docs/api/openapi.yaml",
+      "displayName": "Taskly REST API",
+      "description": "The OpenAPI specification for Taskly's API-key authenticated API.",
+      "representativeQueries": [
+        "How do I list assignments using a Taskly API key?",
+        "What fields does the Taskly REST API return for a task?"
+      ]
+    }
+  ]
+}

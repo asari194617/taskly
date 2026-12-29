@@ -25,6 +25,15 @@ function PageMetadata({ path }: { path: string }) {
       <meta name="twitter:description" content={description} />
       <meta name="twitter:image" content={image} />
       <link rel="canonical" href={canonical} />
+      {(path === "/" || path.startsWith("/guide")) && (
+        <>
+          <meta name="agent:endpoint" content={`${new URL(canonical).origin}/.well-known/search?q={query}`} />
+          <meta name="agent:method" content="GET" />
+          <meta name="agent:instructions" content="Search public Taskly guides by keyword." />
+          <meta name="agent:documentation" content={new URL("/guide/", canonical).href} />
+          <script type="module" src="/agent-search.js"></script>
+        </>
+      )}
     </>
   );
 }

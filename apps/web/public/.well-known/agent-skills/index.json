@@ -1,0 +1,12 @@
+{
+  "$schema": "https://schemas.agentskills.io/discovery/0.2.0/schema.json",
+  "skills": [
+    {
+      "name": "taskly-mcp",
+      "type": "skill-md",
+      "description": "Connect to Taskly MCP to review school assignments, timetables, and academic events.",
+      "url": "taskly-mcp/SKILL.md",
+      "digest": "sha256:7d6e9343febb75e0784208d2a6ed0be26b86e047b37ed2366f13e1a3e94c87b3"
+    }
+  ]
+}
