@@ -1,95 +1,32 @@
 import * as React from "react";
 import { t, type Lang } from "@/lib/i18n";
 
-type Ctx = {
-  lang: Lang;
-  setLang: (l: Lang) => void;
-  dict: ReturnType<typeof t>;
-};
+const defaultLanguage = "ja";
+const LangContext = React.createContext<{ lang: Lang; dict: ReturnType<typeof t> }>({
+  lang: defaultLanguage,
+  dict: t(defaultLanguage),
+});
 
-const LangContext = React.createContext<Ctx | null>(null);
-
-function readInitialLang(): Lang {
-  try {
-    const stored = localStorage.getItem("display_lang");
-    if (stored === "ja" || stored === "en") return stored;
-    const preferred = navigator.languages?.[0] || navigator.language;
-    return preferred?.toLowerCase().startsWith("ja") ? "ja" : "en";
-  } catch {
-    return "ja";
+function readBrowserLanguage(): Lang {
+  const preferred = navigator.languages?.length ? navigator.languages : [navigator.language || defaultLanguage];
+  for (const language of preferred) {
+    const base = language.toLowerCase().split("-")[0];
+    if (base === "ja" || base === "en") return base;
   }
+  return "en";
+}
+
+function subscribe(listener: () => void) {
+  window.addEventListener("languagechange", listener);
+  return () => window.removeEventListener("languagechange", listener);
 }
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [lang, setLangState] = React.useState<Lang>("ja");
-
-  const dict = React.useMemo(() => t(lang), [lang]);
-
-  React.useEffect(() => {
-    const initial = readInitialLang();
-    setLangState(initial);
-    try {
-      if (localStorage.getItem("display_lang") !== initial) {
-        localStorage.setItem("display_lang", initial);
-        window.dispatchEvent(new Event("languagechange"));
-      }
-    } catch {}
-    const update = () => setLangState(readInitialLang());
-    const onStorage = (event: StorageEvent) => {
-      if (event.key === "display_lang" || event.key === null) update();
-    };
-    window.addEventListener("languagechange", update);
-    window.addEventListener("storage", onStorage);
-    return () => {
-      window.removeEventListener("languagechange", update);
-      window.removeEventListener("storage", onStorage);
-    };
-  }, []);
-
-  const setLang = React.useCallback((l: Lang) => {
-    console.log("[LanguageProvider] setLang called with:", l);
-    setLangState(l);
-    try {
-      localStorage.setItem("display_lang", l);
-      console.log("[LanguageProvider] Saved to localStorage:", l);
-      window.dispatchEvent(new Event("languagechange"));
-    } catch (e) {
-      console.error("[LanguageProvider] Failed to save to localStorage:", e);
-    }
-  }, []);
-
-  return (
-    <LangContext.Provider value={{ lang, setLang, dict }}>
-      {children}
-    </LangContext.Provider>
-  );
+  const lang = React.useSyncExternalStore<Lang>(subscribe, readBrowserLanguage, () => defaultLanguage);
+  const value = React.useMemo(() => ({ lang, dict: t(lang) }), [lang]);
+  return <LangContext.Provider value={value}>{children}</LangContext.Provider>;
 }
 
 export function useLang() {
-  const ctx = React.useContext(LangContext);
-  if (ctx) return ctx;
-  // Provider-less fallback: keep lang in local state synced with localStorage & events
-  const [lang, setLangState] = React.useState<Lang>("ja");
-  const dict = React.useMemo(() => t(lang), [lang]);
-  React.useEffect(() => {
-    const update = () => setLangState(readInitialLang());
-    update();
-    const handleStorage = (e: StorageEvent) => {
-      if (e.key === "display_lang") update();
-    };
-    window.addEventListener("languagechange", update);
-    window.addEventListener("storage", handleStorage);
-    return () => {
-      window.removeEventListener("languagechange", update);
-      window.removeEventListener("storage", handleStorage);
-    };
-  }, []);
-  const setLang = React.useCallback((l: Lang) => {
-    setLangState(l);
-    try {
-      localStorage.setItem("display_lang", l);
-      window.dispatchEvent(new Event("languagechange"));
-    } catch {}
-  }, []);
-  return { lang, setLang, dict };
+  return React.useContext(LangContext);
 }

@@ -6,13 +6,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuLabel,
-  DropdownMenuPortal,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "../components/ui/dropdown-menu";
 import {
@@ -22,23 +16,18 @@ import {
   FileCode2,
   GitBranch,
   GraduationCap,
-  Languages,
   ListTodo,
   LogIn,
   LogOut,
-  Monitor,
-  Moon,
   ScrollText,
   Settings,
   Shield,
-  Sun,
   User as UserIcon,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { gql } from "@/lib/graphql";
 import { toast } from "@/hooks/use-toast";
 import { useLang } from "./LanguageProvider";
-import { useThemeMode } from "./hooks/useThemeMode";
 
 type Me = { id: number; email: string; display_name?: string | null; is_admin: boolean; is_manager: boolean };
 
@@ -48,8 +37,7 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
   const { key } = useLocation();
   const [me, setMe] = React.useState<Me | null | undefined>(undefined);
   const [open, setOpen] = React.useState(false);
-  const { lang, setLang, dict } = useLang();
-  const { theme, setTheme } = useThemeMode();
+  const { dict } = useLang();
   const d = dict.common;
 
   React.useEffect(() => {
@@ -87,11 +75,6 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
     .slice(0, 2)
     .map((part) => Array.from(part)[0]?.toUpperCase())
     .join("");
-  const themes = [
-    { value: "light", label: d.themeLight, icon: Sun },
-    { value: "dark", label: d.themeDark, icon: Moon },
-    { value: "system", label: d.themeSystem, icon: Monitor },
-  ] as const;
 
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
@@ -158,38 +141,6 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
             <DropdownMenuSeparator />
           </>
         )}
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className={itemClass}>
-            <Languages aria-hidden="true" /> {d.language}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuSubContent collisionPadding={12} className="w-36">
-              <DropdownMenuRadioGroup value={lang} onValueChange={(value) => {
-                if (value === "ja" || value === "en") setLang(value);
-              }}>
-                <DropdownMenuRadioItem value="ja" className={itemClass}>{d.japanese}</DropdownMenuRadioItem>
-                <DropdownMenuRadioItem value="en" className={itemClass}>English</DropdownMenuRadioItem>
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuPortal>
-        </DropdownMenuSub>
-        <DropdownMenuSub>
-          <DropdownMenuSubTrigger className={itemClass}>
-            <Monitor aria-hidden="true" /> {d.theme}
-          </DropdownMenuSubTrigger>
-          <DropdownMenuPortal>
-            <DropdownMenuSubContent collisionPadding={12} className="w-36">
-              <DropdownMenuRadioGroup value={theme} onValueChange={setTheme}>
-                {themes.map(({ value, label, icon: Icon }) => (
-                  <DropdownMenuRadioItem key={value} value={value} className={itemClass}>
-                    <Icon aria-hidden="true" /> {label}
-                  </DropdownMenuRadioItem>
-                ))}
-              </DropdownMenuRadioGroup>
-            </DropdownMenuSubContent>
-          </DropdownMenuPortal>
-        </DropdownMenuSub>
-        <DropdownMenuSeparator />
         <DropdownMenuItem asChild className={itemClass}>
           <a href="/guide"><BookOpen aria-hidden="true" /> {d.guide}</a>
         </DropdownMenuItem>

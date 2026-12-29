@@ -7,6 +7,7 @@ export default defineConfig({
   reporter: process.env.CI ? [["list"], ["html", { open: "never" }]] : "list",
   use: {
     ...devices["Desktop Chrome"],
+    locale: "ja-JP",
     baseURL: "http://localhost:4321",
     screenshot: "only-on-failure",
     trace: "retain-on-failure",

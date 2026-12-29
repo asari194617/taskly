@@ -3,6 +3,13 @@ import { expect, test, type Page } from "@playwright/test";
 // Mocked API requests must stay visible to Playwright, including in WebKit.
 test.use({ serviceWorkers: "block" });
 
+async function changeBrowserLanguages(page: Page, languages: string[]) {
+  await page.evaluate((preferred) => {
+    Object.defineProperty(navigator, "languages", { configurable: true, value: preferred });
+    window.dispatchEvent(new Event("languagechange"));
+  }, languages);
+}
+
 const corsHeaders = {
   "Access-Control-Allow-Origin": `http://localhost:${process.env.PLAYWRIGHT_PORT || "4321"}`,
   "Access-Control-Allow-Credentials": "true",
@@ -26,9 +33,6 @@ type Task = {
 };
 
 async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?: boolean; authenticated?: boolean; agreedPolicies?: boolean; meDelayMs?: number; failRestore?: boolean } = {}) {
-  await page.addInitScript(() => {
-    if (!localStorage.getItem("display_lang")) localStorage.setItem("display_lang", "ja");
-  });
   let authenticated = !!options.authenticated;
   let nextId = 2;
   let searchFailures = options.failFirstSearch ? 1 : 0;
@@ -406,10 +410,7 @@ test("課題検索欄と新規作成ボタンの名前を日本語・英語と�
     ["ja", "課題を検索", "新規作成"],
     ["en", "Search tasks", "New task"],
   ] as const) {
-    await page.evaluate((value) => {
-      localStorage.setItem("display_lang", value);
-      window.dispatchEvent(new Event("languagechange"));
-    }, lang);
+    await changeBrowserLanguages(page, [lang]);
 
     for (const width of [1280, 375]) {
       await page.setViewportSize({ width, height: 800 });
@@ -459,10 +460,7 @@ test("完了状態フィルターをキーボードで切り替え、選択と�
   await expect(page.getByText("未完了の課題")).toBeVisible();
   await expect(page.getByText("完了済みの課題")).toBeVisible();
 
-  await page.evaluate(() => {
-    localStorage.setItem("display_lang", "en");
-    window.dispatchEvent(new Event("languagechange"));
-  });
+  await changeBrowserLanguages(page, ["en"]);
   const englishFilters = page.getByRole("group", { name: "Task filters" });
   await expect(englishFilters.getByRole("button", { name: "Incomplete" })).toHaveAttribute("aria-pressed", "false");
   await expect(englishFilters.getByRole("button", { name: "Completed" })).toHaveAttribute("aria-pressed", "false");
@@ -636,28 +634,34 @@ for (const width of [320, 390, 767, 1440]) {
   });
 }
 
-test("リロードなしの遷移でダークテーマと英語表示を維持する", async ({ page }) => {
-  await mockApi(page, { authenticated: true });
-  await page.addInitScript(() => {
-    localStorage.setItem("theme", "dark");
-    localStorage.setItem("display_lang", "en");
+test.describe("英語ブラウザーの画面遷移", () => {
+  test.use({ locale: "en-US", colorScheme: "dark" });
+
+  test("保存済み設定に関係なく、端末テーマとブラウザー言語がリロードなしの遷移で維持される", async ({ page }) => {
+    await mockApi(page, { authenticated: true });
+    await page.addInitScript(() => {
+      localStorage.setItem("theme", "light");
+      localStorage.setItem("display_lang", "ja");
+    });
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto("/home");
+    await expect(page.getByRole("heading", { name: "Task List" })).toBeVisible();
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await page.getByRole("link", { name: "More", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "More", exact: true })).toBeVisible();
+    await expect(page.getByRole("heading", { name: "Company Guidance", exact: true })).toBeVisible();
+    await page.getByRole("link", { name: "Settings", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.getByRole("link", { name: "Task List", exact: true }).click();
+    await expect(page.getByRole("heading", { name: "Task List" })).toBeVisible();
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
+    await expect(page.locator("html")).toHaveAttribute("lang", "en");
+    await page.emulateMedia({ colorScheme: "light" });
+    await expect(page.locator("html")).toHaveCSS("color-scheme", "light");
   });
-  await page.setViewportSize({ width: 390, height: 844 });
-  await page.goto("/home");
-  await expect(page.getByRole("heading", { name: "Task List" })).toBeVisible();
-  const timeOrigin = await page.evaluate(() => performance.timeOrigin);
-  await page.getByRole("link", { name: "More", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "More", exact: true })).toBeVisible();
-  await expect(page.getByRole("heading", { name: "Company Guidance", exact: true })).toBeVisible();
-  await page.getByRole("link", { name: "Settings", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Settings", exact: true })).toBeVisible();
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
-  await page.getByRole("link", { name: "Task List", exact: true }).click();
-  await expect(page.getByRole("heading", { name: "Task List" })).toBeVisible();
-  expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
-  await expect(page.locator("html")).toHaveClass(/dark/);
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
 });
 
 test("アカウントメニューからガイドに遷移し、履歴とメニューを操作できる", async ({ page }) => {
@@ -825,22 +829,12 @@ test("通知スイッチの名前・状態が日本語と英語で読み取れ�
   await page.keyboard.press("Tab");
   await expect(page.getByRole("switch", { name: "期限が近い課題" })).toBeFocused();
 
-  await page.evaluate(() => {
-    localStorage.setItem("display_lang", "en");
-    window.dispatchEvent(new Event("languagechange"));
-  });
+  await changeBrowserLanguages(page, ["en"]);
   for (const name of ["Email", "Web push notifications", "Tasks due soon", "Morning notifications", "Evening notifications", "Day shift notifications"]) {
     await expect(page.getByRole("switch", { name, exact: true })).toBeVisible();
   }
   await expect(page.getByRole("switch", { name: "Email", exact: true })).toHaveAttribute("aria-checked", "false");
 });
-
-async function selectLanguage(page: Page, label: string, language: string) {
-  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
-  await page.getByRole("button", { name: /アカウントメニュー|Account menu/ }).click();
-  await page.getByRole("menuitem", { name: label, exact: true }).click();
-  await page.getByRole("menuitemradio", { name: language }).click();
-}
 
 for (const width of [320, 390, 1440]) {
   test(`ユーザー情報とメニューをフッターなしで操作できる (${width}px)`, async ({ page }) => {
@@ -869,31 +863,13 @@ for (const width of [320, 390, 1440]) {
     await expect(page.getByRole("menuitem", { name: "5年次の選択科目" })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "管理", exact: true })).toBeVisible();
     await expect(page.getByRole("menuitem", { name: "ログアウト" })).toBeVisible();
-    await page.getByRole("menuitem", { name: "テーマ" }).click();
-    await page.getByRole("menuitemradio", { name: "ダーク" }).click();
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBe("dark");
-
-    await selectLanguage(page, "表示言語", "English");
-    await expect(page.getByRole("heading", { name: "More", exact: true })).toBeVisible();
-    await expect(page.locator("html")).toHaveAttribute("lang", "en");
-    await page.reload();
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    await expect(page.getByRole("button", { name: /Account menu: Browser Tester/ })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: "テーマ" })).toHaveCount(0);
+    await expect(page.getByRole("menuitem", { name: "表示言語" })).toHaveCount(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
-    await page.getByRole("button", { name: /Account menu: Browser Tester/ }).click();
-    await page.getByRole("menuitem", { name: "Theme" }).click();
-    await expect(page.getByRole("menuitemradio", { name: "Dark" })).toHaveAttribute("aria-checked", "true");
-    await page.getByRole("menuitemradio", { name: "System" }).click();
-    await expect.poll(() => page.evaluate(() => localStorage.getItem("theme"))).toBeNull();
-    await page.emulateMedia({ colorScheme: "dark" });
-    await expect(page.locator("html")).toHaveClass(/dark/);
-    await page.emulateMedia({ colorScheme: "light" });
-    await expect(page.locator("html")).not.toHaveClass(/dark/);
   });
 }
 
-test("未ログインの公開ページでも規約と言語にアクセスできる", async ({ page }) => {
+test("未ログインの公開ページでもログインと規約にアクセスできる", async ({ page }) => {
   await mockApi(page);
   await page.goto("/");
   await expect(page.locator("footer")).toHaveCount(0);
@@ -902,34 +878,38 @@ test("未ログインの公開ページでも規約と言語にアクセスで�
   await expect(page.getByRole("menuitem", { name: "ログイン" })).toHaveAttribute("href", "/login");
   await expect(page.getByRole("menuitem", { name: "規約とポリシー" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/");
   await expect(page.getByRole("menuitem", { name: "退会後のデータ取扱い" })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "表示言語" }).click();
-  await page.getByRole("menuitemradio", { name: "English" }).click();
-  await expect(page.locator("html")).toHaveAttribute("lang", "en");
+  await expect(page.getByRole("menuitem", { name: "表示言語" })).toHaveCount(0);
+  await expect(page.getByRole("menuitem", { name: "テーマ" })).toHaveCount(0);
 });
 
-test("通知設定と同意画面が表示言語の切替に追従する", async ({ page }) => {
+test("通知設定と同意画面がブラウザーの言語設定に追従する", async ({ page }) => {
   await mockApi(page);
   await login(page);
   await page.goto("/settings/notifications");
   await expect(page.getByRole("heading", { name: "通知設定" }).first()).toBeVisible();
   await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
-  await selectLanguage(page, "表示言語", "English");
+  await changeBrowserLanguages(page, ["fr-CA", "en-US"]);
   await expect(page.getByRole("heading", { name: "Notification Settings" }).first()).toBeVisible();
   await expect(page.getByText("Web push notifications", { exact: true })).toBeVisible();
   await expect(page.getByText("Tasks due soon", { exact: true })).toBeVisible();
   await expect(page.getByText("To receive notifications, enable both a notification method and a notification type.")).toBeVisible();
 
   await page.goto("/consent");
+  await changeBrowserLanguages(page, ["en-US"]);
   await expect(page.getByRole("heading", { name: "Before you continue" })).toBeVisible();
   await expect(page.getByText("I agree to the Terms")).toBeVisible();
   await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
-  await selectLanguage(page, "Language", "Japanese");
+  await changeBrowserLanguages(page, ["fr-CA", "ja-JP"]);
+  await expect(page.locator("html")).toHaveAttribute("lang", "ja");
   await expect(page.getByRole("heading", { name: "ご利用にあたって" })).toBeVisible();
 });
 
 test("設定詳細画面と日時選択の文言が英語・日本語に切り替わる", async ({ page }) => {
   test.setTimeout(60_000);
   await mockApi(page, { authenticated: true });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "languages", { configurable: true, value: ["en-US"] });
+  });
   await page.route("http://localhost:3063/graphql", async (route) => {
     const query = route.request().postDataJSON()?.query || "";
     const respond = (data: unknown) => route.fulfill({ json: { data } });
@@ -949,10 +929,8 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
     return route.fallback();
   });
   await page.goto("/settings/basic");
-  await expect(page.getByRole("link", { name: "退会後のデータ取扱い" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/account-data/");
-  await expect(page.locator("#app")).toHaveAttribute("data-ready", "true");
-  await selectLanguage(page, "表示言語", "English");
   await expect(page.getByRole("heading", { name: "Basic Settings" }).first()).toBeVisible();
+  await expect(page.getByRole("link", { name: "account data policy" })).toHaveAttribute("href", "https://policies.taskly.iy0306.com/account-data/");
   await expect(page.getByText("Email language")).toBeVisible();
 
   await page.goto("/settings/api-keys");
@@ -982,13 +960,11 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   await expect(page.getByText("Authorization: Bearer <issued token>", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Update expiration" }).click();
   await expect(page.getByRole("dialog").getByText("Expiration (optional)")).toBeVisible();
-  await page.evaluate(() => {
-    localStorage.setItem("display_lang", "ja");
-    window.dispatchEvent(new Event("languagechange"));
-  });
+  await changeBrowserLanguages(page, ["ja"]);
   await expect(page.getByRole("dialog").getByText("有効期限(任意)")).toBeVisible();
 
   await page.goto("/guide/mcp");
+  await changeBrowserLanguages(page, ["ja-JP"]);
   await expect(page.getByRole("heading", { name: "接続までの流れ" })).toBeVisible();
   await expect(page.getByText("https://mcp.taskly.iy0306.com/mcp", { exact: true }).last()).toBeVisible();
   await expect(page.getByText("接続できないとき", { exact: true })).toBeVisible();
@@ -1199,7 +1175,7 @@ test("編集フォームは保存済みの課題タイプを表示し、言語�
   await page.getByRole("button", { name: "編集", exact: true }).click();
   const type = page.locator("#ed-42-type");
   await expect(type).toHaveText("オンライン");
-  await page.evaluate(() => { localStorage.setItem("display_lang", "en"); window.dispatchEvent(new Event("languagechange")); });
+  await changeBrowserLanguages(page, ["en"]);
   await expect(type).toHaveText("Online");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect.poll(() => api.tasks[0].type).toBe("ONLINE");
@@ -1264,7 +1240,7 @@ test("画像ごとの進捗と失敗を表示し、全転送後に失敗画像�
   });
   await expect(attachments.last().getByRole("status")).toHaveText("アップロード中 · 50%");
   await expect(attachments.last().getByRole("progressbar")).toHaveAttribute("value", "50");
-  await page.evaluate(() => { localStorage.setItem("display_lang", "en"); window.dispatchEvent(new Event("languagechange")); });
+  await changeBrowserLanguages(page, ["en"]);
   await expect(attachments.last().getByRole("status")).toHaveText("Uploading · 50%");
   await expect(attachments.first().getByRole("status")).toContainText("Upload failed");
   await expect(submit).toBeDisabled();
@@ -1280,7 +1256,7 @@ test("画像ごとの進捗と失敗を表示し、全転送後に失敗画像�
   await expect(attachments.last().getByRole("status")).toHaveText("Optimizing image");
   expect(api.tasks).toHaveLength(0);
   await expect(submit).toBeDisabled();
-  await page.evaluate(() => { localStorage.setItem("display_lang", "ja"); window.dispatchEvent(new Event("languagechange")); });
+  await changeBrowserLanguages(page, ["ja"]);
   await expect(attachments.last().getByRole("status")).toHaveText("画像を最適化中");
   await page.screenshot({ path: "test-results/image-optimization-mobile.png", fullPage: true });
   api.setImageStatus("ready");
@@ -1340,7 +1316,9 @@ for (const [lang, width] of [["ja", 1280], ["en", 390]] as const) {
   test(`画像プレビュー・保存・コピー (${lang}, ${width}px)`, async ({ page, context }) => {
     await page.setViewportSize({ width, height: 800 });
     const api = await mockApi(page, { authenticated: true });
-    await page.addInitScript((language) => localStorage.setItem("display_lang", language), lang);
+    await page.addInitScript((language) => {
+      Object.defineProperty(navigator, "languages", { configurable: true, value: [language] });
+    }, lang);
     const url = "https://r2.example.test/preview.png";
     const mimeType = lang === "ja" ? "image/png" : "image/webp";
     const data = await page.evaluate((mimeType) => {
@@ -1557,7 +1535,7 @@ for (const width of [1280, 390]) {
       await page.reload();
       await open();
       await expect(dialog.getByText("0 / 1 台有効")).toBeVisible();
-      await expect(page.locator("html")).toHaveClass(/dark/);
+      await expect(page.locator("html")).toHaveCSS("color-scheme", "dark");
       if (screenshotDir) await page.screenshot({ path: `${screenshotDir}/notification-dark.png`, animations: "disabled" });
       await close.click();
     }

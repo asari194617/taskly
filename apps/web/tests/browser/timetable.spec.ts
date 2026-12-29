@@ -20,7 +20,6 @@ const event = { id: "festival", name: "未工祭", startsOn: "2026-10-31", endsO
 
 async function mockAcademicAPI(page: Page, terms = [term], courses = [course], timetable?: typeof lesson[]) {
   let assignmentFilter: Record<string, unknown> | undefined;
-  await page.addInitScript(() => localStorage.setItem("display_lang", "ja"));
   await page.route("**/graphql", async (route) => {
     const headers = {
       "Access-Control-Allow-Origin": new URL(page.url()).origin,
