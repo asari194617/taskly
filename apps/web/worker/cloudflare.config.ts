@@ -12,7 +12,7 @@ export default defineConfig({
     assets: {
       htmlHandling: "force-trailing-slash",
       notFoundHandling: "404-page",
-      runWorkerFirst: ["/", "/guide/", "/guide/calendar/", "/guide/mcp/", "/.well-known/search"],
+      runWorkerFirst: ["/", "/guide/", "/guide/calendar/", "/guide/mcp/", "/.well-known/search", "/a2a", "/a2a/registered", "/.well-known/agent-card.json", "/auth.md", "/.well-known/oauth-protected-resource"],
     },
     env: { ASSETS: bindings.assets() },
     domains: preview ? [] : ["taskly.iy0306.com"],

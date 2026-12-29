@@ -32,3 +32,35 @@ test("only public paths receive Markdown and search results", async () => {
   const head = await worker.fetch(request("/.well-known/search", undefined, "HEAD"), {});
   assert.equal(await head.text(), "");
 });
+
+test("A2A advertises a real endpoint and returns public Learn links", async () => {
+  const card = await worker.fetch(request("/.well-known/agent-card.json"), {});
+  const { supportedInterfaces } = await card.json();
+  assert.deepEqual(supportedInterfaces, [
+    { url: `${origin}/a2a`, protocolBinding: "JSONRPC", protocolVersion: "1.0" },
+  ]);
+  const payload = {
+    jsonrpc: "2.0",
+    id: 42,
+    method: "SendMessage",
+    params: { message: { role: "ROLE_USER", messageId: "request-1", parts: [{ text: "Taskly Learn の授業" }] } },
+  };
+  const rpc = (path, body, version = "1.0") =>
+    worker.fetch(
+      new Request(origin + path, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "A2A-Version": version },
+        body: JSON.stringify(body),
+      }),
+      {},
+    );
+  const response = await (await rpc("/a2a", payload)).json();
+  assert.equal(response.id, 42);
+  assert.equal(response.result.message.role, "ROLE_AGENT");
+  assert.match(response.result.message.parts[0].text, /https:\/\/learn\.taskly\.iy0306\.com\/login/);
+  assert.equal((await (await rpc("/a2a", payload, "0.3")).json()).error.code, -32009);
+
+  const unauthorized = await rpc("/a2a/registered", payload);
+  assert.equal(unauthorized.status, 401);
+  assert.match(unauthorized.headers.get("WWW-Authenticate"), /oauth-protected-resource/);
+});
