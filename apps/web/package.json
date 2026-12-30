@@ -18,10 +18,10 @@
     "deploy:assets": "cd worker && vite build && cf deploy --prebuilt"
   },
   "dependencies": {
-    "@fontsource-variable/inter": "^6.0.0",
-    "@radix-ui/react-label": "^2.1.22",
-    "@radix-ui/react-slot": "^1.5.4",
-    "@radix-ui/react-toast": "^1.3.7",
+    "@fontsource-variable/inter": "^6.0.1",
+    "@radix-ui/react-label": "^2.1.23",
+    "@radix-ui/react-slot": "^1.5.6",
+    "@radix-ui/react-toast": "^1.3.8",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/react-virtual": "^3.15.4",
     "class-variance-authority": "^0.7.1",
@@ -30,7 +30,7 @@
     "date-fns": "^4.4.0",
     "lucide-react": "^1.94.0",
     "next-themes": "^0.4.6",
-    "radix-ui": "^1.10.0",
+    "radix-ui": "^1.10.1",
     "react": "19.3.1",
     "react-day-picker": "^10.0.3",
     "react-dom": "19.3.1",
