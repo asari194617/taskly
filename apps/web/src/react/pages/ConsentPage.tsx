@@ -73,7 +73,7 @@ export default function ConsentPage() {
             setTos((s) => !s);
           }}
         >
-          <Checkbox checked={tos} />
+          <Checkbox checked={tos} className="border-muted-foreground" />
           <span>
             <PolicyLink
               href={policyPath("terms")}
@@ -91,7 +91,7 @@ export default function ConsentPage() {
             setPp((s) => !s);
           }}
         >
-          <Checkbox checked={pp} />
+          <Checkbox checked={pp} className="border-muted-foreground" />
           <span>
             <PolicyLink
               href={policyPath("privacy")}
@@ -109,7 +109,7 @@ export default function ConsentPage() {
             setSp((s) => !s);
           }}
         >
-          <Checkbox checked={sp} />
+          <Checkbox checked={sp} className="border-muted-foreground" />
           <span>
             <PolicyLink
               href={policyPath("security")}

@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { textContrast } from "./text-contrast";
+import { contrastRatio, textContrast } from "./text-contrast";
 
 // Mocked API requests must stay visible to Playwright, including in WebKit.
 test.use({ serviceWorkers: "block" });
@@ -1205,6 +1205,23 @@ test("未ログインの公開ページでもログインと規約にアクセ�
   await expect(page.getByRole("menuitem", { name: "退会後のデータ取扱い" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "表示言語" })).toHaveCount(0);
   await expect(page.getByRole("menuitem", { name: "テーマ" })).toHaveCount(0);
+});
+
+test("同意画面の未選択チェックボックスは背景と区別でき、キーボードで選択できる", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  await page.goto("/consent");
+  const boxes = page.getByRole("checkbox");
+  await expect(boxes).toHaveCount(3);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const box of await boxes.all()) {
+      await expect(box).not.toBeChecked();
+      await expect(box).toHaveCSS("border-bottom-style", "solid");
+      expect(await contrastRatio(box, "border")).toBeGreaterThanOrEqual(3);
+    }
+  }
+  for (const box of await boxes.all()) await box.press("Space");
+  await expect(page.getByRole("button", { name: "同意して進む" })).toBeEnabled();
 });
 
 test("通知設定と同意画面がブラウザーの言語設定に追従する", async ({ page }) => {
