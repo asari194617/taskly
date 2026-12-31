@@ -81,7 +81,10 @@ export function Layout({
           }}
         >
           {/* コンテンツ */}
-          <Section className="w-full max-w-md">
+          <Section
+            className="w-full max-w-md"
+            style={{ wordBreak: "break-word", overflowWrap: "anywhere" }}
+          >
             <Section className="rounded-xl bg-white p-4 border border-neutral-200">
               <p className="m-0">
                 <Link className="text-brand underline" href="https://taskly.iy0306.com">
