@@ -98,9 +98,9 @@ export function TaskCard({
         toggleWithPending(t);
       }}
       className={
-        "relative rounded-lg border p-4 pl-12 bg-card text-card-foreground transition-opacity " +
+        "relative rounded-lg border p-4 pl-12 bg-card text-card-foreground " +
         (isEditing || t.is_completion_disabled ? "" : "cursor-pointer ") +
-        (pendingInfo ? " opacity-50" : "")
+        (pendingInfo ? "border-dashed border-muted-foreground" : "")
       }
     >
       {!t.is_completion_disabled && <Checkbox
@@ -206,6 +206,7 @@ export function TaskCard({
             <Popover>
               <PopoverTrigger asChild>
                 <Button
+                  id={`task-actions-${t.id}`}
                   size="icon"
                   variant="ghost"
                   aria-label={dict.tasks.actions}

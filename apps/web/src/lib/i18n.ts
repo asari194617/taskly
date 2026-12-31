@@ -217,7 +217,9 @@ export const t = (lang: Lang) => ({
     titlePlaceholder: lang === "ja" ? "課題のタイトル" : "Task title",
     selectPlaceholder: lang === "ja" ? "選択してください" : "Please select",
     notFound: lang === "ja" ? "見つかりませんでした" : "Not found",
-    itemsCount: lang === "ja" ? "件" : "items",
+    itemsCount: (count: number) =>
+      lang === "ja" ? `${count} 件` : `${count} ${count === 1 ? "item" : "items"}`,
+    shownTasks: lang === "ja" ? "表示中の課題" : "Tasks shown",
     listFilters: lang === "ja" ? "課題の絞り込み" : "Task filters",
     enrolledElectivesOnly: lang === "ja" ? "受講中の選択科目のみ" : "Enrolled electives only",
     incomplete: lang === "ja" ? "未完了" : "Incomplete",

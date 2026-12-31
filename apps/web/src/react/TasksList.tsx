@@ -147,9 +147,13 @@ export default function TasksList() {
   const subjectTitle = (lang === "en" ? selectedSubject?.name_en : null)
     || selectedSubject?.name_ja || `${dict.tasks.subjectId} ${subjectId}`;
   const isDesktop = useMediaQuery("(min-width: 768px)");
-  const openCreate = React.useCallback(() => {
-    if (window.matchMedia("(min-width: 768px)").matches) setCreateOpen(true);
-    else void navigate("/tasks/new");
+  const createButton = React.useRef<HTMLButtonElement>(null);
+  const createOrigin = React.useRef<HTMLElement | null>(null);
+  const openCreate = React.useCallback((origin: HTMLElement | null) => {
+    if (window.matchMedia("(min-width: 768px)").matches) {
+      createOrigin.current = origin === document.body ? null : origin;
+      setCreateOpen(true);
+    } else void navigate("/tasks/new");
   }, [navigate, setCreateOpen]);
   // One-time bootstrap: subjects and my role; avoid reloading on each search
   React.useEffect(() => {
@@ -232,7 +236,7 @@ export default function TasksList() {
         return;
       if (e.key === "Enter" && !target?.closest("a[href]")) {
         e.preventDefault();
-        openCreate();
+        openCreate(target);
       } else if (e.key === "/") {
         e.preventDefault();
         toast({
@@ -321,14 +325,27 @@ export default function TasksList() {
             <InputGroupAddon>
               <Search className="h-4 w-4" />
             </InputGroupAddon>
-            {!listStatus && (
-              <InputGroupAddon align="inline-end" className="hidden tabular-nums sm:flex">
-                {shownItems.length} {dict.tasks.itemsCount}
-              </InputGroupAddon>
-            )}
+            <InputGroupAddon
+              align="inline-end"
+              role="status"
+              aria-atomic="true"
+              className="sr-only tabular-nums sm:not-sr-only sm:flex"
+            >
+              {!listStatus && (
+                <>
+                  <span className="sr-only">{dict.tasks.shownTasks} </span>
+                  {dict.tasks.itemsCount(shownItems.length)}
+                </>
+              )}
+            </InputGroupAddon>
           </InputGroup>
         </div>
-        <Button className="min-h-11 shrink-0" aria-keyshortcuts="Control+Enter" onClick={openCreate}>
+        <Button
+          ref={createButton}
+          className="min-h-11 shrink-0"
+          aria-keyshortcuts="Control+Enter"
+          onClick={(event) => openCreate(event.currentTarget)}
+        >
           <Plus aria-hidden="true" /> {dict.tasks.newTask}
         </Button>
       </div>
@@ -397,7 +414,14 @@ export default function TasksList() {
         open={isDesktop && createOpen}
         onOpenChange={(v: boolean) => setCreateOpen(isDesktop ? v : createOpen)}
       >
-        <DialogContent className="sm:max-w-[640px] max-h-[90dvh] overflow-y-auto">
+        <DialogContent
+          className="sm:max-w-[640px] max-h-[90dvh] overflow-y-auto"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault();
+            const origin = createOrigin.current;
+            (origin?.isConnected ? origin : createButton.current)?.focus();
+          }}
+        >
           <DialogHeader>
             <DialogTitle>{dict.tasks.createTaskTitle}</DialogTitle>
             <DialogDescription>

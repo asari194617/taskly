@@ -273,6 +273,28 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   await expect(page.getByRole("textbox", { name: "課題を検索" })).toHaveValue("存在しない課題abc");
 });
 
+test("課題の検索結果の件数と該当なしをフォーカスを動かさず通知する", async ({ page }) => {
+  const api = await mockApi(page, { authenticated: true });
+  api.tasks.push(
+    { id: 1, title: "数学の課題", subject_id: 1, deadline: "", is_completed: false },
+    { id: 2, title: "英語の課題", subject_id: 1, deadline: "", is_completed: false },
+  );
+  await page.goto("/home");
+  const input = page.getByRole("textbox", { name: "課題を検索" });
+  const status = page.getByRole("status").filter({ hasText: "表示中の課題" });
+  await expect(status).toHaveText("表示中の課題 2 件");
+  await input.fill("数学");
+  await expect(status).toHaveText("表示中の課題 1 件");
+  await expect(input).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await input.fill("zzz");
+  await expect(status).toHaveText("表示中の課題 0 件");
+  await expect(input).toBeFocused();
+  await changeBrowserLanguages(page, ["en"]);
+  await page.getByRole("textbox", { name: "Search tasks" }).fill("英語");
+  await expect(page.getByRole("status")).toHaveText("Tasks shown 1 item");
+});
+
 test("文字キーのみでは課題一覧のショートカットを実行しない", async ({ page }) => {
   await mockApi(page, { authenticated: true });
   await page.goto("/home");
@@ -284,7 +306,15 @@ test("文字キーのみでは課題一覧のショートカットを実行し�
   await page.keyboard.press("Control+/");
   await expect(page.getByText("ショートカット", { exact: true })).toBeVisible();
   await page.keyboard.press("Control+Enter");
-  await expect(page.getByRole("dialog", { name: "新規課題の作成" })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "新規課題の作成" });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-slot="dialog-close"]').press("Enter");
+  await expect(page.getByRole("button", { name: "未完了", exact: true })).toBeFocused();
+  const create = page.getByRole("button", { name: "新規作成", exact: true }).first();
+  await create.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
 });
 
 test("幅320pxでも長い課題名がカード内に収まり、アクションを開ける", async ({ page }) => {
@@ -317,6 +347,25 @@ test("空白の通報理由には対象欄を示すエラーを表示する", as
   await expect(reason).toBeFocused();
   await reason.fill("スパム");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
+});
+
+test("通報を取りやめると対象課題のアクションにフォーカスが戻る", async ({ page }) => {
+  const api = await mockApi(page, { authenticated: true });
+  for (let id = 1; id <= 6; id++) {
+    api.tasks.push({ id, title: `課題${id}`, subject_id: 1, deadline: "", is_completed: false });
+  }
+  await page.goto("/home");
+  const actions = page.getByRole("button", { name: "アクション" }).nth(5);
+  const dialog = page.getByRole("dialog", { name: "通報する" });
+  for (const useEscape of [true, false]) {
+    await actions.press("Enter");
+    await page.getByRole("button", { name: "通報する" }).press("Enter");
+    await expect(dialog.getByLabel("通報理由")).toBeFocused();
+    if (useEscape) await page.keyboard.press("Escape");
+    else await dialog.locator('[data-slot="dialog-close"]').press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(actions).toBeFocused();
+  }
 });
 
 test("高さが低いPC画面でも期限パネル内をスクロールして適用できる", async ({ page }) => {
@@ -909,6 +958,47 @@ test("未ログイン時のヘッダーロゴは公開トップを指す", async
   await expect(logo).toHaveAttribute("href", "/");
 });
 
+async function minimumAdjacentContrast(page: Page, layers: string[]) {
+  return page.evaluate((colors) => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    function luminance(color: string) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (byte) => {
+        const channel = byte / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    const levels = colors.map(luminance);
+    return Math.min(...levels.slice(1).map((level, index) => {
+      const previous = levels[index];
+      return (Math.max(previous, level) + 0.05) / (Math.min(previous, level) + 0.05);
+    }));
+  }, layers);
+}
+
+test("オフのスイッチは明暗両テーマで背景、帯、つまみを判別できる", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  await page.goto("/home");
+  await page.getByRole("button", { name: "新規作成" }).first().click();
+  const toggle = page.getByRole("switch", { name: "提出必須" });
+  await expect(toggle).not.toBeChecked();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect.poll(async () => {
+      const colors = await toggle.evaluate((el) => [
+        getComputedStyle(el.closest('[role="dialog"]')!).backgroundColor,
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el.firstElementChild!).backgroundColor,
+      ]);
+      return minimumAdjacentContrast(page, colors);
+    }).toBeGreaterThanOrEqual(3);
+  }
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+});
+
 test("課題ごとの完了チェックボックスをキーボードで操作でき、他のボタンは状態を変えない", async ({ page }) => {
   const api = await mockApi(page, { authenticated: true });
   api.tasks.push(
@@ -922,22 +1012,11 @@ test("課題ごとの完了チェックボックスをキーボードで操作�
   const english = page.getByRole("checkbox", { name: "英語の課題: 完了" });
   await expect(math).not.toBeChecked();
   await expect(english).toBeChecked();
-  const borderContrast = await math.evaluate((box) => {
-    const ctx = document.createElement("canvas").getContext("2d")!;
-    function luminance(color: string) {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (byte) => {
-        const channel = byte / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    }
-    const card = luminance(getComputedStyle(box.closest("li")!).backgroundColor);
-    const border = luminance(getComputedStyle(box).borderColor);
-    return (Math.max(card, border) + 0.05) / (Math.min(card, border) + 0.05);
-  });
-  expect(borderContrast).toBeGreaterThanOrEqual(3);
+  const colors = await math.evaluate((box) => [
+    getComputedStyle(box.closest("li")!).backgroundColor,
+    getComputedStyle(box).borderColor,
+  ]);
+  expect(await minimumAdjacentContrast(page, colors)).toBeGreaterThanOrEqual(3);
   await math.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
@@ -946,7 +1025,11 @@ test("課題ごとの完了チェックボックスをキーボードで操作�
   expect(await math.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
   await page.keyboard.press("Space");
   await expect(math).toBeChecked();
+  const mathCard = page.getByRole("listitem").filter({ has: math });
+  await expect(mathCard).toHaveCSS("border-style", "dashed");
+  await expect(mathCard).toHaveCSS("opacity", "1");
   await expect.poll(() => api.tasks[0].is_completed, { timeout: 6_000 }).toBe(true);
+  await expect(mathCard).toHaveCSS("border-style", "solid");
 
   await english.focus();
   await expect(english).toBeFocused();
@@ -1610,8 +1693,10 @@ for (const [lang, width] of [["ja", 1280], ["en", 390]] as const) {
     await expect(dialog.getByRole("img")).toBeVisible();
     await expect(page).toHaveURL(/\/home$/);
     const initialWidth = await dialog.getByRole("img").evaluate((el) => el.clientWidth);
+    await expect(fit).toHaveAccessibleName(/^100% /);
     await zoomIn.click();
     await expect(fit).toHaveText("125%");
+    await expect(fit).toHaveAccessibleName(/^125% /);
     await expect.poll(async () => Math.abs(await dialog.getByRole("img").evaluate((el) => el.clientWidth) - initialWidth * 1.25)).toBeLessThan(2);
     for (let i = 0; i < 11; i++) await zoomIn.click();
     await expect(zoomIn).toBeDisabled();
@@ -1622,6 +1707,7 @@ for (const [lang, width] of [["ja", 1280], ["en", 390]] as const) {
     await fit.click();
     await dialog.getByRole("button", { name: ja ? "縮小" : "Zoom out", exact: true }).click();
     await expect(fit).toHaveText("75%");
+    await expect(fit).toHaveAccessibleName(/^75% /);
     for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: ja ? "縮小" : "Zoom out", exact: true }).click();
     await expect(dialog.getByRole("button", { name: ja ? "縮小" : "Zoom out", exact: true })).toBeDisabled();
     await fit.click();
