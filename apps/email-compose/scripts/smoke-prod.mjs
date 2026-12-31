@@ -122,6 +122,16 @@ try {
       },
     ],
     [
+      "composeTaskDigest",
+      {
+        locale: "en",
+        items: [
+          { when_label: "Today", subject: "Math", title: "Exercises", completed: true },
+          { when_label: "Today", subject: "English", title: "Reading" },
+        ],
+      },
+    ],
+    [
       "composeModerationAlert",
       {
         locale: "ja",
@@ -155,12 +165,19 @@ try {
     if (expectedText && !response.text.includes(expectedText)) {
       throw new Error(`${method} did not render ${expectedText}`);
     }
-    if (
-      method === "composeTaskDigest" &&
-      (response.html.match(/background-color:rgb\(243,244,246\)/g) ?? [])
-        .length !== 1
-    ) {
-      throw new Error(`${method} did not gray out only the completed task`);
+    if (method === "composeTaskDigest") {
+      const prefix = request.locale === "ja" ? "【完了済み】" : "[Completed] ";
+      for (const format of ["html", "text"]) {
+        for (const item of request.items) {
+          const marked = response[format].includes(prefix + item.title);
+          if (!response[format].includes(item.title) || marked !== Boolean(item.completed)) {
+            throw new Error(`Incorrect completion state for ${item.title} in ${format}`);
+          }
+        }
+      }
+      if ((response.html.match(/background-color:rgb\(243,244,246\)/g) ?? []).length !== 1) {
+        throw new Error(`${method} did not gray out only the completed task`);
+      }
     }
   }
 

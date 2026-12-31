@@ -108,7 +108,7 @@ export function Layout({
             </Section>
             {/* フッター */}
             <Section className="pt-6">
-              <p className="text-xs text-center text-gray-300 m-0">
+              <p className="text-xs text-center text-gray-600 m-0">
                 {resolvedFooter}
                 <br />
                 {locale === "en"
