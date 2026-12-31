@@ -5,6 +5,7 @@ import { cn } from "cn"
 import { Dialog as DialogPrimitive } from "radix-ui"
 
 import { Button } from "@/components/ui/button"
+import { ToastFocusBranch } from "@/components/ui/toaster"
 import { XIcon } from "lucide-react"
 
 function Dialog({
@@ -66,6 +67,7 @@ function DialogContent({
         )}
         {...props}
       >
+        <ToastFocusBranch />
         {children}
         {showCloseButton && (
           <DialogPrimitive.Close data-slot="dialog-close" asChild>

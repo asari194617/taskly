@@ -98,7 +98,14 @@ test("希望順位と開講枠を反映し、履修プランをアカウント�
   await expect(page.getByText("第2希望 哲学")).toBeVisible();
 
   await page.getByRole("tab", { name: "専門選択", exact: true }).click();
-  await page.getByRole("button", { name: "データ通信工学を追加" }).click();
+  const add = page.getByRole("button", { name: "データ通信工学を追加", pressed: false });
+  await expect(add).toHaveText("追加");
+  await add.click();
+  const remove = page.getByRole("button", { name: "データ通信工学を外す", pressed: true });
+  await expect(remove).toHaveText("外す");
+  await remove.click();
+  await expect(add).toHaveText("追加");
+  await add.click();
   await page.getByRole("tab", { name: "他学科開放", exact: true }).click();
   await expect(page.getByRole("button", { name: "構造解析学Ⅰを追加" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "データ通信工学を外す" })).toBeVisible();
@@ -163,7 +170,7 @@ test("絞り込み中も選択を保持し、開講枠が重なる科目の追�
   await blocked.hover();
   await expect(blocked).toHaveAccessibleDescription("「データ通信工学」と時間割が重なっています。");
   await blocked.click({ force: true });
-  const notifications = page.getByRole("region", { name: /Notifications/ });
+  const notifications = page.getByRole("region", { name: "通知 (F8)", exact: true });
   await expect(notifications.getByText("追加できません", { exact: true })).toBeVisible();
   await expect(notifications.getByText("「データ通信工学」と時間割が重なっています。")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "選択合計" })).toHaveAttribute("value", "2");

@@ -113,7 +113,7 @@ export async function TaskDigestEmail({
                   key={idx}
                   className={`border rounded-[10px] p-4 mb-3 ${
                     x.completed
-                      ? "border-gray-300 bg-gray-100 text-gray-500"
+                      ? "border-gray-300 bg-gray-100 text-gray-600"
                       : "border-gray-200"
                   }`}
                 >
@@ -134,22 +134,18 @@ export async function TaskDigestEmail({
                   ) : null}
 
                   {/* title */}
-                  <Text
-                    className={`m-0 text-base font-semibold ${
-                      x.completed ? "text-gray-500" : ""
-                    }`}
-                  >
-                    {x.title}
+                  <Text className="m-0 text-base font-semibold">
+                    {x.completed ? t("completed_title", { task: x.title }) : x.title}
                   </Text>
 
                   {/* meta line: subject + date text */}
-                  <Text className="m-0 mt-1 text-gray-500">
+                  <Text className="m-0 mt-1 text-gray-600">
                     {x.subject} {x.meta}
                   </Text>
 
                   {/* description */}
                   {x.body ? (
-                    <Text className="m-0 mt-1.5 p-0 text-gray-500">
+                    <Text className="m-0 mt-1.5 p-0 text-gray-600">
                       {x.body}
                     </Text>
                   ) : null}

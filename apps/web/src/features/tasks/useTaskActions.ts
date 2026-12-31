@@ -219,10 +219,6 @@ export function useTaskActions(
   >(null);
 
   async function submitReport(taskId: number) {
-    if (!reportReason.trim()) {
-      toast({ title: dict.toast.requiredFields });
-      return;
-    }
     try {
       setReportSubmittingId(taskId);
       await reportTask(

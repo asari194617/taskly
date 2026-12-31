@@ -17,7 +17,7 @@
   <body>
     <div id="app"></div>
 
-    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@scalar/api-reference@1.89.0/dist/browser/standalone.js"></script>
 
     <script>
       Scalar.createApiReference('#app', {
@@ -25,6 +25,18 @@
         proxyUrl: 'https://proxy.scalar.com',
         title: 'Taskly API リファレンス',
         theme: 'default',
+        // Taskly uses literal header names and values. Scalar otherwise exposes
+        // the header editor as a variable picker even without a suggestion list.
+        interpolateRequestVariables: false,
+        customCss: `
+          .light-mode {
+            --scalar-color-3: #595959;
+            --scalar-color-green: #006b45;
+            --scalar-color-yellow: #855200;
+            --scalar-color-red: #ba1520;
+            --scalar-code-number: #a23e00;
+          }
+        `,
         localization: {
           locale: 'ja',
           translations: {

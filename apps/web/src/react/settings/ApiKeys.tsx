@@ -170,10 +170,11 @@ export default function SettingsApiKeys() {
         <Card className="p-4 space-y-3">
           <div className="flex flex-wrap items-end gap-2">
             <div className="min-w-60 flex-1">
-              <div className="text-sm mb-1">
+              <label className="block text-sm mb-1" htmlFor="api-key-description">
                 {dict.settingsApiKeys.descOptional}
-              </div>
+              </label>
               <Input
+                id="api-key-description"
                 value={desc}
                 onChange={(e) => setDesc(e.target.value)}
                 placeholder={dict.settingsApiKeys.exampleDescription}

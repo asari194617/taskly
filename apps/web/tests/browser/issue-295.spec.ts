@@ -207,7 +207,7 @@ test("モバイル幅で課題作成と完了・設定への移動を操作で�
   await expect(page).toHaveURL(/\/tasks\/new$/);
   await page.getByLabel("タイトル", { exact: true }).fill("モバイル課題");
   await page.getByLabel("サブジェクト", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "数学" }).click();
+  await page.getByRole("option", { name: "数学" }).click();
   await page.getByLabel("期限", { exact: true }).click();
   await page.getByRole("combobox", { name: "年を選択" }).click();
   await page.getByRole("option", { name: "2099", exact: true }).click();

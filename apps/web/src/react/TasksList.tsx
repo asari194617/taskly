@@ -137,6 +137,11 @@ export default function TasksList() {
     reportSubmittingId,
     submitReport,
   } = useTaskActions(items, setItems);
+  const editTitleRef = React.useRef<HTMLInputElement>(null);
+  // Focus once per edit, not whenever a virtualized card scrolls back into view.
+  React.useLayoutEffect(() => {
+    if (editingId != null) editTitleRef.current?.focus();
+  }, [editingId]);
   const [subjects, setSubjects] = React.useState<Subject[]>([]);
   const selectedSubject = subjects.find((subject) => subject.id === subjectId);
   const subjectTitle = (lang === "en" ? selectedSubject?.name_en : null)
@@ -162,8 +167,8 @@ export default function TasksList() {
   }, [dict.tasks.loadFailed]);
 
   const shownItems = React.useMemo(
-    () => visibleTasks(items ?? [], q, completedFilter, undefined, subjectId),
-    [items, q, completedFilter, subjectId],
+    () => visibleTasks(error ? [] : items ?? [], q, completedFilter, undefined, subjectId),
+    [error, items, q, completedFilter, subjectId],
   );
   const rows = React.useMemo(
     () => taskRows(shownItems, formatHeadingForDate, dict.tasks.noDeadline),
@@ -211,26 +216,25 @@ export default function TasksList() {
     loadMore,
   ]);
 
-  // Keyboard shortcuts: g then n to create; '?' to show help
+  // Require a modifier so ordinary typing and dictation cannot trigger actions.
   React.useEffect(() => {
-    let lastG = 0;
     function onKey(e: KeyboardEvent) {
-      const target = e.target as HTMLElement | null;
       if (
-        target &&
-        (target.tagName === "INPUT" ||
-          target.tagName === "TEXTAREA" ||
-          target.getAttribute("contenteditable") === "true")
+        !e.ctrlKey || e.altKey || e.metaKey || e.shiftKey ||
+        e.defaultPrevented || e.isComposing || e.repeat
       )
         return;
-      if (e.key.toLowerCase() === "g") {
-        lastG = Date.now();
-      } else if (e.key.toLowerCase() === "n") {
-        if (Date.now() - lastG < 800) {
-          openCreate();
-          lastG = 0;
-        }
-      } else if (e.key === "?") {
+      const target = e.target instanceof HTMLElement ? e.target : null;
+      if (
+        target?.isContentEditable ||
+        target?.closest('input, textarea, select, [role="dialog"], [role="menu"]')
+      )
+        return;
+      if (e.key === "Enter" && !target?.closest("a[href]")) {
+        e.preventDefault();
+        openCreate();
+      } else if (e.key === "/") {
+        e.preventDefault();
         toast({
           title: dict.tasks.shortcutsTitle,
           description: dict.tasks.shortcutsDesc,
@@ -259,9 +263,10 @@ export default function TasksList() {
     saveEdit,
   ]);
 
+  let listStatus = null;
   if (error) {
-    return (
-      <Empty className="border">
+    listStatus = (
+      <Empty className="border" role="alert">
         <EmptyHeader>
           <EmptyMedia variant="icon">
             <AlertCircle className="h-5 w-5" />
@@ -276,10 +281,8 @@ export default function TasksList() {
         </EmptyContent>
       </Empty>
     );
-  }
-
-  if (!items) {
-    return (
+  } else if (!items) {
+    listStatus = (
       <div className="space-y-3">
         {[1, 2, 3, 4, 5].map((i) => (
           <div key={i} className="border rounded-lg p-4 space-y-3">
@@ -296,8 +299,6 @@ export default function TasksList() {
       </div>
     );
   }
-
-  // items が空のときに下部で適切な Empty を出す（ツールバーは常に表示するため early return しない）
 
   return (
     <div className="space-y-6">
@@ -320,12 +321,14 @@ export default function TasksList() {
             <InputGroupAddon>
               <Search className="h-4 w-4" />
             </InputGroupAddon>
-            <InputGroupAddon align="inline-end" className="hidden tabular-nums sm:flex">
-              {shownItems.length} {dict.tasks.itemsCount}
-            </InputGroupAddon>
+            {!listStatus && (
+              <InputGroupAddon align="inline-end" className="hidden tabular-nums sm:flex">
+                {shownItems.length} {dict.tasks.itemsCount}
+              </InputGroupAddon>
+            )}
           </InputGroup>
         </div>
-        <Button className="min-h-11 shrink-0" onClick={openCreate}>
+        <Button className="min-h-11 shrink-0" aria-keyshortcuts="Control+Enter" onClick={openCreate}>
           <Plus aria-hidden="true" /> {dict.tasks.newTask}
         </Button>
       </div>
@@ -415,8 +418,9 @@ export default function TasksList() {
           </div>
         </DialogContent>
       </Dialog>
-      {/* Empty states below toolbar */}
-      {shownItems.length === 0 &&
+      {/* Keep the search input mounted while results load or show an error. */}
+      {listStatus}
+      {!listStatus && shownItems.length === 0 &&
         !nextCursor &&
         (q ? (
           <Empty className="border">
@@ -516,6 +520,7 @@ export default function TasksList() {
                   t={t}
                   pendingInfo={!!pendingInfo}
                   isEditing={isEditing}
+                  editTitleRef={editTitleRef}
                   canManage={isAdmin || isManager}
                   subjects={subjects}
                   hasTimetable={academicLinks?.subjects.includes(t.subject_id)}

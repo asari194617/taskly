@@ -1,12 +1,17 @@
 import * as React from "react";
 import { Button } from "@/components/ui/button";
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/components/ui/dropdown-menu";
-import { Input } from "@/components/ui/input";
+  Command,
+  CommandEmpty,
+  CommandInput,
+  CommandItem,
+  CommandList,
+} from "@/components/ui/command";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import type { Subject } from "./api";
 
 type Props = {
@@ -31,21 +36,16 @@ export function SubjectSelect({
   placeholder,
 }: Props) {
   const [open, setOpen] = React.useState(false);
-  const [filter, setFilter] = React.useState("");
   const displayName = React.useCallback(
     (subject: Subject) =>
       language === "en" && subject.name_en ? subject.name_en : subject.name_ja,
     [language],
   );
   const selected = subjects.find((subject) => String(subject.id) === value);
-  const normalizedFilter = filter.toLocaleLowerCase();
-  const filtered = subjects.filter((subject) =>
-    displayName(subject).toLocaleLowerCase().includes(normalizedFilter),
-  );
 
   return (
-    <DropdownMenu open={open} onOpenChange={setOpen}>
-      <DropdownMenuTrigger asChild>
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger asChild>
         <Button
           id={id}
           variant="outline"
@@ -64,35 +64,41 @@ export function SubjectSelect({
             <path d="M12 15.5 6 9.5 7.5 8l4.5 4.5L16.5 8 18 9.5z" />
           </svg>
         </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent className="w-[var(--radix-dropdown-menu-trigger-width)] p-2">
-        <div className="p-1">
-          <Input
-            className="h-11 text-base md:h-9 md:text-sm"
+      </PopoverTrigger>
+      <PopoverContent
+        aria-label={searchLabel}
+        className="max-h-(--radix-popover-content-available-height) w-(--radix-popover-trigger-width) p-1"
+      >
+        <Command
+          label={searchLabel}
+          filter={(_, query, keywords) =>
+            keywords?.[0]?.toLocaleLowerCase().includes(query.toLocaleLowerCase()) ? 1 : 0
+          }
+        >
+          <CommandInput
+            className="text-base focus-visible:outline-2 focus-visible:outline-solid focus-visible:outline-ring md:text-sm"
             placeholder={searchLabel}
-            value={filter}
-            onChange={(event) => setFilter(event.target.value)}
           />
-        </div>
-        <div className="max-h-60 overflow-auto">
-          {filtered.map((subject) => (
-            <DropdownMenuItem
-              key={subject.id}
-              onClick={() => {
-                onChange(String(subject.id));
-                setOpen(false);
-              }}
-            >
-              {displayName(subject)}
-            </DropdownMenuItem>
-          ))}
-          {filtered.length === 0 && (
-            <div className="px-2 py-6 text-center text-sm text-muted-foreground">
-              {emptyLabel}
-            </div>
-          )}
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <CommandList label={searchLabel} className="mt-1 max-h-60">
+            <CommandEmpty>{emptyLabel}</CommandEmpty>
+            {subjects.map((subject) => (
+              <CommandItem
+                key={subject.id}
+                value={String(subject.id)}
+                keywords={[displayName(subject)]}
+                data-checked={subject === selected}
+                className="aria-selected:outline-2 aria-selected:outline-solid aria-selected:-outline-offset-2 aria-selected:outline-ring"
+                onSelect={(id) => {
+                  onChange(id);
+                  setOpen(false);
+                }}
+              >
+                {displayName(subject)}
+              </CommandItem>
+            ))}
+          </CommandList>
+        </Command>
+      </PopoverContent>
+    </Popover>
   );
 }

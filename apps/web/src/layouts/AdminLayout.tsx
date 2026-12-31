@@ -18,7 +18,7 @@ export default function AdminLayout({ path, children }: { path: string; children
     <>
       <AdminGuard key={path} />
       <div className="mx-auto w-full max-w-7xl space-y-6">
-        <div className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
+        <div lang="ja" className="flex flex-wrap items-end justify-between gap-3 border-b pb-4">
           <div>
             <a href="/home" className="text-sm text-muted-foreground underline-offset-4 hover:underline">
               ← タスクに戻る
@@ -29,7 +29,7 @@ export default function AdminLayout({ path, children }: { path: string; children
             管理トップ
           </a>
         </div>
-        <nav aria-label="管理画面のメニュー" className="flex gap-2 overflow-x-auto border-b pb-3">
+        <nav lang="ja" aria-label="管理画面のメニュー" className="flex gap-2 overflow-x-auto border-b pb-3">
           {sections.map((section) => (
             <a
               href={section.href}

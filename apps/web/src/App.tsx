@@ -1,5 +1,6 @@
 import { Suspense, useEffect, useLayoutEffect, type ComponentType } from "react";
 import { useLocation } from "react-router";
+import { Toaster } from "@/components/ui/toaster";
 import { redirectIfAuthed, requireAuth } from "@/lib/auth-guard";
 import type { Lang } from "@/lib/i18n";
 import AdminLayout from "./layouts/AdminLayout";
@@ -19,15 +20,16 @@ function PageView({ initial }: { initial: InitialPage }) {
   const metadata = pageMetadata(pathname);
   const Page = path === initial.path ? initial.component : route.component;
   const workspace = Boolean(route.workspace);
+  const pageLanguage = route.language ?? lang;
   usePageNavigation();
 
   useLayoutEffect(() => {
     document.documentElement.classList.toggle("workspace-page", workspace);
   }, [workspace]);
 
-  useEffect(() => {
-    document.documentElement.lang = lang;
-  }, [lang]);
+  useLayoutEffect(() => {
+    document.documentElement.lang = pageLanguage;
+  }, [pageLanguage]);
 
   useEffect(() => {
     document.title = metadata.title;
@@ -62,10 +64,10 @@ function PageView({ initial }: { initial: InitialPage }) {
 
   return (
     <>
+      <AppShell requiresAuth={Boolean(route.requiresAuth)} />
       <AppLayout path={path} isWorkspace={workspace}>
         {route.admin ? <AdminLayout path={path}>{content}</AdminLayout> : content}
       </AppLayout>
-      <AppShell requiresAuth={Boolean(route.requiresAuth)} />
     </>
   );
 }
@@ -73,7 +75,9 @@ function PageView({ initial }: { initial: InitialPage }) {
 export default function App({ initial, initialLanguage }: { initial: InitialPage; initialLanguage?: Lang }) {
   return (
     <LanguageProvider initialLanguage={initialLanguage}>
-      <PageView initial={initial} />
+      <Toaster>
+        <PageView initial={initial} />
+      </Toaster>
     </LanguageProvider>
   );
 }

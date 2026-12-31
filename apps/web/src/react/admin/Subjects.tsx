@@ -251,6 +251,59 @@ export default function AdminSubjects() {
     }
   }
 
+  const createNameFields = (
+    <>
+      <div>
+        <label className="block text-sm mb-1" htmlFor="create-subject-ja">
+          名前(日本語)
+        </label>
+        <Input
+          id="create-subject-ja"
+          ref={nameJaRef}
+          value={nameJa}
+          onChange={(e) => setNameJa(e.target.value)}
+          placeholder="例: 数学"
+        />
+      </div>
+      <div>
+        <label className="block text-sm mb-1" htmlFor="create-subject-en">
+          名前(英語・任意)
+        </label>
+        <Input
+          id="create-subject-en"
+          value={nameEn}
+          onChange={(e) => setNameEn(e.target.value)}
+          placeholder="例: Mathematics"
+        />
+      </div>
+    </>
+  );
+
+  const editNameFields = (
+    <>
+      <div>
+        <label className="block text-sm mb-1" htmlFor="edit-subject-ja">
+          名前(日本語)
+        </label>
+        <Input
+          id="edit-subject-ja"
+          value={editNameJa}
+          onChange={(e) => setEditNameJa(e.target.value)}
+        />
+      </div>
+      <div>
+        <label className="block text-sm mb-1" htmlFor="edit-subject-en">
+          名前(英語・任意)
+        </label>
+        <Input
+          id="edit-subject-en"
+          value={editNameEn}
+          onChange={(e) => setEditNameEn(e.target.value)}
+        />
+      </div>
+    </>
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
@@ -265,23 +318,7 @@ export default function AdminSubjects() {
                 <DrawerTitle>教科を追加</DrawerTitle>
               </DrawerHeader>
               <div className="px-4 pb-4 grid gap-3">
-                <div>
-                  <div className="text-sm mb-1">名前(日本語)</div>
-                  <Input
-                    ref={nameJaRef}
-                    value={nameJa}
-                    onChange={(e) => setNameJa(e.target.value)}
-                    placeholder="例: 数学"
-                  />
-                </div>
-                <div>
-                  <div className="text-sm mb-1">名前(英語・任意)</div>
-                  <Input
-                    value={nameEn}
-                    onChange={(e) => setNameEn(e.target.value)}
-                    placeholder="例: Mathematics"
-                  />
-                </div>
+                {createNameFields}
                 <SubjectPeriodFields
                   starts={starts}
                   setStarts={setStarts}
@@ -307,22 +344,7 @@ export default function AdminSubjects() {
                 <DialogTitle>教科を追加</DialogTitle>
               </DialogHeader>
               <div className="grid gap-3">
-                <div>
-                  <div className="text-sm mb-1">名前(日本語)</div>
-                  <Input
-                    value={nameJa}
-                    onChange={(e) => setNameJa(e.target.value)}
-                    placeholder="例: 数学"
-                  />
-                </div>
-                <div>
-                  <div className="text-sm mb-1">名前(英語・任意)</div>
-                  <Input
-                    value={nameEn}
-                    onChange={(e) => setNameEn(e.target.value)}
-                    placeholder="例: Mathematics"
-                  />
-                </div>
+                {createNameFields}
                 <SubjectPeriodFields
                   starts={starts}
                   setStarts={setStarts}
@@ -421,20 +443,7 @@ export default function AdminSubjects() {
               </DrawerDescription>
             </DrawerHeader>
             <div className="px-4 pb-4 grid gap-3">
-              <div>
-                <div className="text-sm mb-1">名前(日本語)</div>
-                <Input
-                  value={editNameJa}
-                  onChange={(e) => setEditNameJa(e.target.value)}
-                />
-              </div>
-              <div>
-                <div className="text-sm mb-1">名前(英語・任意)</div>
-                <Input
-                  value={editNameEn}
-                  onChange={(e) => setEditNameEn(e.target.value)}
-                />
-              </div>
+              {editNameFields}
               <SubjectPeriodFields
                 starts={editStarts}
                 setStarts={setEditStarts}
@@ -460,20 +469,7 @@ export default function AdminSubjects() {
               </DialogDescription>
             </DialogHeader>
             <div className="grid gap-3">
-              <div>
-                <div className="text-sm mb-1">名前(日本語)</div>
-                <Input
-                  value={editNameJa}
-                  onChange={(e) => setEditNameJa(e.target.value)}
-                />
-              </div>
-              <div>
-                <div className="text-sm mb-1">名前(英語・任意)</div>
-                <Input
-                  value={editNameEn}
-                  onChange={(e) => setEditNameEn(e.target.value)}
-                />
-              </div>
+              {editNameFields}
               <SubjectPeriodFields
                 starts={editStarts}
                 setStarts={setEditStarts}
