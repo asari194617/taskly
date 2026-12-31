@@ -52,7 +52,7 @@ export async function ModerationAlertEmail({
         )}
         {reviewUrl ? (
           <Text>
-            <Link className="button" href={reviewUrl}>
+            <Link className="text-brand underline" href={reviewUrl}>
               {t("review_button")}
             </Link>
           </Text>
