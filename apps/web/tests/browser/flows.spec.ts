@@ -802,7 +802,7 @@ test("端末案内とエラー画面では各移動先に一度ずつフォー�
   }
 });
 
-test("固定版のタイトルで文書を識別でき、幅320pxで出典URLを読める", async ({ page }) => {
+test("固定版で文書名と英語の案内を識別でき、幅320pxで出典URLを読める", async ({ page }) => {
   const dir = new URL("../../dist/legal/", import.meta.url);
   test.skip(!process.env.CI && !existsSync(dir), "Run npm run build to produce the deployed HTML.");
   await page.setViewportSize({ width: 320, height: 760 });
@@ -811,6 +811,11 @@ test("固定版のタイトルで文書を識別でき、幅320pxで出典URLを
     await page.setContent(html);
     const title = await page.getByRole("heading", { level: 1 }).first().innerText();
     expect(await page.title()).toContain(title);
+    await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+    const notice = page.getByText("An official version is provided in Japanese. English is not available right now.", { exact: true });
+    await expect(notice).toHaveAttribute("lang", "en");
+    await expect(page.locator("main p:lang(ja)").filter({ has: notice })).toHaveCount(1);
+    await expect(page.locator("main a:lang(en)").first()).toHaveAttribute("href", /^https:\/\/app\.notion\.com\//);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   }
 });

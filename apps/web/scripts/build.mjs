@@ -35,10 +35,13 @@ markdown.core.ruler.push("heading-ids", (state) => {
   }
 });
 const archive = new URL("../src/pages/legal/", import.meta.url);
+// Keep the archived Markdown intact. The English notice shares a paragraph with Japanese text.
+const englishArchiveLine = /^(?:(?:Version|Effective date|Source|Archived from Notion): .+|An official version is provided in Japanese\. English is not available right now\.)$/gm;
 for (const file of await readdir(archive)) {
   if (!file.endsWith(".md")) continue;
   const metadata = {};
-  const body = markdown.render(await readFile(new URL(file, archive), "utf8"), metadata);
+  const source = await readFile(new URL(file, archive), "utf8");
+  const body = markdown.render(source.replace(englishArchiveLine, '<span lang="en">$&</span>'), metadata);
   if (!metadata.title) throw new Error(`Missing document heading in ${file}`);
   const dir = resolve(outDir, "legal", file.slice(0, -3));
   await mkdir(dir, { recursive: true });
