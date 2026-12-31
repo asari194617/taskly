@@ -98,7 +98,11 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
       if (!authenticated) return respond({ errors: [{ message: "unauthorized" }] }, 401);
       return respond({ data: { me: { id: 1, email: "browser@example.test", display_name: "Browser Tester", is_agreed_policies: options.agreedPolicies ?? true, policy_notice_effective_at: options.policyNotice, is_admin: !!options.admin, is_manager: false } } });
     }
-    if (query.includes("adminUsersPaginated")) return respond({ data: { adminUsersPaginated: { items: users, total: users.length } } });
+    if (query.includes("adminUsersPaginated")) {
+      const { p = 1, ps = users.length } = variables;
+      const items = users.slice((p - 1) * ps, p * ps);
+      return respond({ data: { adminUsersPaginated: { items, total: users.length } } });
+    }
     if (query.includes("adminUserReports")) return respond({ data: { adminUserReports: [] } });
     if (query.includes("adminUserNotificationSettings")) {
       if (failNotificationLoad) return respond({ errors: [{ message: "load failed" }] }, 503);
@@ -1054,6 +1058,24 @@ test("API 失敗を表示し、再読み込みで復帰する", async ({ page })
   await expect(page.getByRole("button", { name: "新規作成" }).first()).toBeVisible();
 });
 
+test("危険操作のボタンは通常・フォーカス・ホバー時に十分なコントラストがある", async ({ page }) => {
+  await mockApi(page, { authenticated: true, admin: true });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const [path, name] of [["/settings/basic", "退会手続きへ"], ["/admin/subject", "削除"]]) {
+      await page.goto(path);
+      const action = page.getByRole("button", { name, exact: true });
+      await expect(action).toBeEnabled();
+      expect(await textContrast(action), `${colorScheme} ${name}`).toBeGreaterThanOrEqual(4.5);
+      await action.focus();
+      expect(await textContrast(action), `${colorScheme} ${name} focus`).toBeGreaterThanOrEqual(4.5);
+      await action.hover();
+      expect(await textContrast(action), `${colorScheme} ${name} hover`).toBeGreaterThanOrEqual(4.5);
+      await page.mouse.move(0, 0);
+    }
+  }
+});
+
 test("管理者が教科を作成できる", async ({ page }) => {
   const api = await mockApi(page, { admin: true });
   await login(page);
@@ -1064,7 +1086,12 @@ test("管理者が教科を作成できる", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "名前(日本語)" }).fill("理科");
   await dialog.getByRole("textbox", { name: "名前(英語・任意)" }).fill("Science");
-  await expect(dialog.getByRole("button", { name: "開始日時を選択" })).toBeVisible();
+  await dialog.getByRole("button", { name: "開始日時（任意） 開始日時を選択" }).press("Enter");
+  const starts = page.getByRole("dialog", { name: "開始日時（任意）", exact: true });
+  await expect(starts).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(starts).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "有効期限（任意） 終了日時を選択" })).toBeVisible();
   await dialog.getByRole("button", { name: "作成" }).click();
   await expect(page.getByRole("cell", { name: "理科" })).toBeVisible();
   expect(api.subjects.at(-1)?.name_ja).toBe("理科");
@@ -1234,14 +1261,20 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   await page.goto("/settings/api-keys");
   await expect(page.getByRole("heading", { name: "API Keys" }).first()).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Description (optional)" })).toBeVisible();
+  const emptyExpiry = page.getByRole("button", { name: "Expiration (optional) Select date and time" });
+  await expect(emptyExpiry).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Expiration" })).toBeVisible();
   await page.getByRole("button", { name: "Update expiration" }).click();
   await expect(page.getByRole("dialog").getByText("Set or update expiration")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: /2027\/01\/01/ }).click();
-  await expect(page.getByText("Time", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
+  const edit = page.getByRole("dialog", { name: "Set or update expiration" });
+  await edit.getByRole("button", { name: /Expiration \(optional\) 2027\/01\/01/ }).click();
+  const picker = page.getByRole("dialog", { name: "Expiration (optional)", exact: true });
+  await expect(picker.getByText("Time", { exact: true })).toBeVisible();
+  await picker.getByRole("button", { name: "Clear" }).click();
+  await expect(edit.getByRole("button", { name: "Expiration (optional) Select date and time" })).toBeVisible();
 
   await page.goto("/settings/ical");
+  await expect(emptyExpiry).toBeVisible();
   await expect(page.getByRole("button", { name: "Update expiration" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Personal" }).getByRole("cell", { name: "Tasks", exact: true })).toBeVisible();
   const calendarType = page.getByRole("combobox", { name: "Calendar type" });
@@ -1261,6 +1294,8 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   await expect(page.getByRole("dialog").getByText("Expiration (optional)")).toBeVisible();
   await changeBrowserLanguages(page, ["ja"]);
   await expect(page.getByRole("dialog").getByText("有効期限(任意)")).toBeVisible();
+  await page.getByRole("button", { name: /有効期限\(任意\) 2027\/01\/01/ }).press("Enter");
+  await expect(page.getByRole("dialog", { name: "有効期限(任意)", exact: true })).toBeVisible();
 
   await page.goto("/guide/mcp");
   await changeBrowserLanguages(page, ["ja-JP"]);
@@ -1773,6 +1808,38 @@ test("画像取得・コピー失敗とコピー非対応をプレビュー内�
   expect(api.tasks[0].is_completed).toBe(false);
 });
 
+test("ユーザー管理の前後ページは移動できるときだけ操作できる", async ({ page }) => {
+  const api = await mockApi(page, { admin: true, authenticated: true });
+  await page.goto("/admin/users/");
+  const previous = page.getByRole("link", { name: "前のページ" });
+  const next = page.getByRole("link", { name: "次のページ" });
+  await expect(page.getByText("2 件中 1–2 を表示")).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeDisabled();
+  await expect(previous).toHaveAttribute("tabindex", "-1");
+  await expect(next).toHaveAttribute("tabindex", "-1");
+
+  for (let id = 4; id <= 42; id++) {
+    api.users.push({ ...api.users[1], id, email: `user-${id}@example.test` });
+  }
+  await page.reload();
+  await expect(page.getByText("41 件中 1–20 を表示")).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeEnabled();
+  await page.getByRole("button", { name: "操作", exact: true }).last().focus();
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("41 件中 21–40 を表示")).toBeVisible();
+  await expect(previous).toBeEnabled();
+  await expect(next).toBeEnabled();
+  await next.press("Enter");
+  await expect(page.getByText("41 件中 41–41 を表示")).toBeVisible();
+  await expect(next).toBeDisabled();
+  await previous.press("Enter");
+  await expect(page.getByText("41 件中 21–40 を表示")).toBeVisible();
+});
+
 for (const width of [1280, 390]) {
   test(`ユーザー一覧をキーボードで並べ替えられる (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -1810,12 +1877,47 @@ for (const width of [1280, 390]) {
     const active = page.getByRole("row").filter({ hasText: "active@example.test" });
     await active.getByRole("button", { name: "操作" }).click();
     await page.getByRole("menuitem", { name: "編集", exact: true }).click();
+    await expect(email).toBeFocused();
     await expect(email).toHaveValue("active@example.test");
     await expect(language).toBeVisible();
     await name.clear();
     await name.pressSequentially("abc");
     await expect(name).toBeFocused();
     await expect(name).toHaveValue("abc");
+    await page.keyboard.press("Escape");
+    await expect(active.getByRole("button", { name: "操作" })).toBeFocused();
+  });
+
+  test(`カスタムロールとブロックの入力欄に表示ラベルが付く (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockApi(page, { admin: true, authenticated: true });
+    await page.goto("/admin/users/");
+    const active = page.getByRole("row").filter({ hasText: "active@example.test" });
+    const dialog = page.getByRole("dialog");
+    const trigger = active.getByRole("button", { name: "操作" });
+    await trigger.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    for (const [action, label] of [
+      ["カスタムロール追加", "ロール名"],
+      ["カスタムロール削除", "ロール名"],
+      ["ブロック", "理由（任意）"],
+    ]) {
+      await trigger.press("Enter");
+      await page.getByRole("menuitem", { name: action, exact: true }).press("Enter");
+      const field = dialog.getByRole("textbox", { name: label, exact: true });
+      await expect(field).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(dialog.getByRole("button").first()).toBeFocused();
+      await dialog.getByText(label, { exact: true }).click();
+      await expect(field).toBeFocused();
+      await field.fill("test");
+      await expect(field).toHaveValue("test");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
   });
 
   test(`ユーザー削除の方式と確認ボタンが連動する (${width}px)`, async ({ page }) => {
@@ -1840,6 +1942,7 @@ for (const width of [1280, 390]) {
     await expect(dialog.getByRole("button", { name: "物理削除する" })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(active.getByRole("button", { name: "操作" })).toBeFocused();
     const deleted = page.getByRole("row").filter({ hasText: "deleted@example.test" });
     await deleted.getByRole("button", { name: "操作" }).click();
     await page.getByRole("menuitem", { name: "物理削除…", exact: true }).click();
@@ -1862,6 +1965,7 @@ for (const width of [1280, 390]) {
     const dialog = page.getByRole("dialog", { name: "ユーザーを復元", exact: true });
     await expect(dialog).toContainText("再ログインが必要");
     await dialog.getByRole("button", { name: "キャンセル", exact: true }).click();
+    await expect(deleted.getByRole("button", { name: "操作" })).toBeFocused();
     expect(api.restoredIds).toEqual([]);
     await deleted.getByRole("button", { name: "操作", exact: true }).click();
     await page.getByRole("menuitem", { name: "復元…", exact: true }).click();

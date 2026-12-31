@@ -293,8 +293,8 @@ export default function SettingsMcp() {
                           </DialogHeader>
                           <div className="space-y-3">
                             <div>
-                              <div className="text-sm mb-1">{dict.settingsDetail.expiryOptional}</div>
                               <DateTimePicker
+                                label={dict.settingsDetail.expiryOptional}
                                 value={editExpires}
                                 onChange={setEditExpires}
                                 placeholder={dict.settingsDetail.selectDateTime}
@@ -402,8 +402,8 @@ export default function SettingsMcp() {
                         ) : (
                           <div className="space-y-3">
                             <div>
-                              <div className="text-sm mb-1">{dict.settingsDetail.expiryOptional}</div>
                               <DateTimePicker
+                                label={dict.settingsDetail.expiryOptional}
                                 value={expires}
                                 onChange={setExpires}
                                 placeholder={dict.settingsDetail.selectDateTime}

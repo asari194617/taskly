@@ -81,6 +81,9 @@ export default function AdminUsers() {
   const [page, setPage] = React.useState(1);
   const [pageSize] = React.useState(20);
   const [total, setTotal] = React.useState(0);
+  const hasPrevious = page > 1;
+  const hasNext = page * pageSize < total;
+  const actionUserId = React.useRef<number | null>(null);
   const [sortBy, setSortBy] = React.useState<
     "id" | "email" | "display_name" | "created_at" | null
   >(null);
@@ -123,6 +126,13 @@ export default function AdminUsers() {
   const [openCustomRemove, setOpenCustomRemove] = React.useState(false);
   const [customTarget, setCustomTarget] = React.useState<AUser | null>(null);
   const [customRole, setCustomRole] = React.useState("");
+
+  // The menu item that opened the dialog is unmounted when the menu closes.
+  function restoreActionFocus(event: Event) {
+    event.preventDefault();
+    const trigger = document.getElementById(`admin-user-actions-${actionUserId.current}`);
+    (trigger ?? document.getElementById("admin-user-search"))?.focus();
+  }
 
   async function load() {
     setLoading(true);
@@ -634,7 +644,11 @@ export default function AdminUsers() {
                   <TableCell>{u.is_blocked ? "Yes" : "No"}</TableCell>
                   <TableCell>{u.is_deleted ? "削除済み" : "有効"}</TableCell>
                   <TableCell className="text-right">
-                    <DropdownMenu>
+                    <DropdownMenu
+                      onOpenChange={(open) => {
+                        if (open) actionUserId.current = u.id;
+                      }}
+                    >
                       <DropdownMenuTrigger asChild>
                         <Button id={`admin-user-actions-${u.id}`} size="icon" variant="ghost" aria-label="操作">
                           <MoreVertical className="h-4 w-4" />
@@ -725,16 +739,20 @@ export default function AdminUsers() {
         </Table>
       </Card>
 
-      <Pagination className="mt-3">
+      <Pagination className="mt-3" aria-label="ユーザー一覧のページ切り替え">
         <PaginationContent>
           <PaginationItem>
             <PaginationPrevious
               href="#"
+              text="前のページ"
+              aria-label="前のページ"
+              aria-disabled={!hasPrevious}
+              tabIndex={hasPrevious ? undefined : -1}
               onClick={(e) => {
                 e.preventDefault();
-                setPage((p) => Math.max(1, p - 1));
+                if (hasPrevious) setPage((p) => p - 1);
               }}
-              className={page <= 1 ? "pointer-events-none opacity-50" : ""}
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             />
           </PaginationItem>
           <PaginationItem>
@@ -746,22 +764,23 @@ export default function AdminUsers() {
           <PaginationItem>
             <PaginationNext
               href="#"
+              text="次のページ"
+              aria-label="次のページ"
+              aria-disabled={!hasNext}
+              tabIndex={hasNext ? undefined : -1}
               onClick={(e) => {
                 e.preventDefault();
-                const lastPage = Math.max(1, Math.ceil(total / pageSize));
-                setPage((p) => Math.min(lastPage, p + 1));
+                if (hasNext) setPage((p) => p + 1);
               }}
-              className={
-                page * pageSize >= total ? "pointer-events-none opacity-50" : ""
-              }
+              className="aria-disabled:pointer-events-none aria-disabled:opacity-50"
             />
           </PaginationItem>
         </PaginationContent>
       </Pagination>
 
       {isMobile ? (
-        <Drawer open={openEdit} onOpenChange={setOpenEdit}>
-          <DrawerContent onOpenAutoFocus={(e) => e.preventDefault()}>
+        <Drawer open={openEdit} onOpenChange={setOpenEdit} autoFocus>
+          <DrawerContent onCloseAutoFocus={restoreActionFocus}>
             <DrawerHeader className="text-left">
               <DrawerTitle>ユーザー編集</DrawerTitle>
             </DrawerHeader>
@@ -773,7 +792,7 @@ export default function AdminUsers() {
         </Drawer>
       ) : (
         <Dialog open={openEdit} onOpenChange={setOpenEdit}>
-          <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+          <DialogContent onCloseAutoFocus={restoreActionFocus}>
             <DialogHeader>
               <DialogTitle>ユーザー編集</DialogTitle>
             </DialogHeader>
@@ -800,7 +819,7 @@ export default function AdminUsers() {
           if (!open && !restoring) setRestoreTarget(null);
         }}
       >
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={restoreActionFocus}>
           <DialogHeader>
             <DialogTitle>ユーザーを復元</DialogTitle>
           </DialogHeader>
@@ -823,7 +842,7 @@ export default function AdminUsers() {
       </Dialog>
 
       <Dialog open={openDelete} onOpenChange={setOpenDelete}>
-        <DialogContent>
+        <DialogContent onCloseAutoFocus={restoreActionFocus}>
           <DialogHeader>
             <DialogTitle>ユーザー削除</DialogTitle>
           </DialogHeader>
@@ -880,7 +899,7 @@ export default function AdminUsers() {
 
       {/* Custom Role Add Dialog */}
       <Dialog open={openCustomAdd} onOpenChange={setOpenCustomAdd}>
-        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent onCloseAutoFocus={restoreActionFocus}>
           <DialogHeader>
             <DialogTitle>カスタムロールを追加</DialogTitle>
           </DialogHeader>
@@ -889,8 +908,11 @@ export default function AdminUsers() {
               対象: {customTarget?.email || "-"}
             </div>
             <div>
-              <div className="text-sm mb-1">ロール名</div>
+              <label className="block text-sm mb-1" htmlFor="add-custom-role">
+                ロール名
+              </label>
               <Input
+                id="add-custom-role"
                 value={customRole}
                 onChange={(e) => setCustomRole(e.target.value)}
                 placeholder="例: reviewer"
@@ -905,7 +927,7 @@ export default function AdminUsers() {
 
       {/* Custom Role Remove Dialog */}
       <Dialog open={openCustomRemove} onOpenChange={setOpenCustomRemove}>
-        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent onCloseAutoFocus={restoreActionFocus}>
           <DialogHeader>
             <DialogTitle>カスタムロールを削除</DialogTitle>
           </DialogHeader>
@@ -914,8 +936,11 @@ export default function AdminUsers() {
               対象: {customTarget?.email || "-"}
             </div>
             <div>
-              <div className="text-sm mb-1">ロール名</div>
+              <label className="block text-sm mb-1" htmlFor="remove-custom-role">
+                ロール名
+              </label>
               <Input
+                id="remove-custom-role"
                 value={customRole}
                 onChange={(e) => setCustomRole(e.target.value)}
                 placeholder="例: reviewer"
@@ -932,7 +957,7 @@ export default function AdminUsers() {
 
       {/* Block User Dialog */}
       <Dialog open={openBlock} onOpenChange={setOpenBlock}>
-        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent onCloseAutoFocus={restoreActionFocus}>
           <DialogHeader>
             <DialogTitle>ユーザーをブロック</DialogTitle>
           </DialogHeader>
@@ -941,8 +966,11 @@ export default function AdminUsers() {
               対象: {blockTarget?.email || "-"}
             </div>
             <div>
-              <div className="text-sm mb-1">理由（任意）</div>
+              <label className="block text-sm mb-1" htmlFor="block-user-reason">
+                理由（任意）
+              </label>
               <Input
+                id="block-user-reason"
                 value={blockReason}
                 onChange={(e) => setBlockReason(e.target.value)}
                 placeholder="例: 規約違反"

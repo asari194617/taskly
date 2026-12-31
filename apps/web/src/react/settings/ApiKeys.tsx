@@ -181,8 +181,8 @@ export default function SettingsApiKeys() {
               />
             </div>
             <div className="min-w-60">
-              <div className="text-sm mb-1">{dict.settingsDetail.expiryOptional}</div>
               <DateTimePicker
+                label={dict.settingsDetail.expiryOptional}
                 value={expires}
                 onChange={setExpires}
                 placeholder={dict.settingsDetail.selectDateTime}
@@ -313,6 +313,8 @@ export default function SettingsApiKeys() {
                             </DialogDescription>
                           </DialogHeader>
                           <DateTimePicker
+                            label={dict.settingsDetail.expiryOptional}
+                            labelClassName="sr-only"
                             value={editExpires}
                             onChange={setEditExpires}
                             placeholder={dict.settingsDetail.selectDateTime}

@@ -13,6 +13,8 @@ import {
 } from "@/components/ui/popover";
 
 type Props = {
+  label: string;
+  labelClassName?: string;
   value: string; // yyyy-MM-ddTHH:mm (local)
   onChange: (v: string) => void;
   placeholder?: string;
@@ -22,6 +24,8 @@ type Props = {
 // Keep the calendar and time input in one popover so selecting either does not
 // dismiss the picker through a nested portal.
 export function DateTimePicker({
+  label,
+  labelClassName = "mb-1 block text-sm",
   value,
   onChange,
   placeholder,
@@ -29,10 +33,13 @@ export function DateTimePicker({
 }: Props) {
   const { dict, lang } = useLang();
   const [open, setOpen] = React.useState(false);
+  const triggerId = React.useId();
+  const labelId = React.useId();
+  const valueId = React.useId();
   const timeInputId = React.useId();
   const date = value ? value.split("T")[0] : "";
   const time = value ? value.split("T")[1] || "" : "";
-  const label = React.useMemo(() => {
+  const displayValue = React.useMemo(() => {
     if (!value) return placeholder || dict.dateTimePicker.select;
     const [d, t] = value.split("T");
     if (!d) return placeholder || dict.dateTimePicker.select;
@@ -76,18 +83,24 @@ export function DateTimePicker({
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
+      <label id={labelId} htmlFor={triggerId} className={labelClassName}>
+        {label}
+      </label>
       <PopoverTrigger asChild>
         <Button
+          id={triggerId}
+          aria-labelledby={`${labelId} ${valueId}`}
           type="button"
           variant="outline"
           className="w-full justify-between font-normal"
           autoFocus={autoFocus}
         >
-          <span className="truncate text-left">{label}</span>
+          <span id={valueId} className="truncate text-left">{displayValue}</span>
           <ChevronDownIcon className="ml-2 size-4 shrink-0 opacity-60" />
         </Button>
       </PopoverTrigger>
       <PopoverContent
+        aria-labelledby={labelId}
         className="w-[320px] max-w-[calc(100vw-2rem)] p-2"
         align="start"
         portalled={false}
