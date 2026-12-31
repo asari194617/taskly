@@ -104,7 +104,7 @@ function ClassCard({ slot, course, selected, onOpen }: {
       {course && (
         <>
           <span className="w-full wrap-break-word text-sm leading-snug font-semibold">{course.name}</span>
-          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-muted-foreground">
+          <span className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-foreground/75">
             <span className="hidden font-medium lg:inline">{copy.periodNumber(slot.period)}</span>
             <span className="tabular-nums">{slotTime(slot, copy.notPublished)}</span>
             {slot.room && <span className="inline-flex items-center gap-0.5"><MapPin aria-hidden="true" className="size-3 shrink-0" />{slot.room}</span>}

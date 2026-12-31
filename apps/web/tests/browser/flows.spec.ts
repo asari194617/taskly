@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
+import { textContrast } from "./text-contrast";
 
 // Mocked API requests must stay visible to Playwright, including in WebKit.
 test.use({ serviceWorkers: "block" });
@@ -36,7 +37,7 @@ type Task = {
   type?: string;
 };
 
-async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?: boolean; authenticated?: boolean; agreedPolicies?: boolean; meDelayMs?: number; failRestore?: boolean } = {}) {
+async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?: boolean; authenticated?: boolean; agreedPolicies?: boolean; policyNotice?: string; meDelayMs?: number; failRestore?: boolean } = {}) {
   let authenticated = !!options.authenticated;
   let nextId = 2;
   let searchFailures = options.failFirstSearch ? 1 : 0;
@@ -95,7 +96,7 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
         await new Promise((resolve) => setTimeout(resolve, options.meDelayMs));
       }
       if (!authenticated) return respond({ errors: [{ message: "unauthorized" }] }, 401);
-      return respond({ data: { me: { id: 1, email: "browser@example.test", display_name: "Browser Tester", is_agreed_policies: options.agreedPolicies ?? true, is_admin: !!options.admin, is_manager: false } } });
+      return respond({ data: { me: { id: 1, email: "browser@example.test", display_name: "Browser Tester", is_agreed_policies: options.agreedPolicies ?? true, policy_notice_effective_at: options.policyNotice, is_admin: !!options.admin, is_manager: false } } });
     }
     if (query.includes("adminUsersPaginated")) return respond({ data: { adminUsersPaginated: { items: users, total: users.length } } });
     if (query.includes("adminUserReports")) return respond({ data: { adminUserReports: [] } });
@@ -716,8 +717,73 @@ for (const width of [320, 390, 767, 1440]) {
   });
 }
 
+test("公開ページの主要な操作は通常・フォーカス・ホバー時に十分なコントラストがある", async ({ page }) => {
+  await mockApi(page);
+  for (const path of ["/", "/403", "/404", "/platform/android", "/platform/iphone-ipad-mac", "/platform/windows"]) {
+    await page.goto(path);
+    const action = page.locator("main").getByText(/^(ログイン|ホームへ戻る|今すぐ Web 版で試す)$/);
+    await expect(action).toBeVisible();
+    expect(await textContrast(action), path).toBeGreaterThanOrEqual(4.5);
+    await action.focus();
+    expect(await textContrast(action), path).toBeGreaterThanOrEqual(4.5);
+    await action.hover();
+    expect(await textContrast(action), path).toBeGreaterThanOrEqual(4.5);
+    await page.mouse.move(0, 0);
+  }
+});
+
+test("告知の折り返しにかかわらずヘッダーロゴへのキーボードフォーカスが見える", async ({ page }) => {
+  await mockApi(page, { authenticated: true, policyNotice: "2099-05-01" });
+  for (const width of [320, 1280]) {
+    await page.setViewportSize({ width, height: 720 });
+    await page.goto("/home");
+    const notice = page.getByRole("link", { name: "変更内容を確認して同意する" });
+    const logo = page.getByRole("link", { name: "Taskly", exact: true });
+    await expect(notice).toBeVisible();
+    await page.keyboard.press("Tab");
+    await expect(notice).toBeFocused();
+    for (const key of ["Tab", "Shift+Tab"]) {
+      await page.keyboard.press(key);
+      await expect(logo).toBeFocused();
+      expect(await logo.evaluate((link) => {
+        const { x, y, width, height } = link.getBoundingClientRect();
+        return link.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+      })).toBe(true);
+      await page.keyboard.press("Tab");
+    }
+  }
+});
+
 test.describe("英語ブラウザーの画面遷移", () => {
   test.use({ locale: "en-US", colorScheme: "dark" });
+
+  test("固定の本文・管理ナビゲーションと翻訳されたメニューがそれぞれの言語を示す", async ({ page }) => {
+    await mockApi(page, { authenticated: true, admin: true });
+    await page.goto("/guide");
+    const html = page.locator("html");
+    const account = page.getByRole("button", { name: /Account menu: Browser Tester/ });
+    await expect(account).toHaveAttribute("lang", "en");
+    await expect(html).toHaveAttribute("lang", "ja");
+    const timeOrigin = await page.evaluate(() => performance.timeOrigin);
+    await account.click();
+    await expect(page.getByRole("menu")).toHaveAttribute("lang", "en");
+    await page.getByRole("menuitem", { name: "Task List" }).click();
+    await expect(html).toHaveAttribute("lang", "en");
+    await page.goBack();
+    await expect(html).toHaveAttribute("lang", "ja");
+    expect(await page.evaluate(() => performance.timeOrigin)).toBe(timeOrigin);
+    await page.goto("/admin");
+    await expect(account).toBeVisible();
+    await expect(html).toHaveAttribute("lang", "ja");
+    const nav = page.getByRole("navigation", { name: "管理画面のメニュー" });
+    await nav.getByRole("link", { name: "通報" }).click();
+    await expect(page.getByRole("heading", { name: "User Reports" })).toBeVisible();
+    await expect(html).toHaveAttribute("lang", "en");
+    await expect(nav).toHaveAttribute("lang", "ja");
+    await changeBrowserLanguages(page, ["ja-JP"]);
+    await expect(page.getByRole("button", { name: /アカウントメニュー/ })).toHaveAttribute("lang", "ja");
+    await expect(html).toHaveAttribute("lang", "en");
+  });
 
   test("配信ビルドの課題一覧を直接開くとアプリの起動前から英語で表示する", async ({ page }) => {
     const dist = new URL("../../dist/", import.meta.url);
@@ -1242,6 +1308,51 @@ for (const width of [320, 390]) {
   });
 }
 
+async function dismissNotification(page: Page, name: string) {
+  const dismiss = page.getByRole("button", { name, exact: true });
+  await expect(dismiss).toBeVisible();
+  await page.keyboard.press("F8");
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(dismiss).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(dismiss).toBeHidden();
+}
+
+test("作成ダイアログを開いたままキーボードで通知を閉じて元の操作位置に戻れる", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  await page.goto("/home");
+  await changeBrowserLanguages(page, ["en-US"]);
+  await page.getByRole("button", { name: "New task", exact: true }).first().click();
+  const dialog = page.getByRole("dialog");
+  await dialog.getByLabel("Title", { exact: true }).fill("Test");
+  const submit = dialog.getByRole("button", { name: "Create", exact: true });
+  await submit.press("Enter");
+  await dismissNotification(page, "Dismiss notification");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("F8");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Tab");
+  await page.keyboard.press("Tab");
+  await expect(dialog.getByLabel("Title", { exact: true })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(dialog).toBeHidden();
+});
+
+test("モバイルの教科追加ドロワー内からも通知に移動して閉じられる", async ({ page }) => {
+  await mockApi(page, { authenticated: true, admin: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/admin/subject");
+  await page.getByRole("button", { name: "教科を追加" }).click();
+  const drawer = page.locator('[data-slot="drawer-content"]');
+  const submit = drawer.getByRole("button", { name: "作成", exact: true });
+  await submit.press("Enter");
+  await dismissNotification(page, "通知を閉じる");
+  await expect(submit).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(drawer).toBeHidden();
+});
+
 test("登録失敗後も入力を保持し、再試行で一件だけ登録する", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 640 });
   const api = await mockApi(page, { authenticated: true });
@@ -1263,6 +1374,10 @@ test("登録失敗後も入力を保持し、再試行で一件だけ登録す�
   await page.getByRole("button", { name: "適用" }).click();
   await page.getByRole("button", { name: "新規作成", exact: true }).click();
   await expect(page.getByText("temporary outage", { exact: true })).toBeVisible();
+  const title = page.getByLabel("タイトル", { exact: true });
+  await title.focus();
+  await dismissNotification(page, "通知を閉じる");
+  await expect(title).toBeFocused();
   await expect(page.getByLabel("タイトル", { exact: true })).toHaveValue("再試行の課題");
   await expect(page).toHaveURL(/\/tasks\/new$/);
   await page.getByRole("button", { name: "新規作成", exact: true }).click();

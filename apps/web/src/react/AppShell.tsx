@@ -1,7 +1,6 @@
 import * as React from "react";
 import { useLocation } from "react-router";
 import { useLang } from "./LanguageProvider";
-import { Toaster } from "@/components/ui/toaster";
 import { gql } from "@/lib/graphql";
 import { currentPathWithQueryAndHash } from "@/lib/auth-guard";
 
@@ -9,7 +8,7 @@ function PolicyNotice({ effectiveAt, returnPath }: { effectiveAt: string; return
   const { lang, dict } = useLang();
   const date = new Date(effectiveAt).toLocaleDateString(lang === "ja" ? "ja-JP" : "en-US");
   return (
-    <aside role="status" className="fixed top-0 z-50 w-full bg-amber-100 px-4 py-3 text-center text-sm text-amber-950">
+    <aside role="status" lang={lang} className="w-full shrink-0 bg-amber-100 px-4 py-3 text-center text-sm text-amber-950">
       {dict.consent.notice(date)}
       {" "}
       <a className="underline" href={`/consent?next=${encodeURIComponent(returnPath)}`}>
@@ -64,10 +63,5 @@ export default function AppShell({ requiresAuth }: { requiresAuth: boolean }) {
       controller?.abort();
     };
   }, [key, requiresAuth]);
-  return (
-    <>
-      {policyNotice && <PolicyNotice {...policyNotice} />}
-      <Toaster />
-    </>
-  );
+  return policyNotice && <PolicyNotice {...policyNotice} />;
 }

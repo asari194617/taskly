@@ -270,6 +270,8 @@ export const t = (lang: Lang) => ({
     reportSubmit: lang === "ja" ? "通報する" : "Report",
   },
   toast: {
+    region: lang === "ja" ? "通知" : "Notifications",
+    close: lang === "ja" ? "通知を閉じる" : "Dismiss notification",
     userInfoFetchError:
       lang === "ja"
         ? "ユーザー情報の取得に失敗しました"

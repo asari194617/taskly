@@ -98,7 +98,14 @@ test("希望順位と開講枠を反映し、履修プランをアカウント�
   await expect(page.getByText("第2希望 哲学")).toBeVisible();
 
   await page.getByRole("tab", { name: "専門選択", exact: true }).click();
-  await page.getByRole("button", { name: "データ通信工学を追加" }).click();
+  const add = page.getByRole("button", { name: "データ通信工学を追加", pressed: false });
+  await expect(add).toHaveText("追加");
+  await add.click();
+  const remove = page.getByRole("button", { name: "データ通信工学を外す", pressed: true });
+  await expect(remove).toHaveText("外す");
+  await remove.click();
+  await expect(add).toHaveText("追加");
+  await add.click();
   await page.getByRole("tab", { name: "他学科開放", exact: true }).click();
   await expect(page.getByRole("button", { name: "構造解析学Ⅰを追加" })).toBeDisabled();
   await expect(page.getByRole("button", { name: "データ通信工学を外す" })).toBeVisible();

@@ -1,30 +1,38 @@
 import { lazy, type ComponentType } from "react";
 import { buildCanonicalUrl } from "./lib/canonical-url.mjs";
+import type { Lang } from "./lib/i18n";
 
 type PageLoader = () => Promise<{ default: ComponentType }>;
-type PageOptions = { description?: string; workspace?: boolean; admin?: boolean; requiresAuth?: boolean };
+type PageOptions = {
+  description?: string;
+  workspace?: boolean;
+  admin?: boolean;
+  requiresAuth?: boolean;
+  // Only set for pages whose main content is not localized.
+  language?: Lang;
+};
 
 function page(title: string, load: PageLoader, options: PageOptions = {}) {
   return { title, load, component: lazy(load), ...options };
 }
 
-function admin(title: string, load: PageLoader) {
-  return page(`${title} | Taskly`, load, { admin: true });
+function admin(title: string, load: PageLoader, language: Lang | "browser" = "ja") {
+  return page(`${title} | Taskly`, load, { admin: true, language: language === "browser" ? undefined : language });
 }
 
 const workspace = { workspace: true, requiresAuth: true };
-const legacyLogin = page("ログイン", () => import("./pages/login/LegacyLogin"));
+const legacyLogin = page("ログイン", () => import("./pages/login/LegacyLogin"), { language: "ja" });
 
 export const routes = new Map([
   ["/", page("Taskly", () => import("./pages/Landing"))],
-  ["/403", page("アクセスが拒否されました", () => import("./pages/Forbidden"))],
-  ["/404", page("ページが見つかりません", () => import("./pages/NotFound"))],
+  ["/403", page("アクセスが拒否されました", () => import("./pages/Forbidden"), { language: "ja" })],
+  ["/404", page("ページが見つかりません", () => import("./pages/NotFound"), { language: "ja" })],
   ["/admin", admin("管理画面", () => import("./pages/admin/Admin"))],
   ["/admin/day-shift", admin("日直管理", () => import("./pages/admin/DayShift"))],
   ["/admin/moderation", admin("モデレーション", () => import("./react/admin/Moderation"))],
-  ["/admin/reports", admin("通報管理", () => import("./react/AdminReports"))],
+  ["/admin/reports", admin("通報管理", () => import("./react/AdminReports"), "en")],
   ["/admin/subject", admin("教科管理", () => import("./react/admin/Subjects"))],
-  ["/admin/task-defaults", admin("課題タイプの初期設定", () => import("./react/admin/TaskDefaults"))],
+  ["/admin/task-defaults", admin("課題タイプの初期設定", () => import("./react/admin/TaskDefaults"), "browser")],
   ["/admin/timetable", admin("授業時間割の管理", () => import("./features/academic-admin/AcademicAdminPage"))],
   ["/admin/users", admin("ユーザー管理", () => import("./react/admin/Users"))],
   ["/consent", page("Consent", () => import("./pages/Consent"))],
@@ -32,28 +40,32 @@ export const routes = new Map([
     "/fifth-year-electives",
     page("5年次の選択科目 | Taskly", () => import("./features/fifth-year-electives/ElectivesPage"), {
       requiresAuth: true,
+      language: "ja",
     }),
   ],
   [
     "/guide",
     page("ガイド | Taskly", () => import("./pages/guide/Guide"), {
+      language: "ja",
       description: "Taskly の使い方と外部連携のガイド",
     }),
   ],
   [
     "/guide/calendar",
     page("カレンダー連携 | Taskly ガイド", () => import("./pages/guide/Calendar"), {
+      language: "ja",
       description: "Taskly の iCal カレンダーを購読する方法",
     }),
   ],
   [
     "/guide/mcp",
     page("MCP サーバー | Taskly ガイド", () => import("./pages/guide/Mcp"), {
+      language: "ja",
       description: "Taskly MCP サーバーの接続案内",
     }),
   ],
   ["/home", page("Home", () => import("./pages/Home"), workspace)],
-  ["/login", page("ログイン", () => import("./pages/Login"))],
+  ["/login", page("ログイン", () => import("./pages/Login"), { language: "ja" })],
   ["/login/mail-code", legacyLogin],
   ["/login/passkey", legacyLogin],
   ["/login/password", legacyLogin],
@@ -63,18 +75,21 @@ export const routes = new Map([
   [
     "/platform/android",
     page("Android版（近日対応）", () => import("./pages/platform/Android"), {
+      language: "ja",
       description: "Taskly Androidアプリは現在開発中です。",
     }),
   ],
   [
     "/platform/iphone-ipad-mac",
     page("iPhone / iPad / Mac（近日対応）", () => import("./pages/platform/Apple"), {
+      language: "ja",
       description: "Taskly の Apple プラットフォーム対応は現在開発中です。",
     }),
   ],
   [
     "/platform/windows",
     page("Windows版（近日対応）", () => import("./pages/platform/Windows"), {
+      language: "ja",
       description: "Taskly Windowsアプリは現在開発中です。",
     }),
   ],

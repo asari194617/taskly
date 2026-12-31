@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { textContrast } from "./text-contrast";
 
 test.use({ serviceWorkers: "block" });
 
@@ -136,6 +137,21 @@ for (const width of [390, 1280]) {
     expect(Math.abs(nextPending.height - nextLoaded.height)).toBeLessThanOrEqual(1);
   });
 }
+
+test("今日の授業カードで時刻と教室名のコントラストを保つ", async ({ page }) => {
+  await page.clock.setFixedTime(new Date("2026-10-05T03:00:00Z"));
+  await mockAcademicAPI(page, [term], [course], [lesson]);
+  await page.goto("/timetable");
+  const card = page.getByRole("tabpanel", { name: "週ごと" }).getByRole("button", { name: /制御工学/ });
+  for (const text of ["08:40–10:10", "講義室"]) {
+    const label = card.getByText(text, { exact: true });
+    await expect(label).toBeVisible();
+    expect(await textContrast(label)).toBeGreaterThanOrEqual(4.5);
+    await card.hover();
+    expect(await textContrast(label)).toBeGreaterThanOrEqual(4.5);
+    await page.mouse.move(0, 0);
+  }
+});
 
 test("授業のない曜日も読み込みが終わるまでスケルトンを表示する", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 900 });

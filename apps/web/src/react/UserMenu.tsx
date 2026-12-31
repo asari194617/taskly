@@ -37,7 +37,7 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
   const { key } = useLocation();
   const [me, setMe] = React.useState<Me | null | undefined>(undefined);
   const [open, setOpen] = React.useState(false);
-  const { dict } = useLang();
+  const { lang, dict } = useLang();
   const d = dict.common;
 
   React.useEffect(() => {
@@ -81,6 +81,7 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
       <DropdownMenuTrigger asChild>
         <button
           type="button"
+          lang={lang}
           aria-label={me ? `${d.accountMenu}: ${name}` : d.accountMenu}
           className={cn(
             "flex min-h-11 max-w-44 items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm font-medium hover:bg-accent focus-visible:outline-2 focus-visible:outline-ring sm:max-w-60",
@@ -97,6 +98,7 @@ export default function UserMenu({ workspace = false }: { workspace?: boolean })
         </button>
       </DropdownMenuTrigger>
       <DropdownMenuContent
+        lang={lang}
         side={workspace ? "top" : "bottom"}
         align="end"
         collisionPadding={12}

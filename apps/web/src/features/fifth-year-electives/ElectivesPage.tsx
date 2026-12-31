@@ -247,7 +247,7 @@ export default function ElectivesPage() {
           aria-label={`${course.name}${selected ? "を外す" : "を追加"}`}
         >
           {selected ? <Check aria-hidden="true" /> : <Plus aria-hidden="true" />}
-          {selected ? "選択中" : "追加"}
+          {selected ? "外す" : "追加"}
         </Button>
       );
       return (

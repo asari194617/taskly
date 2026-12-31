@@ -80,7 +80,7 @@ export async function prerender(template: string, outDir: string) {
     const html = template
       .replace(
         '<html lang="ja">',
-        route.workspace ? '<html lang="ja" class="workspace-page">' : '<html lang="ja">',
+        `<html lang="${route.language ?? "ja"}"${route.workspace ? ' class="workspace-page"' : ""}>`,
       )
       .replace('<div id="app"', `<div id="app" data-page="${path}"`)
       .replace("<!--page-initialization-->", () => path === "/home" ? homeInitialization : "")
