@@ -67,6 +67,12 @@ import {
   type AdminUser as AUser,
 } from "@/features/admin-users/api";
 
+const sortableColumns = [
+  { key: "id", label: "ID" },
+  { key: "email", label: "メール" },
+  { key: "display_name", label: "表示名" },
+] as const;
+
 export default function AdminUsers() {
   const [q, setQ] = React.useState("");
   const [appliedQuery, setAppliedQuery] = React.useState("");
@@ -218,11 +224,6 @@ export default function AdminUsers() {
     setPage(1);
   }
 
-  function sortLabel(key: "id" | "email" | "display_name" | "created_at") {
-    if (sortBy !== key) return "";
-    return sortDir === "asc" ? " ▲" : sortDir === "desc" ? " ▼" : "";
-  }
-
   function openEditDialog(u: AUser) {
     setEditTarget(u);
     setEditEmail(u.email || "");
@@ -253,49 +254,54 @@ export default function AdminUsers() {
     }
   }
 
-  // Shared content components (for responsive Dialog/Drawer)
-  function EditUserForm() {
-    return (
-      <div className="space-y-3">
-        <div>
-          <div className="text-sm mb-1">メール</div>
-          <Input
-            value={editEmail}
-            onChange={(e) => setEditEmail(e.target.value)}
-          />
-        </div>
-        <div>
-          <div className="text-sm mb-1">表示名</div>
-          <Input
-            value={editDisplayName}
-            onChange={(e) => setEditDisplayName(e.target.value)}
-          />
-        </div>
-        <div>
-          <div className="text-sm mb-1">表示言語</div>
-          <Select value={editLang} onValueChange={setEditLang}>
-            <SelectTrigger>
-              <SelectValue placeholder="言語" />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="ja">日本語</SelectItem>
-              <SelectItem value="en">English</SelectItem>
-            </SelectContent>
-          </Select>
-        </div>
-        <div className="flex items-center gap-2">
-          <Switch
-            checked={editEmailLogin}
-            onCheckedChange={setEditEmailLogin}
-            id="email-login"
-          />
-          <label htmlFor="email-login" className="text-sm">
-            メールログインを許可
-          </label>
-        </div>
+  const editUserForm = (
+    <div className="space-y-3">
+      <div>
+        <label className="block text-sm mb-1" htmlFor="edit-user-email">
+          メール
+        </label>
+        <Input
+          id="edit-user-email"
+          value={editEmail}
+          onChange={(e) => setEditEmail(e.target.value)}
+        />
       </div>
-    );
-  }
+      <div>
+        <label className="block text-sm mb-1" htmlFor="edit-user-name">
+          表示名
+        </label>
+        <Input
+          id="edit-user-name"
+          value={editDisplayName}
+          onChange={(e) => setEditDisplayName(e.target.value)}
+        />
+      </div>
+      <div>
+        <label className="block text-sm mb-1" htmlFor="edit-user-language">
+          表示言語
+        </label>
+        <Select value={editLang} onValueChange={setEditLang}>
+          <SelectTrigger id="edit-user-language">
+            <SelectValue placeholder="言語" />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="ja">日本語</SelectItem>
+            <SelectItem value="en">English</SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
+      <div className="flex items-center gap-2">
+        <Switch
+          checked={editEmailLogin}
+          onCheckedChange={setEditEmailLogin}
+          id="email-login"
+        />
+        <label htmlFor="email-login" className="text-sm">
+          メールログインを許可
+        </label>
+      </div>
+    </div>
+  );
 
   async function submitCreate() {
     if (!newEmail.trim()) {
@@ -397,10 +403,14 @@ export default function AdminUsers() {
     setOpenCustomRemove(false);
   }
 
+  function selectDeleteMethod(hard: boolean) {
+    setDeleteHard(hard);
+    setDeleteConfirm("");
+  }
+
   function openDeleteDialog(u: AUser) {
     setDeleteTarget(u);
-    setDeleteHard(u.is_deleted);
-    setDeleteConfirm("");
+    selectDeleteMethod(u.is_deleted);
     setOpenDelete(true);
   }
 
@@ -485,25 +495,33 @@ export default function AdminUsers() {
               </DialogHeader>
               <div className="space-y-3">
                 <div>
-                  <div className="text-sm mb-1">メール</div>
+                  <label className="block text-sm mb-1" htmlFor="create-user-email">
+                    メール
+                  </label>
                   <Input
+                    id="create-user-email"
                     value={newEmail}
                     onChange={(e) => setNewEmail(e.target.value)}
                     placeholder="example@example.com"
                   />
                 </div>
                 <div>
-                  <div className="text-sm mb-1">表示名</div>
+                  <label className="block text-sm mb-1" htmlFor="create-user-name">
+                    表示名
+                  </label>
                   <Input
+                    id="create-user-name"
                     value={newDisplayName}
                     onChange={(e) => setNewDisplayName(e.target.value)}
                     placeholder="山田 太郎"
                   />
                 </div>
                 <div>
-                  <div className="text-sm mb-1">表示言語</div>
+                  <label className="block text-sm mb-1" htmlFor="create-user-language">
+                    表示言語
+                  </label>
                   <Select value={newLang} onValueChange={setNewLang}>
-                    <SelectTrigger>
+                    <SelectTrigger id="create-user-language">
                       <SelectValue placeholder="言語" />
                     </SelectTrigger>
                     <SelectContent>
@@ -549,24 +567,30 @@ export default function AdminUsers() {
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead
-                className="cursor-pointer select-none"
-                onClick={() => toggleSort("id")}
-              >
-                ID{sortLabel("id")}
-              </TableHead>
-              <TableHead
-                className="cursor-pointer select-none"
-                onClick={() => toggleSort("email")}
-              >
-                メール{sortLabel("email")}
-              </TableHead>
-              <TableHead
-                className="cursor-pointer select-none"
-                onClick={() => toggleSort("display_name")}
-              >
-                表示名{sortLabel("display_name")}
-              </TableHead>
+              {sortableColumns.map(({ key, label }) => {
+                const direction = sortBy === key ? sortDir : null;
+                return (
+                  <TableHead
+                    key={key}
+                    className="px-0"
+                    aria-sort={
+                      direction === "asc" ? "ascending" :
+                      direction === "desc" ? "descending" : undefined
+                    }
+                  >
+                    <button
+                      type="button"
+                      className="h-10 w-full cursor-pointer px-2 text-left focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-current"
+                      onClick={() => toggleSort(key)}
+                    >
+                      {label}
+                      {direction && (
+                        <span aria-hidden="true">{direction === "asc" ? " ▲" : " ▼"}</span>
+                      )}
+                    </button>
+                  </TableHead>
+                );
+              })}
               <TableHead>ロール</TableHead>
               <TableHead>言語</TableHead>
               <TableHead>メールログイン</TableHead>
@@ -741,9 +765,7 @@ export default function AdminUsers() {
             <DrawerHeader className="text-left">
               <DrawerTitle>ユーザー編集</DrawerTitle>
             </DrawerHeader>
-            <div className="px-4 pb-4">
-              <EditUserForm />
-            </div>
+            <div className="px-4 pb-4">{editUserForm}</div>
             <DrawerFooter>
               <Button onClick={submitEdit}>更新</Button>
             </DrawerFooter>
@@ -755,7 +777,7 @@ export default function AdminUsers() {
             <DialogHeader>
               <DialogTitle>ユーザー編集</DialogTitle>
             </DialogHeader>
-            <EditUserForm />
+            {editUserForm}
             <DialogFooter>
               <Button onClick={submitEdit}>更新</Button>
             </DialogFooter>
@@ -801,33 +823,43 @@ export default function AdminUsers() {
       </Dialog>
 
       <Dialog open={openDelete} onOpenChange={setOpenDelete}>
-        <DialogContent onOpenAutoFocus={(e) => e.preventDefault()}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle>ユーザー削除</DialogTitle>
           </DialogHeader>
           <div className="space-y-3">
-            <div className="text-sm text-muted-foreground">
-              削除方法を選択してください
-            </div>
-            <div className="flex items-center gap-3">
-              <Button
-                variant={deleteHard ? "secondary" : "default"}
-                onClick={() => setDeleteHard(false)}
-                disabled={deleteTarget?.is_deleted}
-              >
-                ソフト削除 (フラグ設定)
-              </Button>
-              <Button
-                variant={deleteHard ? "default" : "secondary"}
-                onClick={() => setDeleteHard(true)}
-                className="text-destructive"
-              >
-                物理削除
-              </Button>
-            </div>
+            <fieldset className="text-sm">
+              <legend>削除方法</legend>
+              <div className="flex flex-wrap gap-x-4">
+                <label className="inline-flex min-h-9 items-center gap-2">
+                  <input
+                    type="radio"
+                    name="delete-method"
+                    value="soft"
+                    checked={!deleteHard}
+                    onChange={() => selectDeleteMethod(false)}
+                    disabled={deleteTarget?.is_deleted}
+                  />
+                  ソフト削除 (フラグ設定)
+                </label>
+                <label className="inline-flex min-h-9 items-center gap-2">
+                  <input
+                    type="radio"
+                    name="delete-method"
+                    value="hard"
+                    checked={deleteHard}
+                    onChange={() => selectDeleteMethod(true)}
+                  />
+                  物理削除
+                </label>
+              </div>
+            </fieldset>
             <div>
-              <div className="text-sm mb-1">確認のため「削除」と入力</div>
+              <label className="block text-sm mb-1" htmlFor="delete-user-confirm">
+                確認のため「削除」と入力
+              </label>
               <Input
+                id="delete-user-confirm"
                 value={deleteConfirm}
                 onChange={(e) => setDeleteConfirm(e.target.value)}
                 placeholder="削除"
@@ -840,7 +872,7 @@ export default function AdminUsers() {
               disabled={deleteConfirm !== "削除"}
               onClick={submitDelete}
             >
-              削除
+              {deleteHard ? "物理削除する" : "ソフト削除する"}
             </Button>
           </DialogFooter>
         </DialogContent>

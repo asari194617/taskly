@@ -63,14 +63,17 @@ export default function AdminReports() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-lg font-semibold">User Reports</h1>
-        <div className="flex items-center gap-2">
-          <Input
-            placeholder="Filter by task_id"
-            value={qTaskId}
-            onChange={(e) => setQTaskId(e.target.value)}
-          />
+        <div className="flex items-end gap-2">
+          <div className="grid min-w-0 gap-1.5">
+            <Label htmlFor="report-task-id">Filter by task ID</Label>
+            <Input
+              id="report-task-id"
+              value={qTaskId}
+              onChange={(e) => setQTaskId(e.target.value)}
+            />
+          </div>
           <Button onClick={() => setQTaskId("")}>Clear</Button>
         </div>
       </div>
