@@ -1,3 +1,4 @@
+import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -33,8 +34,13 @@ export function TaskReportDialog({
   onSubmit: (id: number) => void;
 }) {
   const { dict } = useLang();
+  const reasonRef = useRef<HTMLInputElement>(null);
+  const [reasonError, setReasonError] = useState(false);
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={(next) => {
+      if (!next) setReasonError(false);
+      setOpen(next);
+    }}>
       <DialogContent className="sm:max-w-[520px]">
         <DialogHeader>
           <DialogTitle>{dict.tasks.reportSubmit}</DialogTitle>
@@ -47,12 +53,24 @@ export function TaskReportDialog({
             </Label>
             <Input
               id="report-reason"
+              ref={reasonRef}
+              required
+              aria-invalid={reasonError}
+              aria-describedby={reasonError ? "report-reason-error" : undefined}
               value={reason}
-              onChange={(e) => setReason(e.target.value)}
+              onChange={(e) => {
+                setReason(e.target.value);
+                if (e.target.value.trim()) setReasonError(false);
+              }}
               placeholder={
                 dict.tasks.reportReasonPlaceholder ?? "Spam/Inappropriate/etc."
               }
             />
+            {reasonError && (
+              <p id="report-reason-error" role="alert" className="text-sm text-destructive">
+                {dict.tasks.reportReasonRequired}
+              </p>
+            )}
           </div>
           <div className="space-y-2">
             <Label htmlFor="report-comment">
@@ -70,6 +88,11 @@ export function TaskReportDialog({
           <DialogFooter>
             <Button
               onClick={() => {
+                if (!reason.trim()) {
+                  setReasonError(true);
+                  reasonRef.current?.focus();
+                  return;
+                }
                 if (targetId != null) {
                   onSubmit(targetId);
                 }

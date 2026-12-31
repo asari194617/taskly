@@ -1,3 +1,4 @@
+import type { Ref } from "react";
 import { ImagePreview } from "./ImagePreview";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -45,6 +46,7 @@ export function TaskCard({
   t,
   pendingInfo,
   isEditing,
+  editTitleRef,
   canManage,
   subjects,
   hasTimetable,
@@ -60,6 +62,7 @@ export function TaskCard({
   t: Task;
   pendingInfo: boolean;
   isEditing: boolean;
+  editTitleRef?: Ref<HTMLInputElement>;
   canManage: boolean;
   subjects: Subject[];
   hasTimetable?: boolean;
@@ -109,13 +112,14 @@ export function TaskCard({
           }
         }}
         aria-label={`${t.title}: ${dict.tasks.completion}`}
-        className="absolute left-4 top-1/2 -translate-y-1/2"
+        className="absolute left-4 top-1/2 -translate-y-1/2 border-muted-foreground"
       />}
       {isEditing ? (
         <div className="space-y-3">
           <TaskFormFields
             id={`ed-${t.id}`}
             mode="edit"
+            titleRef={editTitleRef}
             values={editValues}
             set={editSetters}
             subjects={subjects}
@@ -131,7 +135,7 @@ export function TaskCard({
         </div>
       ) : (
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0 wrap-anywhere">
             <div className="mb-1 flex flex-wrap gap-1">
               {t.type && (
                 <Badge variant="secondary">
@@ -197,7 +201,7 @@ export function TaskCard({
               </div>
             )}
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             {/* Unified actions via Popover across sizes */}
             <Popover>
               <PopoverTrigger asChild>

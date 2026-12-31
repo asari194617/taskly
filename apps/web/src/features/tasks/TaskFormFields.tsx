@@ -80,6 +80,7 @@ function FileImagePreview({ file, name }: { file: File; name: string }) {
 
 export function TaskFormFields({
   id,
+  titleRef,
   values,
   set,
   subjects,
@@ -88,6 +89,7 @@ export function TaskFormFields({
   deadlinePresentation = "inline",
 }: {
   id: string;
+  titleRef?: React.Ref<HTMLInputElement>;
   values: TaskFormValues;
   set: TaskFormSetters;
   subjects: Subject[];
@@ -140,6 +142,7 @@ export function TaskFormFields({
       <div className="col-span-full">
         <Label htmlFor={`${id}-title`}>{dict.tasks.title}</Label>
         <Input
+          ref={titleRef}
           className={compact ? "h-11 text-base" : undefined}
           required
           id={`${id}-title`}
@@ -156,7 +159,7 @@ export function TaskFormFields({
           onChange={set.subjectId}
           subjects={subjects}
           language={lang}
-          searchLabel={dict.common.search}
+          searchLabel={dict.tasks.subjectSearchLabel}
           emptyLabel={dict.tasks.notFound}
           placeholder={dict.tasks.selectPlaceholder}
         />
@@ -249,7 +252,7 @@ export function TaskFormFields({
             <label
               htmlFor={`${id}-images`}
               data-testid={`${id}-image-dropzone`}
-              className={`mt-1 flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-3 text-center transition-colors ${imageDropActive ? "border-primary bg-primary/10 ring-2 ring-primary/30" : "bg-muted/30 hover:bg-muted/50"}`}
+              className={`mt-1 flex min-h-24 cursor-pointer flex-col items-center justify-center rounded-md border border-dashed px-4 py-3 text-center transition-colors focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring ${imageDropActive ? "border-primary bg-primary/10 ring-2 ring-primary/30" : "bg-muted/30 hover:bg-muted/50"}`}
               onDragEnter={(event) => {
                 event.preventDefault();
                 if (!canAddImages || !event.dataTransfer.types.includes("Files"))
@@ -285,18 +288,18 @@ export function TaskFormFields({
               <span className="text-xs text-muted-foreground">
                 {dict.tasks.imageHelp}
               </span>
+              <input
+                id={`${id}-images`}
+                className="sr-only"
+                type="file"
+                multiple
+                accept="image/jpeg,image/png,image/webp,image/gif"
+                onChange={(event) => {
+                  if (event.target.files) appendFiles(event.target.files);
+                  event.target.value = "";
+                }}
+              />
             </label>
-            <input
-              id={`${id}-images`}
-              className="sr-only"
-              type="file"
-              multiple
-              accept="image/jpeg,image/png,image/webp,image/gif"
-              onChange={(event) => {
-                if (event.target.files) appendFiles(event.target.files);
-                event.target.value = "";
-              }}
-            />
             {values.images.length > 0 && (
               <div className="mt-2 grid gap-2" aria-label={dict.tasks.images}>
                 {values.images.map((image, index) => (

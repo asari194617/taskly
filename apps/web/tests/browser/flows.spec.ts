@@ -194,12 +194,23 @@ async function login(page: Page) {
 
 test("ログイン後に課題を作成・編集・完了し、検索できる", async ({ page }) => {
   const api = await mockApi(page);
+  api.subjects.push({ ...api.subjects[0], id: 2, name_ja: "英語", name_en: "English" });
   await login(page);
   await page.getByRole("button", { name: "新規作成" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("タイトル").fill("ブラウザテスト課題");
-  await dialog.getByLabel("サブジェクト", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "数学" }).click();
+  const subject = dialog.getByLabel("サブジェクト", { exact: true });
+  await subject.press("Enter");
+  const search = page.getByRole("combobox", { name: "サブジェクトを検索" });
+  await expect(search).toBeFocused();
+  await expect(search).toHaveCSS("outline-style", "solid");
+  await expect(page.getByRole("option", { name: "英語" })).toBeVisible();
+  await page.keyboard.insertText("学");
+  await expect(page.getByRole("option", { name: "英語" })).toBeHidden();
+  await expect(page.getByRole("option", { name: "数学", selected: true })).toHaveCSS("outline-style", "solid");
+  await page.keyboard.press("Enter");
+  await expect(subject).toHaveText("数学");
+  await expect(subject).toBeFocused();
   const deadlineTrigger = dialog.getByRole("button", { name: "期限", exact: true });
   const typeBefore = await dialog.getByLabel("タイプ", { exact: true }).boundingBox();
   const deadline = page.getByRole("dialog", { name: "期限", exact: true });
@@ -243,7 +254,8 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   expect(api.tasks[0]).toMatchObject({ deadline: "2099-10-16", deadline_since: "P3", deadline_until: "P3" });
 
   await page.getByRole("button", { name: "アクション" }).click();
-  await page.getByRole("button", { name: "編集" }).click();
+  await page.getByRole("button", { name: "編集" }).press("Enter");
+  await expect(page.getByLabel("タイトル").last()).toBeFocused();
   await page.getByLabel("タイトル").last().fill("編集済み課題");
   await page.getByRole("button", { name: "保存" }).click();
   await expect(page.getByText("編集済み課題")).toBeVisible();
@@ -255,6 +267,55 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   await expect(page.getByText("編集済み課題")).toBeVisible();
   await page.getByRole("textbox", { name: "課題を検索" }).fill("存在しない課題");
   await expect(page.getByText("検索結果がありません")).toBeVisible();
+  await expect(page.getByRole("textbox", { name: "課題を検索" })).toBeFocused();
+  await page.keyboard.type("abc");
+  await expect(page.getByRole("textbox", { name: "課題を検索" })).toHaveValue("存在しない課題abc");
+});
+
+test("文字キーのみでは課題一覧のショートカットを実行しない", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  await page.goto("/home");
+  await page.getByRole("button", { name: "未完了", exact: true }).focus();
+  await page.keyboard.press("?");
+  await page.keyboard.type("gn");
+  await expect(page.getByText("ショートカット", { exact: true })).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await page.keyboard.press("Control+/");
+  await expect(page.getByText("ショートカット", { exact: true })).toBeVisible();
+  await page.keyboard.press("Control+Enter");
+  await expect(page.getByRole("dialog", { name: "新規課題の作成" })).toBeVisible();
+});
+
+test("幅320pxでも長い課題名がカード内に収まり、アクションを開ける", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 450 });
+  const api = await mockApi(page, { authenticated: true });
+  const title = "ComputationalFluidDynamicsLaboratoryReport2026";
+  api.tasks.push({ id: 1, title, subject_id: 1, deadline: "2099-12-01", is_completed: false });
+  await page.goto("/home");
+  await expect(page.getByText(title)).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  const actions = page.getByRole("button", { name: "アクション" });
+  const bounds = await actions.boundingBox();
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  await actions.click();
+  await expect(page.getByRole("button", { name: "編集" })).toBeVisible();
+});
+
+test("空白の通報理由には対象欄を示すエラーを表示する", async ({ page }) => {
+  const api = await mockApi(page, { authenticated: true });
+  api.tasks.push({ id: 1, title: "通報対象", subject_id: 1, deadline: "2099-12-01", is_completed: false });
+  await page.goto("/home");
+  await page.getByRole("button", { name: "アクション" }).click();
+  await page.getByRole("button", { name: "通報する" }).click();
+  const dialog = page.getByRole("dialog", { name: "通報する" });
+  const reason = dialog.getByLabel("通報理由");
+  await reason.fill("  ");
+  await dialog.getByRole("button", { name: "通報する" }).click();
+  await expect(dialog.getByRole("alert")).toHaveText("通報理由を入力してください");
+  await expect(reason).toHaveAccessibleDescription("通報理由を入力してください");
+  await expect(reason).toBeFocused();
+  await reason.fill("スパム");
+  await expect(dialog.getByRole("alert")).toHaveCount(0);
 });
 
 test("高さが低いPC画面でも期限パネル内をスクロールして適用できる", async ({ page }) => {
@@ -286,7 +347,7 @@ test("課題作成時に画像をR2へ直接アップロードする", async ({ 
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("タイトル").fill("画像つき課題");
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "数学" }).click();
+  await page.getByRole("option", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
   const deadline = page.getByRole("dialog", { name: "期限", exact: true });
   await deadline.getByRole("button", { name: /^今日、/ }).click();
@@ -308,6 +369,11 @@ test("画像のドロップ領域はファイルのドラッグ中に強調さ�
   await page.goto("/home");
   await page.getByRole("button", { name: "新規作成" }).first().click();
   const dropzone = page.getByRole("dialog").locator('[data-testid$="-image-dropzone"]');
+  await page.getByRole("dialog").locator("textarea").press("Tab");
+  await expect(page.getByRole("dialog").locator('input[type="file"]')).toBeFocused();
+  await expect(dropzone).toHaveCSS("outline-width", "2px");
+  await page.keyboard.press("Shift+Tab");
+  await expect(dropzone).toHaveCSS("outline-style", "none");
   const initialBorder = await dropzone.evaluate((element) => getComputedStyle(element).borderColor);
   const initialBackground = await dropzone.evaluate((element) => getComputedStyle(element).backgroundColor);
   const dataTransfer = await page.evaluateHandle(() => {
@@ -368,7 +434,7 @@ test("課題編集で画像を複数ドラッグ&ドロップして保存する"
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("タイトル").fill("編集画像テスト");
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "数学" }).click();
+  await page.getByRole("option", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
   const deadline = page.getByRole("dialog", { name: "期限", exact: true });
   await deadline.getByRole("button", { name: /^今日、/ }).click();
@@ -401,7 +467,7 @@ test("課題の詳細に入力した改行を一覧表示でも保持する", as
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("タイトル").fill("改行を含む課題");
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "数学" }).click();
+  await page.getByRole("option", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
   const deadline = page.getByRole("dialog", { name: "期限", exact: true });
   await deadline.getByRole("button", { name: /^今日、/ }).click();
@@ -790,6 +856,22 @@ test("課題ごとの完了チェックボックスをキーボードで操作�
   const english = page.getByRole("checkbox", { name: "英語の課題: 完了" });
   await expect(math).not.toBeChecked();
   await expect(english).toBeChecked();
+  const borderContrast = await math.evaluate((box) => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    function luminance(color: string) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (byte) => {
+        const channel = byte / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    const card = luminance(getComputedStyle(box.closest("li")!).backgroundColor);
+    const border = luminance(getComputedStyle(box).borderColor);
+    return (Math.max(card, border) + 0.05) / (Math.min(card, border) + 0.05);
+  });
+  expect(borderContrast).toBeGreaterThanOrEqual(3);
   await math.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
@@ -1098,7 +1180,7 @@ for (const width of [320, 390]) {
     await page.getByLabel("タイトル", { exact: true }).fill("Teamsで知らされた課題");
     await expect(page.getByRole("button", { name: "新規作成", exact: true })).toBeDisabled();
     await page.getByLabel("サブジェクト").click();
-    await page.getByRole("menuitem", { name: "数学" }).click();
+    await page.getByRole("option", { name: "数学" }).click();
     const deadline = page.getByRole("button", { name: "期限", exact: true });
     await expect(page.getByRole("grid")).toHaveCount(0);
     await deadline.press("Enter");
@@ -1174,7 +1256,7 @@ test("登録失敗後も入力を保持し、再試行で一件だけ登録す�
   await page.goto("/tasks/new");
   await page.getByLabel("タイトル", { exact: true }).fill("再試行の課題");
   await page.getByLabel("サブジェクト").click();
-  await page.getByRole("menuitem", { name: "数学" }).click();
+  await page.getByRole("option", { name: "数学" }).click();
   await page.getByLabel("期限", { exact: true }).click();
   await showOctober2099(page);
   await page.getByRole("button", { name: /2099年10月16日/ }).click();
@@ -1196,7 +1278,7 @@ test("小テストの完了操作を無効化し、課題ごとに上書きで�
   const dialog = page.getByRole("dialog");
   await dialog.getByLabel("タイトル").fill("小テスト課題");
   await dialog.getByLabel("サブジェクト", { exact: true }).click();
-  await page.getByRole("menuitem", { name: "数学" }).click();
+  await page.getByRole("option", { name: "数学" }).click();
   await dialog.getByLabel("期限", { exact: true }).click();
   const deadline = page.getByRole("dialog", { name: "期限", exact: true });
   await deadline.getByRole("button", { name: /^今日、/ }).click();
@@ -1283,7 +1365,7 @@ test("画像ごとの進捗と失敗を表示し、全転送後に失敗画像�
   await page.goto("/tasks/new");
   await page.getByLabel("タイトル", { exact: true }).fill("画像再試行テスト");
   await page.getByLabel("サブジェクト").click();
-  await page.getByRole("menuitem", { name: "数学" }).click();
+  await page.getByRole("option", { name: "数学" }).click();
   await page.getByLabel("期限", { exact: true }).click();
   await showOctober2099(page);
   await page.getByRole("button", { name: /2099年10月16日/ }).click();

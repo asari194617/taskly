@@ -156,6 +156,7 @@ export const t = (lang: Lang) => ({
     title: lang === "ja" ? "タイトル" : "Title",
     completion: lang === "ja" ? "完了" : "Completed",
     subject: lang === "ja" ? "サブジェクト" : "Subject",
+    subjectSearchLabel: lang === "ja" ? "サブジェクトを検索" : "Search subjects",
     subjectId: lang === "ja" ? "教科ID" : "Subject ID",
     clearSubjectFilter: lang === "ja" ? "教科の絞り込みを解除" : "Clear subject filter",
     subjectTimetable: (subject: string) => lang === "ja" ? `${subject}の時間割` : `Timetable for ${subject}`,
@@ -249,8 +250,8 @@ export const t = (lang: Lang) => ({
     shortcutsTitle: lang === "ja" ? "ショートカット" : "Shortcuts",
     shortcutsDesc:
       lang === "ja"
-        ? "g → n: 新規作成 / ?: このヘルプ"
-        : "g → n: New task / ?: Help",
+        ? "Ctrl+Enter で新規作成、Ctrl+/ でこのヘルプを表示"
+        : "Ctrl+Enter for a new task, Ctrl+/ for help",
     // Deadline labels
     morning: lang === "ja" ? "朝" : "Morning",
     lunchBreak: lang === "ja" ? "昼休み" : "Lunch break",
@@ -260,6 +261,7 @@ export const t = (lang: Lang) => ({
     to: lang === "ja" ? "〜" : " to ",
     // Report form
     reportReasonLabel: lang === "ja" ? "通報理由" : "Report reason",
+    reportReasonRequired: lang === "ja" ? "通報理由を入力してください" : "Enter a reason for the report.",
     reportReasonPlaceholder:
       lang === "ja" ? "スパム・不適切な内容など" : "Spam/Inappropriate/etc.",
     reportCommentLabel: lang === "ja" ? "コメント" : "Comment",
