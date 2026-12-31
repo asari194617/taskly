@@ -170,7 +170,7 @@ test("絞り込み中も選択を保持し、開講枠が重なる科目の追�
   await blocked.hover();
   await expect(blocked).toHaveAccessibleDescription("「データ通信工学」と時間割が重なっています。");
   await blocked.click({ force: true });
-  const notifications = page.getByRole("region", { name: /Notifications/ });
+  const notifications = page.getByRole("region", { name: "通知 (F8)", exact: true });
   await expect(notifications.getByText("追加できません", { exact: true })).toBeVisible();
   await expect(notifications.getByText("「データ通信工学」と時間割が重なっています。")).toBeVisible();
   await expect(page.getByRole("progressbar", { name: "選択合計" })).toHaveAttribute("value", "2");
