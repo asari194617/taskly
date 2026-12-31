@@ -785,6 +785,69 @@ test("公開ページの主要な操作は通常・フォーカス・ホバー�
   }
 });
 
+test("端末案内とエラー画面では各移動先に一度ずつフォーカスが止まる", async ({ page }) => {
+  await mockApi(page);
+  for (const path of ["/403", "/404", "/platform/android", "/platform/iphone-ipad-mac", "/platform/windows"]) {
+    await page.goto(path);
+    const main = page.getByRole("main");
+    const links = main.getByRole("link");
+    await expect(links).toHaveCount(path.startsWith("/platform/") ? 2 : 1);
+    await expect(main.getByRole("button")).toHaveCount(0);
+    await page.getByRole("button", { name: "アカウントメニュー" }).focus();
+    for (const link of await links.all()) {
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+    }
+    await expect(links.first()).toHaveAttribute("href", "/");
+  }
+});
+
+test("固定版のタイトルで文書を識別でき、幅320pxで出典URLを読める", async ({ page }) => {
+  const dir = new URL("../../dist/legal/", import.meta.url);
+  test.skip(!process.env.CI && !existsSync(dir), "Run npm run build to produce the deployed HTML.");
+  await page.setViewportSize({ width: 320, height: 760 });
+  for (const name of ["privacy", "security", "terms"]) {
+    const html = await readFile(new URL(`${name}-2026-09-22.1/index.html`, dir), "utf8");
+    await page.setContent(html);
+    const title = await page.getByRole("heading", { level: 1 }).first().innerText();
+    expect(await page.title()).toContain(title);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`アカウントメニューのフォーカス枠とログアウトの文字を識別できる（${colorScheme}）`, async ({ page }) => {
+    await mockApi(page, { authenticated: true });
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: /アカウントメニュー: Browser Tester/ }).press("Enter");
+    const logout = page.getByRole("menuitem", { name: "ログアウト" });
+    await expect(logout).toBeVisible();
+    expect(await textContrast(logout)).toBeGreaterThanOrEqual(4.5);
+    for (const item of [page.getByRole("menuitem").first(), logout]) {
+      if (item === logout) await page.keyboard.press("End");
+      await expect(item).toBeFocused();
+      await expect(item).toHaveCSS("outline-style", "solid");
+      expect(await contrastRatio(item, "outline")).toBeGreaterThanOrEqual(3);
+      expect(await textContrast(item)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test(`ガイドの外部連携の説明はホバー時も読み取れる（${colorScheme}）`, async ({ page }) => {
+    await mockApi(page);
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/guide");
+    for (const name of ["カレンダー連携", "MCP サーバー"]) {
+      const card = page.getByRole("link", { name });
+      const description = card.locator("p");
+      expect(await textContrast(description)).toBeGreaterThanOrEqual(4.5);
+      await card.hover();
+      await card.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
+      expect(await textContrast(description)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
 test("告知の折り返しにかかわらずヘッダーロゴへのキーボードフォーカスが見える", async ({ page }) => {
   await mockApi(page, { authenticated: true, policyNotice: "2099-05-01" });
   for (const width of [320, 1280]) {

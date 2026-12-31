@@ -16,12 +16,12 @@ export default function AndroidPage() {
           Android向けのネイティブ体験を準備中です。プッシュ通知、ホーム画面ウィジェット、オフラインアクセスなど、毎日のタスク管理をもっとスムーズに。
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
-          <a href="/" className="inline-flex">
-            <Button>今すぐ Web 版で試す</Button>
-          </a>
-          <a href="/settings/overview" className="inline-flex">
-            <Button variant="outline">通知設定を確認</Button>
-          </a>
+          <Button asChild>
+            <a href="/">今すぐ Web 版で試す</a>
+          </Button>
+          <Button asChild variant="outline">
+            <a href="/settings/overview">通知設定を確認</a>
+          </Button>
         </div>
       </section>
 

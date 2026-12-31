@@ -5,7 +5,7 @@ export function textContrast(label: Locator) {
 }
 
 // Composite solid CSS colors in sRGB, including translucent backgrounds on ancestors.
-export function contrastRatio(target: Locator, part: "text" | "placeholder" | "border") {
+export function contrastRatio(target: Locator, part: "text" | "placeholder" | "border" | "outline") {
   return target.evaluate(async (element, part) => {
     await Promise.all(element.getAnimations().map((animation) => animation.finished));
     const ctx = document.createElement("canvas").getContext("2d")!;
@@ -31,6 +31,8 @@ export function contrastRatio(target: Locator, part: "text" | "placeholder" | "b
     const background = part === "border" ? parent : luminance();
     if (part === "border") {
       paint(style.borderBottomColor);
+    } else if (part === "outline") {
+      paint(style.outlineColor);
     } else if (part === "placeholder") {
       const placeholder = getComputedStyle(element, "::placeholder");
       ctx.globalAlpha = Number(placeholder.opacity);

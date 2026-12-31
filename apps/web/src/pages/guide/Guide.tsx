@@ -59,7 +59,7 @@ export default function GuidePage() {
         <div className="grid gap-4 md:grid-cols-2">
           <a
             href="/guide/calendar"
-            className="block rounded-lg border bg-card p-5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block rounded-lg border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <h3 className="font-semibold">カレンダー連携 →</h3>
             <p className="mt-2 text-sm text-muted-foreground">
@@ -68,7 +68,7 @@ export default function GuidePage() {
           </a>
           <a
             href="/guide/mcp"
-            className="block rounded-lg border bg-card p-5 transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="block rounded-lg border bg-card p-5 transition-colors hover:bg-muted/50 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
             <h3 className="font-semibold">MCP サーバー →</h3>
             <p className="mt-2 text-sm text-muted-foreground">

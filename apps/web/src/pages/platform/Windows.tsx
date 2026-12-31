@@ -17,12 +17,12 @@ export default function WindowsPage() {
           環境に最適化したネイティブアプリを準備中です。ネイティブ通知、ショートカット、オフラインアクセスなどに対応予定。
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
-          <a href="/" className="inline-flex">
-            <Button>今すぐ Web 版で試す</Button>
-          </a>
-          <a href="/settings/overview" className="inline-flex">
-            <Button variant="outline">通知設定を確認</Button>
-          </a>
+          <Button asChild>
+            <a href="/">今すぐ Web 版で試す</a>
+          </Button>
+          <Button asChild variant="outline">
+            <a href="/settings/overview">通知設定を確認</a>
+          </Button>
         </div>
       </section>
 

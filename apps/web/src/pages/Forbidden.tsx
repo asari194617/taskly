@@ -8,12 +8,12 @@ export default function ForbiddenPage() {
       <div className="text-lg">アクセスが拒否されました</div>
       <div className="text-sm text-muted-foreground">このページはご利用いただけません。</div>
       <div className="pt-4">
-        <a href="/">
-          <Button className="inline-flex items-center gap-2">
-            <ArrowLeft className="h-4 w-4" />
+        <Button asChild>
+          <a href="/">
+            <ArrowLeft className="h-4 w-4" aria-hidden="true" />
             ホームへ戻る
-          </Button>
-        </a>
+          </a>
+        </Button>
       </div>
     </div>
   );
