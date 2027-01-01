@@ -1,6 +1,10 @@
 # メトリクスと監視
 
-本番環境では基本の Compose ファイルに `infra/docker-compose.prod.yml` を重ね、Prometheus、Alertmanager、Blackbox Exporter を起動します。Grafana は必要なときだけ手動で起動します。メトリクス定義、スクレイプ対象、アラートのしきい値、ダッシュボードは `infra/monitoring/` にあります。基本の開発構成ではこれらのサービスを起動しません。
+本番の監視はホストの Datadog Agent と Dagu を使用します。[Dagu と Datadog の設定・確認手順](dagu-migration.md#datadog)を参照してください。ホストの watchdog は API・MCP の準備状態、Dagu のヘルス、Datadog Agent と DogStatsD ソケットを毎分確認します。
+
+## 旧 Prometheus 構成
+
+旧監視環境では基本の Compose ファイルに `infra/docker-compose.prod.yml` を重ね、Prometheus、Alertmanager、Blackbox Exporter を起動します。Grafana は必要なときだけ手動で起動します。メトリクス定義、スクレイプ対象、アラートのしきい値、ダッシュボードは `infra/monitoring/` にあります。基本の開発構成ではこれらのサービスを起動しません。
 
 ## 収集とアクセス
 

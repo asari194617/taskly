@@ -14,7 +14,13 @@
 
 通知バッチの現行動作は [`../docs/batches/notifications/README.md`](../docs/batches/notifications/README.md) を参照してください。
 
-## バッチの実行管理
+## 本番での実行管理
+
+本番では Dagu が Go バッチを実行します。スケジュールと管理画面の接続手順は [Dagu の運用手順](../docs/operations/dagu-migration.md)を参照してください。MySQL の暗号化バックアップは 03:00、11:00、19:00 JST に実行します。
+
+## 旧 Airflow 構成
+
+以下は開発・移行用の Airflow 構成です。
 
 - 各処理はApache Airflowで管理します。
 - Airflowの設定は`infra/airflow`にあります。
@@ -23,7 +29,7 @@
 - WebhookのURLは`.env`の`DISCORD_WEBHOOK_URL`で設定されています。
 - Go バッチと Python の DAG / worker を Airflow から実行します。Go コードを変更した場合は Airflow イメージを再ビルドします。
 
-## 現行 DAG
+### Airflow の DAG
 
 スケジュールの正本は `infra/airflow/dags/` です。以下は UTC cron を JST に換算した通常の実行時刻です。
 
@@ -40,7 +46,6 @@
 Go のバッチ実行ファイルは Airflow イメージ内の `/opt/airflow/bin` に配置します。
 ローカルの初期化は [開発手順](../docs/local-development.md#optional-airflow)、
 Python の検証は [Airflow テスト](../docs/operations/airflow-python-tests.md)を参照してください。
-Go のジョブを実行する新しい構成は [Dagu 移行](../docs/operations/dagu-migration.md)を参照してください。
 
 ## 各バッチの説明
 
@@ -88,7 +93,7 @@ MySQLのバックアップを圧縮して age で暗号化し、明示的 FTPS �
 1. `mysqldump` の出力をストリーミングで gzip 圧縮、age 暗号化
 2. XServer Static に FTPS で一時名にアップロードし、再取得して SHA-256 を照合
 3. 照合成功後に正式名へ変更し、14日を超える古いファイルを削除（最低3世代は保持）
-4. Airflow の結果を Discord に通知
+4. スケジューラの実行結果を Discord に通知
 
 接続情報は `.env` の `BACKUP_AGE_RECIPIENT` と以下の変数で設定します。
 
@@ -98,6 +103,6 @@ MySQLのバックアップを圧縮して age で暗号化し、明示的 FTPS �
 - `FTP_PASSWORD`
 - `FTP_DIR` (オプション、デフォルトは`/backups`)
 
-- 毎日1回、深夜3時に取得します。失敗時は Airflow が10分間隔で2回再試行します。
+- 旧 Airflow 構成では毎日03:00に取得し、失敗時は10分間隔で2回再試行します。
 - ローカルファイルの権限は600です。
 - ファイル名は UTC の `backup-YYYYMMDD-HHMMSS.sql.gz.age` です。
