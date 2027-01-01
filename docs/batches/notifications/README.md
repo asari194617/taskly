@@ -1,13 +1,10 @@
 # 通知バッチの配信対象
 
-現行の `notifications` DAG、Queue Manager、配信プログラムの動作をまとめます。
+本番の `notifications` ワークフロー、Queue Manager、配信プログラムの動作をまとめます。
 
 ## 実行順序と時刻
 
-`infra/airflow/dags/notifications.py` は毎日 07:00 と 17:00 JST に実行します
-（cron は UTC の `0 22,8 * * *`）。Queue Manager の後に email、webpush、discord
-の配信ジョブが並列に動きます。実行ファイルは Airflow イメージ内の
-`/opt/airflow/bin/` にあります。
+本番の [Dagu ワークフロー](../../../infra/dagu/dags/notifications.yaml) は毎日 07:00 と 17:00 JST に実行します。Queue Manager の後に email、webpush、discord の配信を実行します。旧 Airflow の DAG は `infra/airflow/dags/notifications.py` にあります。
 
 ## 課題通知
 
@@ -39,34 +36,34 @@
   Email 有効・Web Push 無効、`TASK`/`DAYSHIFT` 有効です。Web Push 配信は
   Web Push 無効を既定値とし、有効な端末設定がある場合だけ送信します。
 - Queue Manager は日直候補も作りますが、宛先ユーザーが `0` のままなので現在は
-  キューに投入されず、この DAG から日直通知は配信されません。日直向けには別の
-  `day_shift_notify_0830` DAG があります。
+  キューに投入されず、このワークフローから日直通知は配信されません。日直向けには別の
+  `day_shift_notify_0830` ワークフロー があります。
 
 ## Discord の分割と再実行
 
 課題を締切の昇順、同じ締切では課題 ID の昇順に並べ、1通につき embed 10個、合計6,000文字以内に分割します。長いタイトルと教科名は省略記号を付けて短くし、期日ラベルを残します。課題0件では送信しません。各通に `[Taskly YYYY-MM-DD-am 1/3]` のように JST の日付・朝夕（`am` / `pm`）・通番を表示します。
 
-Airflow の予定時刻に対応する日付・朝夕を再実行でも使います。予定実行を手動で復旧するときは、元の DAG run の失敗した `discord_delivery` だけをクリアしてください。CLI から直接送る場合は `DISCORD_SCHEDULED_AT` に元の予定時刻を RFC3339 形式で指定します。
+再実行でも元の予定時刻に対応する日付・朝夕を使います。Dagu の再試行と旧 Airflow からの引き継ぎは [通知の再試行](../../operations/dagu-migration.md#通知の再試行)を参照してください。CLI から直接送る場合は `DISCORD_SCHEDULED_AT` に元の予定時刻を RFC3339 形式で指定します。
 
-送信内容と進捗は scheduler の永続 volume にある `/opt/airflow/backups/discord-delivery` に保存します。`DISCORD_DELIVERY_STATE_DIR` で変更する場合も永続 volume 内の専用ディレクトリを指定してください。Webhook の `wait=true` 応答でメッセージ ID を確認した通は再送しません。429 では Discord の指定時間を尊重して再試行します。通信タイムアウト、5xx、確認 ID がない応答、送信途中のプロセス停止では自動再送を止め、対象の通を結果不明として記録します。
+送信内容と進捗は Dagu の永続ボリュームにある `/var/lib/taskly/backups/discord-delivery` に保存します。`DISCORD_DELIVERY_STATE_DIR` で変更する場合も永続 volume 内の専用ディレクトリを指定してください。Webhook の `wait=true` 応答でメッセージ ID を確認した通は再送しません。429 では Discord の指定時間を尊重して再試行します。通信タイムアウト、5xx、確認 ID がない応答、送信途中のプロセス停止では自動再送を止め、対象の通を結果不明として記録します。
 
 ### 結果不明の照合
 
-1. Airflow の失敗ログから日付・朝夕・通番を確認し、運用担当者が Discord の配信先で同じ表示のメッセージを調べます。
+1. Dagu の失敗ログから日付・朝夕・通番を確認し、運用担当者が Discord の配信先で同じ表示のメッセージを調べます。
 2. メッセージが見つかったら、以下の1行目で実際のメッセージ ID を記録します。配信先を確認して未着と判断できた場合は、2行目でその通を再送可能にします。結果を確認できるまで状態ファイルを保持します。
 
    ```sh
-   docker compose exec -T airflow-scheduler /opt/airflow/bin/notifications-delivery-channels-discord resolve 2026-12-27-am 2 sent MESSAGE_ID
-   docker compose exec -T airflow-scheduler /opt/airflow/bin/notifications-delivery-channels-discord resolve 2026-12-27-am 2 retry
+   docker compose exec -T dagu notifications-delivery-channels-discord resolve 2026-12-27-am 2 sent MESSAGE_ID
+   docker compose exec -T dagu notifications-delivery-channels-discord resolve 2026-12-27-am 2 retry
    ```
 
-3. 元の `discord_delivery` をクリアし、未確認だった通と後続の通を確認します。SMTP と Web Push の成功済みタスクのクリアは不要です。
+3. Dagu で元の実行の失敗した配信を再試行し、未確認だった通と後続の通を確認します。
 
 状態ファイルには未確認分の課題タイトル等が一時的に残ります。確認後は Discord メッセージ ID だけを保持します。永続 volume を失った期間の再実行は、対象の朝夕を配信先と照合して判断してください。
 
 ## 実装
 
-- DAG: `infra/airflow/dags/notifications.py`
+- 本番のワークフロー: `infra/dagu/dags/notifications.yaml`
 - キュー投入: `batches/notifications/que-manager/main.go`
 - メール: `batches/notifications/delivery-channels/email/`
 - Web Push: `batches/notifications/delivery-channels/web-push/main.go`
