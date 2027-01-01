@@ -40,11 +40,10 @@ Secrets を設定します。environment のデプロイ許可は `main` ブラ�
 - `PROD_SSH_PORT`: 省略時は `22`
 - `PROD_WORKDIR`: サーバー上の絶対パス
 - `PROD_ENV`: 本番 `.env` の内容。空値では本番ホストへの接続前にデプロイを中止する
-- `PROD_ENV` 内の `AIRFLOW_META_DATABASE`, `AIRFLOW_META_USER`, `AIRFLOW_META_PASSWORD`: Airflow メタDB専用の接続設定。既存DBからの移行手順は [`operations/airflow-db-separation.md`](operations/airflow-db-separation.md) を参照
 - `TASK_IMAGES_R2_ENDPOINT`, `TASK_IMAGES_R2_BUCKET`, `TASK_IMAGES_R2_ACCESS_KEY_ID`, `TASK_IMAGES_R2_SECRET_ACCESS_KEY`: 課題画像用の非公開R2バケット設定。`production` environment に4項目をまとめて保存し、デプロイ時に `PROD_ENV` に組み込む。直接 `PROD_ENV` に `R2_*` を含める方法も利用できる。未設定・空値ではデプロイを中止する。公開MCPクライアント配信用のリポジトリ Secrets とは独立して設定する。詳細は [`features/task-images.md`](features/task-images.md) を参照
 - `NNCT_GUIDANCE_EVENT_ID`, `NNCT_GUIDANCE_TASK_BINDINGS`: 企業ガイダンス連携を有効にする場合、`production` environment に2項目をまとめて保存する。後者は論理キーと登録済みTaskly課題IDのJSONオブジェクト。デプロイ時に既存の完全な `PROD_ENV` を保持して同名の2設定だけを置き換えるため、`PROD_ENV` 自体の再作成は不要。両方未設定なら既存設定を保持し、片方だけの設定や不正なキー・IDではデプロイを停止する。実際の課題IDや配布資料の内容はGitに含めない。
 - `PROD_COMPOSE_PROFILES`: 追加で有効にする Compose profile。通常は空
-- `PROD_PUBLIC_API_HEALTH_URL`, `PROD_PUBLIC_MCP_HEALTH_URL`, `PROD_PUBLIC_AIRFLOW_HEALTH_URL`: 公開 Nginx 経路も検証する場合の完全な health URL。API と MCP は `/readyz` を指定します。既存の `/healthz` 設定は検証スクリプトが `/readyz` に置き換えます。設定された経路だけ追加検証します。
+- `PROD_PUBLIC_API_HEALTH_URL`, `PROD_PUBLIC_MCP_HEALTH_URL`: 公開 Nginx 経路も検証する場合の完全な health URL。API と MCP は `/readyz` を指定します。既存の `/healthz` 設定は検証スクリプトが `/readyz` に置き換えます。設定された経路だけ追加検証します。
 
 企業ガイダンスの MCP 委任に使う Actions 変数は [Guidance MCP の設定](operations/no-ddl-code-release.md#任意の企業ガイダンス-mcp-設定) を参照してください。
 
@@ -67,21 +66,21 @@ Web は Cloudflare Workers Assets で別途配信し、この Compose ワーク�
 
 ### デプロイの流れ
 
-1. 変更パスから `api`, `email-compose`, `mcp`, `airflow` のビルド対象を選択する。
+1. 変更パスから `api`, `email-compose`, `mcp`, `dagu`, `airflow` のビルド対象を選択する。
 2. 対象イメージを `linux/amd64` でビルドし、commit SHA タグで GHCR に push する。
-3. 変更のないサービスの既存 `latest` イメージにも同じリリース SHA タグを付け、4サービスのリリースタグを揃える。Airflow の稼働コンテナは更新条件に該当しない限り旧 SHA のまま維持する。
+3. 変更のないサービスの既存 `latest` イメージにも同じリリース SHA タグを付け、5種類のイメージのリリースタグを揃える。Dagu は更新条件に該当しない限り稼働中のコンテナを維持する。
 4. `PROD_ENV` と SSH 接続を確認する。書き込み前に、本番のコミット済み基準と稼働中の DB を照合し、対象コミットの `apps/server/schema.sql` と `atlas.hcl` が基準と同一であることを証明する。
 5. デプロイ状態を `in_progress` にしてリポジトリを rsync する。設定を一時ファイルへ転送し、Compose の設定検証後に権限 `600` で両方の `.env` を置き換える。検証に失敗した場合は元の設定に戻す。
 6. 本番ホストの空き容量と Datadog のソケットを確認し、`TASKLY_IMAGE_TAG=<commit SHA>` のイメージを pull する。Redis ACL の entrypoint を変更した場合は Redis を再作成する。
-7. アプリと監視サービスを `docker compose up --no-deps` で更新し、MySQL は稼働を継続する。Airflow 3サービスはイメージまたは Compose 設定が変わった場合か、サービスが欠けている場合に更新する。
-8. API・MCP・Airflow の応答と安定稼働、`account_erasure` DAG の有効化、Datadog APM への接続、Airflow 内のバッチ実行ファイルを検証し、監視・清掃用の crontab を更新する。
+7. API・メール生成・MCP を `docker compose up --no-deps` で更新し、MySQL は稼働を継続する。Dagu はイメージまたは対象の Compose 設定が変わった場合か、コンテナが欠けている場合に更新する。
+8. API・MCP・Dagu の応答、Dagu のジョブ有効化、Datadog APM への接続を検証し、監視・清掃用の crontab を更新する。
 9. 稼働 SHA と DB スキーマを確認してデプロイ状態を `committed` に更新する。その後、対象 SHA と変更前の DB スキーマの digest を再検証する。
 
-同時に複数の push があっても実行中のデプロイはキャンセルせず、後続を待機させます。デプロイ失敗時は別の SSH セッションで Airflow 3サービスの状態を確認し、停止・不健康・確認不能なら Actions にエラーを表示します。
+同時に複数の push があっても実行中のデプロイはキャンセルせず、後続を待機させます。デプロイ失敗時は別の SSH セッションで稼働状態を確認し、Dagu を含む必要なサービスが停止・不健康、または状態を確認できない場合は Actions にエラーを表示します。
 
 詳細は [コードのみの本番リリース](operations/no-ddl-code-release.md) を参照してください。
 
-Airflow メタDBの初期化・スキーマ更新・旧アプリDBからの分離が必要な場合は、バックアップと DAG の実行状況を確認してから [`operations/airflow-db-separation.md`](operations/airflow-db-separation.md) の明示的な移行手順を実行してください。ベースの Compose は起動時に `db migrate` を実行しません。ただし本番 override の
+旧 Airflow を使う開発・移行環境で、Airflow メタDBの初期化・スキーマ更新・旧アプリDBからの分離が必要な場合は、バックアップと DAG の実行状況を確認してから [`operations/airflow-db-separation.md`](operations/airflow-db-separation.md) の明示的な移行手順を実行してください。ベースの Compose は起動時に `db migrate` を実行しません。ただし本番 override の
 `airflow-scheduler.command` は exporter の起動前に `airflow db migrate` を実行します。
 これは既存メタDBのスキーマ更新であり、新DB・ユーザーの作成や旧アプリDBからのテーブル移動は行いません。
 初期化・分離には明示的な移行手順が必要です。
@@ -97,7 +96,7 @@ mountします。通常のローカルCompose起動ではこのoverrideを使い
 
 ### 小容量ホストのメモリ管理
 
-Airflow 3 の実行方式は `LocalExecutor`、既定の実行枠は1です。
+旧 Airflow 構成では、Airflow 3 の実行方式は `LocalExecutor`、既定の実行枠は1です。
 実行枠を増やすと待機中にも Python ワーカーが常駐し、メモリ使用量が増えます。
 全 DAG・通知チャネル・コールバック・UI は維持し、重なったタスクは順番に実行します。
 ホスト増強後に並列数を上げる場合は `PROD_ENV` に `TASKLY_AIRFLOW_PARALLELISM` を設定します。
@@ -114,7 +113,7 @@ DBセッションを UTC に固定し、MySQL の `TIMESTAMP` の時差変換で
 SQL digest 集計1000件、ログバッファ16MiBに設定します。Performance Schema、
 InnoDBデータキャッシュ、接続上限、SQL mode、トランザクションの永続化設定は維持します。
 補助キャッシュを小さくするため、テーブルオープン回数・ログ待ち・SQL遅延を反映後に確認します。
-Prometheus / Grafana / Alertmanager / Blackbox は既存のコンテナ上限より小さい
+旧監視構成の Prometheus / Grafana / Alertmanager / Blackbox は既存のコンテナ上限より小さい
 `GOMEMLIMIT` を設定し、上限到達前の GC を促します。これは Go ランタイムの
 ソフト目標であり、プロセス全体の使用量を保証する上限ではありません。
 
@@ -174,7 +173,7 @@ Teams連携の `status_callback` を使用する場合は、デプロイ前に `
 `infra/ops/install-user-cron.sh` が次をユーザー crontab に登録します。
 
 - 5分ごとのディスク状態確認
-- 毎分の Prometheus・Alertmanager・scrape 対象確認（[監視手順](operations/metrics-monitoring.md)）
+- 毎分の API・MCP・Dagu・Datadog Agent の状態確認（[監視手順](operations/metrics-monitoring.md)）
 - 毎日 03:25 の清掃
 
 通知先は `DISK_ALERT_WEBHOOK_URL`、未設定時は `DISCORD_WEBHOOK_URL` です。
@@ -185,7 +184,7 @@ Teams連携の `status_callback` を使用する場合は、デプロイ前に `
 ## 運用上の注意
 
 - 本番 `.env` の秘密値をリポジトリへ commit しないでください。
-- Compose は API、metrics、Airflow、MCP を `127.0.0.1` のみに公開します。
+- Compose は API、metrics、Dagu、MCP を `127.0.0.1` のみに公開します。
   MySQL、Redis、email-compose は Docker 内部ネットワークだけで通信します。
   公開ポート一覧と確認方法は `operations/network-ports.md` を参照してください。
 - `infra/docker-compose.yml` 内に Traefik や TLS 終端サービスはありません。
