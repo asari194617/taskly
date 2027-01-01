@@ -32,7 +32,7 @@ require (
 	google.golang.org/genai v1.85.0
 	google.golang.org/grpc v1.86.0
 	gopkg.in/DataDog/dd-trace-go.v1 v1.74.8
-	gorm.io/driver/mysql v1.6.0
+	gorm.io/driver/mysql v1.6.1
 	gorm.io/driver/sqlite v1.6.0
 	gorm.io/gorm v1.31.2
 )
