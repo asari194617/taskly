@@ -101,6 +101,7 @@ func postDiscord(ctx context.Context, title, description string, fields []discor
 	color := 0x3498db
 	switch {
 	case strings.Contains(strings.ToLower(title), "failed"):
+		color = discordColor("DISCORD_EMBED_COLOR_FAILURE", 0xe74c3c)
 	case strings.HasSuffix(title, "succeeded"), strings.HasSuffix(title, "Incremented"):
 		color = discordColor("DISCORD_EMBED_COLOR_SUCCESS", 3066993)
 	case strings.HasSuffix(title, "Skipped"):

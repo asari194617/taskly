@@ -44,6 +44,7 @@ func TestReportPartialFailureToDiscordAndDogStatsD(t *testing.T) {
 	t.Setenv("DD_ENV", "qa")
 	t.Setenv("DISCORD_WEBHOOK_URL", discord.URL)
 	t.Setenv("DISCORD_WEBHOOK_TOKEN", "")
+	t.Setenv("DISCORD_EMBED_COLOR_FAILURE", "")
 	t.Setenv("DAG_RUN_ID", "qa-run")
 	t.Setenv("DAG_FAILED_STEPS", "notify_day_shift")
 	if err := run(t.Context(), []string{"report", "day_shift_notify_0830", "success"}); err != nil {
@@ -63,7 +64,7 @@ func TestReportPartialFailureToDiscordAndDogStatsD(t *testing.T) {
 	default:
 		t.Fatal("Discord report was not delivered")
 	}
-	if received.Title != "Dagu workflow failed" || len(received.Fields) != 2 || received.Fields[1].Value != "qa-run" {
+	if received.Title != "Dagu workflow failed" || received.Color != 0xe74c3c || len(received.Fields) != 2 || received.Fields[1].Value != "qa-run" {
 		t.Errorf("unexpected Discord embed: %+v", received)
 	}
 }

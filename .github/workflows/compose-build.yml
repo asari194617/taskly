@@ -120,6 +120,8 @@ jobs:
             test -x /opt/airflow/bin/notifications-que-manager
             test -x /opt/airflow/bin/backup-mysql
             test -x /opt/airflow/bin/moderation
+            test -r /workspace/apps/email-compose/src/proto/email.proto
+            test -s /workspace/apps/email-compose/src/proto/email.proto
             mysqldump --version | grep -q "MySQL Community Server"
           '
       - name: Test Airflow Python DAGs

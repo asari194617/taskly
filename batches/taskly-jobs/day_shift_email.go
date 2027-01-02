@@ -19,14 +19,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/asari194617/taskly/batches/notifications/delivery-channels/common/emailcompose"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/credentials/insecure"
 	"google.golang.org/grpc/status"
-	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/reflect/protodesc"
 	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/types/descriptorpb"
 	"google.golang.org/protobuf/types/dynamicpb"
 )
 
@@ -64,28 +62,23 @@ func deliverDayShiftEmail(ctx context.Context, db *sql.DB, date string, recipien
 }
 
 func composeDayShift(ctx context.Context, conn grpc.ClientConnInterface, locale string, members, events []string) (composedEmail, error) {
-	// Match the canonical emailcompose contract in apps/email-compose/src/proto/email.proto.
-	const method = "/emailcompose.EmailComposer/ComposeDayShift"
-	desc, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
-		Name: proto.String("day_shift_email.proto"), Syntax: proto.String("proto3"), Package: proto.String("emailcompose"),
-		MessageType: []*descriptorpb.DescriptorProto{
-			emailDescriptor("ComposeDayShiftRequest", []string{"locale", "app_name", "members", "events"}, 2),
-			emailDescriptor("ComposeResponse", []string{"subject", "html", "text"}, 3),
-		},
-	}, nil)
+	rpc, err := emailcompose.Method("ComposeDayShift")
 	if err != nil {
 		return composedEmail{}, err
 	}
-	in := dynamicpb.NewMessage(desc.Messages().ByName("ComposeDayShiftRequest"))
-	out := dynamicpb.NewMessage(desc.Messages().ByName("ComposeResponse"))
+	method := "/" + rpc.GetService().GetFullyQualifiedName() + "/" + rpc.GetName()
+	in := dynamicpb.NewMessage(rpc.GetInputType().UnwrapMessage())
+	out := dynamicpb.NewMessage(rpc.GetOutputType().UnwrapMessage())
 	fields := in.Descriptor().Fields()
-	in.Set(fields.ByNumber(1), protoreflect.ValueOfString(locale))
-	in.Set(fields.ByNumber(2), protoreflect.ValueOfString(env("APP_NAME", "Taskly")))
+	in.Set(fields.ByName("locale"), protoreflect.ValueOfString(locale))
+	in.Set(fields.ByName("app_name"), protoreflect.ValueOfString(env("APP_NAME", "Taskly")))
+	memberList := in.Mutable(fields.ByName("members")).List()
 	for _, name := range members {
-		in.Mutable(fields.ByNumber(3)).List().Append(protoreflect.ValueOfString(name))
+		memberList.Append(protoreflect.ValueOfString(name))
 	}
+	eventList := in.Mutable(fields.ByName("events")).List()
 	for _, event := range events {
-		in.Mutable(fields.ByNumber(4)).List().Append(protoreflect.ValueOfString(event))
+		eventList.Append(protoreflect.ValueOfString(event))
 	}
 
 	attempts := min(envInt("EMAIL_COMPOSE_GRPC_MAX_ATTEMPTS", 3), 10)
@@ -114,29 +107,14 @@ func composeDayShift(ctx context.Context, conn grpc.ClientConnInterface, locale 
 	}
 	response := out.Descriptor().Fields()
 	message := composedEmail{
-		subject: out.Get(response.ByNumber(1)).String(),
-		html:    out.Get(response.ByNumber(2)).String(),
-		text:    out.Get(response.ByNumber(3)).String(),
+		subject: out.Get(response.ByName("subject")).String(),
+		html:    out.Get(response.ByName("html")).String(),
+		text:    out.Get(response.ByName("text")).String(),
 	}
 	if strings.TrimSpace(message.subject) == "" || strings.ContainsAny(message.subject, "\r\n") {
 		return composedEmail{}, errors.New("email-compose returned an invalid subject")
 	}
 	return message, nil
-}
-
-func emailDescriptor(name string, fields []string, scalarCount int) *descriptorpb.DescriptorProto {
-	desc := &descriptorpb.DescriptorProto{Name: proto.String(name)}
-	for index, name := range fields {
-		label := descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL
-		if index >= scalarCount {
-			label = descriptorpb.FieldDescriptorProto_LABEL_REPEATED
-		}
-		desc.Field = append(desc.Field, &descriptorpb.FieldDescriptorProto{
-			Name: proto.String(name), Number: proto.Int32(int32(index + 1)),
-			Type: descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(), Label: label.Enum(),
-		})
-	}
-	return desc
 }
 
 func deliverDayShiftRecipient(ctx context.Context, db *sql.DB, date string, recipient dayShiftMember, message composedEmail) error {
