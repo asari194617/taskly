@@ -1,3 +1,4 @@
+import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import net from "node:net";
 import process from "node:process";
@@ -132,6 +133,7 @@ try {
             title: "未完了の課題",
             body: "従来どおり表示する",
           },
+          { when_label: "明日", subject: "国語", title: "作文" },
         ],
       },
     ],
@@ -142,6 +144,7 @@ try {
         items: [
           { when_label: "Today", subject: "Math", title: "Exercises", completed: true },
           { when_label: "Today", subject: "English", title: "Reading" },
+          { when_label: "", subject: "History", title: "Essay" },
         ],
       },
     ],
@@ -187,6 +190,12 @@ try {
       throw new Error(`${method} did not render ${expectedText}`);
     }
     if (method === "composeTaskDigest") {
+      const headings = [...response.html.matchAll(/<h2\b[^>]*>([^<]*)<\/h2>/gi)];
+      assert.deepEqual(
+        headings.map(([, label]) => label.trim()),
+        request.locale === "ja" ? ["今日", "明日"] : ["Today"],
+        "Expected one heading per non-empty deadline group",
+      );
       const prefix = request.locale === "ja" ? "【完了済み】" : "[Completed] ";
       for (const format of ["html", "text"]) {
         for (const item of request.items) {

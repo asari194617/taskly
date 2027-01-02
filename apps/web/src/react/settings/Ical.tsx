@@ -209,8 +209,13 @@ export default function SettingsIcal() {
                   <Input value={desc} onChange={(e) => setDesc(e.target.value)} placeholder={copy.exampleDescription} />
                 </label>
                 <div className="grid gap-1.5">
-                  <span>{dict.settingsDetail.expiryOptional}</span>
-                  <DateTimePicker value={expires} onChange={setExpires} placeholder={dict.settingsDetail.selectDateTime} />
+                  <DateTimePicker
+                    label={dict.settingsDetail.expiryOptional}
+                    labelClassName="block"
+                    value={expires}
+                    onChange={setExpires}
+                    placeholder={dict.settingsDetail.selectDateTime}
+                  />
                 </div>
               </div>
               <div className="sm:flex sm:justify-end">
@@ -301,6 +306,8 @@ export default function SettingsIcal() {
                           </DialogDescription>
                         </DialogHeader>
                         <DateTimePicker
+                          label={dict.settingsDetail.expiryOptional}
+                          labelClassName="sr-only"
                           value={editExpires}
                           onChange={setEditExpires}
                           placeholder={dict.settingsDetail.selectDateTime}

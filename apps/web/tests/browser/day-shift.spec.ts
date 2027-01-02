@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contrastRatio } from "./text-contrast";
 
 async function setup(page: Page, count = 12) {
   const state = {
@@ -20,6 +21,7 @@ async function setup(page: Page, count = 12) {
     mutations: [] as string[],
     failGroup: false,
     failCycle: false,
+    failSearch: false,
   };
   const users = Array.from({ length: Math.max(15, count) }, (_, i) => ({
     id: i + 1,
@@ -72,6 +74,8 @@ async function setup(page: Page, count = 12) {
       return respond({
         adminUsersByIds: users.filter((u) => v.ids.includes(u.id)),
       });
+    if (q.includes("adminUsers(") && state.failSearch)
+      return route.fulfill({ status: 503, json: { errors: [{ message: "検索エラー" }] } });
     if (q.includes("adminUsers("))
       return respond({
         adminUsers: users.filter((u) => !v.q || u.display_name.includes(v.q)),
@@ -146,6 +150,63 @@ async function setup(page: Page, count = 12) {
   ).toBeEnabled();
   return state;
 }
+
+test("メンバー検索のラベルと結果の通知は入力中も確認できる", async ({ page }) => {
+  const state = await setup(page, 6);
+  const open = page.getByRole("button", { name: "グループを追加", exact: true });
+  await open.press("Enter");
+  const dialog = page.getByRole("dialog");
+  const name = "名前・メールアドレスでメンバーを検索";
+  const search = dialog.getByRole("textbox", { name, exact: true });
+  const status = dialog.getByRole("status");
+  await expect(search).toBeFocused();
+  await expect(status).toHaveText("候補：15人");
+  await search.fill("zzzz");
+  await expect(dialog.getByText(name, { exact: true })).toBeVisible();
+  await expect(status).toHaveText("一致するメンバーがいません");
+  await expect(search).toBeFocused();
+  await search.fill("メンバー15");
+  await expect(status).toHaveText("候補：1人");
+  state.failSearch = true;
+  await search.fill("メンバー14");
+  await expect(dialog.getByRole("alert")).toContainText("検索に失敗しました");
+  await expect(status).toBeEmpty();
+  await page.keyboard.press("Escape");
+  await expect(open).toBeFocused();
+});
+
+test("編集と確認のダイアログを閉じると担当グループの操作順に戻る", async ({ page }) => {
+  await setup(page, 6);
+  const edit = page.getByRole("button", { name: "1番のグループを編集" });
+  const remove = page.getByRole("button", { name: "1番のグループを削除" });
+  await edit.press("Enter");
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(edit).toBeFocused();
+  await page.keyboard.press("Tab");
+  await expect(remove).toBeFocused();
+  await page.keyboard.press("Enter");
+  await page.getByRole("button", { name: "キャンセル" }).press("Enter");
+  await expect(remove).toBeFocused();
+  await remove.press("Enter");
+  await page.getByRole("button", { name: "実行する" }).press("Enter");
+  await expect(page.getByRole("status").filter({ hasText: "設定を更新しました" })).toBeFocused();
+});
+
+test("期間名とCSVの入力例は両テーマで十分なコントラストがある", async ({ page }) => {
+  await setup(page, 6);
+  for (const name of ["期間を作成", "CSVでまとめて追加"]) {
+    const open = page.getByRole("button", { name, exact: true });
+    await open.press("Enter");
+    const input = page.getByRole("dialog").locator("[placeholder]");
+    for (const colorScheme of ["light", "dark"] as const) {
+      await page.emulateMedia({ colorScheme });
+      expect(await contrastRatio(input, "placeholder")).toBeGreaterThanOrEqual(4.5);
+    }
+    await page.keyboard.press("Escape");
+    await expect(open).toBeFocused();
+  }
+});
 
 test("自動選択した期間で追加・編集・並べ替え・削除ができ、全グループで担当順を表示する", async ({
   page,

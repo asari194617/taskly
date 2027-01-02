@@ -84,12 +84,10 @@ function SubjectPeriodFields({ starts, setStarts, expires, setExpires }: {
   return (
     <>
       <div role="group" aria-label="有効期間の開始日時">
-        <div className="text-sm mb-1">開始日時（任意）</div>
-        <DateTimePicker value={starts} onChange={setStarts} placeholder="開始日時を選択" />
+        <DateTimePicker label="開始日時（任意）" value={starts} onChange={setStarts} placeholder="開始日時を選択" />
       </div>
       <div role="group" aria-label="有効期限">
-        <div className="text-sm mb-1">有効期限（任意）</div>
-        <DateTimePicker value={expires} onChange={setExpires} placeholder="終了日時を選択" />
+        <DateTimePicker label="有効期限（任意）" value={expires} onChange={setExpires} placeholder="終了日時を選択" />
       </div>
     </>
   );

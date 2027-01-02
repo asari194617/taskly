@@ -214,8 +214,8 @@ function TimetableGrid({ slots, periodsFrom, courses, selectedCodes, onOpen, mon
                 disabled={loading}
                 aria-pressed={day === activeDay}
                 aria-current={date && date === today ? "date" : undefined}
-                className={cn("relative flex min-h-12 flex-col items-center justify-center px-1 text-xs font-medium text-muted-foreground", !loading
-                  && "hover:bg-muted focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:bg-primary/10 aria-pressed:text-primary")}
+                className={cn("relative flex min-h-12 flex-col items-center justify-center border-b-3 border-b-transparent px-1 text-xs font-medium text-muted-foreground", !loading
+                  && "hover:bg-muted focus-visible:z-10 focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring aria-pressed:border-b-current aria-pressed:bg-primary/10 aria-pressed:text-primary")}
                 onClick={() => setActiveDay(day)}
               >
                 <span className={cn(loading && "invisible")}>{copy.weekdays[day - 1]}</span>

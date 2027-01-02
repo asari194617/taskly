@@ -30,13 +30,19 @@ markdown.core.ruler.push("heading-ids", (state) => {
     if (token.type !== "heading_open") continue;
     const heading = state.tokens[index + 1];
     const text = heading.children.map((child) => child.content).join("");
+    if (token.tag === "h1") state.env.title ??= text;
     token.attrSet("id", slugger.slug(text));
   }
 });
 const archive = new URL("../src/pages/legal/", import.meta.url);
+// Keep the archived Markdown intact. The English notice shares a paragraph with Japanese text.
+const englishArchiveLine = /^(?:(?:Version|Effective date|Source|Archived from Notion): .+|An official version is provided in Japanese\. English is not available right now\.)$/gm;
 for (const file of await readdir(archive)) {
   if (!file.endsWith(".md")) continue;
-  const body = markdown.render(await readFile(new URL(file, archive), "utf8"));
+  const metadata = {};
+  const source = await readFile(new URL(file, archive), "utf8");
+  const body = markdown.render(source.replace(englishArchiveLine, '<span lang="en">$&</span>'), metadata);
+  if (!metadata.title) throw new Error(`Missing document heading in ${file}`);
   const dir = resolve(outDir, "legal", file.slice(0, -3));
   await mkdir(dir, { recursive: true });
   await writeFile(
@@ -46,11 +52,11 @@ for (const file of await readdir(archive)) {
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Taskly policy archive</title>
+    <title>${markdown.utils.escapeHtml(metadata.title)} | Taskly ポリシーアーカイブ</title>
     <style>
       body { font-family: system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; line-height: 1.8; }
       h1, h2 { line-height: 1.35; }
-      a { color: #1558a6; }
+      a { color: #1558a6; overflow-wrap: anywhere; }
     </style>
   </head>
   <body><main>${body}</main></body>

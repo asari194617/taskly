@@ -81,14 +81,18 @@ export function Layout({
           }}
         >
           {/* コンテンツ */}
-          <Section className="w-full max-w-md">
+          <Section
+            className="w-full max-w-md"
+            style={{ wordBreak: "break-word", overflowWrap: "anywhere" }}
+          >
             <Section className="rounded-xl bg-white p-4 border border-neutral-200">
               <p className="m-0">
-                {locale === "en" ? (
-                  <><Link href="https://taskly.iy0306.com">Open Taskly</Link> for the latest information.</>
-                ) : (
-                  <><Link href="https://taskly.iy0306.com">Webサイト</Link>で、リアルタイムで分かりやすい情報を見てみましょう</>
-                )}
+                <Link className="text-brand underline" href="https://taskly.iy0306.com">
+                  {locale === "en" ? "Open Taskly" : "Webサイト"}
+                </Link>
+                {locale === "en"
+                  ? " for the latest information."
+                  : "で、リアルタイムで分かりやすい情報を見てみましょう"}
               </p>
             </Section>
             <Section className="rounded-xl bg-white p-4 border border-neutral-200 mt-4">

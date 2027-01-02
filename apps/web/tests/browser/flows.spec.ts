@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { basename } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, test, type Page } from "@playwright/test";
-import { textContrast } from "./text-contrast";
+import { contrastRatio, textContrast } from "./text-contrast";
 
 // Mocked API requests must stay visible to Playwright, including in WebKit.
 test.use({ serviceWorkers: "block" });
@@ -98,7 +98,11 @@ async function mockApi(page: Page, options: { admin?: boolean; failFirstSearch?:
       if (!authenticated) return respond({ errors: [{ message: "unauthorized" }] }, 401);
       return respond({ data: { me: { id: 1, email: "browser@example.test", display_name: "Browser Tester", is_agreed_policies: options.agreedPolicies ?? true, policy_notice_effective_at: options.policyNotice, is_admin: !!options.admin, is_manager: false } } });
     }
-    if (query.includes("adminUsersPaginated")) return respond({ data: { adminUsersPaginated: { items: users, total: users.length } } });
+    if (query.includes("adminUsersPaginated")) {
+      const { p = 1, ps = users.length } = variables;
+      const items = users.slice((p - 1) * ps, p * ps);
+      return respond({ data: { adminUsersPaginated: { items, total: users.length } } });
+    }
     if (query.includes("adminUserReports")) return respond({ data: { adminUserReports: [] } });
     if (query.includes("adminUserNotificationSettings")) {
       if (failNotificationLoad) return respond({ errors: [{ message: "load failed" }] }, 503);
@@ -273,6 +277,28 @@ test("ログイン後に課題を作成・編集・完了し、検索できる",
   await expect(page.getByRole("textbox", { name: "課題を検索" })).toHaveValue("存在しない課題abc");
 });
 
+test("課題の検索結果の件数と該当なしをフォーカスを動かさず通知する", async ({ page }) => {
+  const api = await mockApi(page, { authenticated: true });
+  api.tasks.push(
+    { id: 1, title: "数学の課題", subject_id: 1, deadline: "", is_completed: false },
+    { id: 2, title: "英語の課題", subject_id: 1, deadline: "", is_completed: false },
+  );
+  await page.goto("/home");
+  const input = page.getByRole("textbox", { name: "課題を検索" });
+  const status = page.getByRole("status").filter({ hasText: "表示中の課題" });
+  await expect(status).toHaveText("表示中の課題 2 件");
+  await input.fill("数学");
+  await expect(status).toHaveText("表示中の課題 1 件");
+  await expect(input).toBeFocused();
+  await page.setViewportSize({ width: 320, height: 640 });
+  await input.fill("zzz");
+  await expect(status).toHaveText("表示中の課題 0 件");
+  await expect(input).toBeFocused();
+  await changeBrowserLanguages(page, ["en"]);
+  await page.getByRole("textbox", { name: "Search tasks" }).fill("英語");
+  await expect(page.getByRole("status")).toHaveText("Tasks shown 1 item");
+});
+
 test("文字キーのみでは課題一覧のショートカットを実行しない", async ({ page }) => {
   await mockApi(page, { authenticated: true });
   await page.goto("/home");
@@ -284,7 +310,15 @@ test("文字キーのみでは課題一覧のショートカットを実行し�
   await page.keyboard.press("Control+/");
   await expect(page.getByText("ショートカット", { exact: true })).toBeVisible();
   await page.keyboard.press("Control+Enter");
-  await expect(page.getByRole("dialog", { name: "新規課題の作成" })).toBeVisible();
+  const dialog = page.getByRole("dialog", { name: "新規課題の作成" });
+  await expect(dialog).toBeVisible();
+  await dialog.locator('[data-slot="dialog-close"]').press("Enter");
+  await expect(page.getByRole("button", { name: "未完了", exact: true })).toBeFocused();
+  const create = page.getByRole("button", { name: "新規作成", exact: true }).first();
+  await create.press("Enter");
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(create).toBeFocused();
 });
 
 test("幅320pxでも長い課題名がカード内に収まり、アクションを開ける", async ({ page }) => {
@@ -317,6 +351,25 @@ test("空白の通報理由には対象欄を示すエラーを表示する", as
   await expect(reason).toBeFocused();
   await reason.fill("スパム");
   await expect(dialog.getByRole("alert")).toHaveCount(0);
+});
+
+test("通報を取りやめると対象課題のアクションにフォーカスが戻る", async ({ page }) => {
+  const api = await mockApi(page, { authenticated: true });
+  for (let id = 1; id <= 6; id++) {
+    api.tasks.push({ id, title: `課題${id}`, subject_id: 1, deadline: "", is_completed: false });
+  }
+  await page.goto("/home");
+  const actions = page.getByRole("button", { name: "アクション" }).nth(5);
+  const dialog = page.getByRole("dialog", { name: "通報する" });
+  for (const useEscape of [true, false]) {
+    await actions.press("Enter");
+    await page.getByRole("button", { name: "通報する" }).press("Enter");
+    await expect(dialog.getByLabel("通報理由")).toBeFocused();
+    if (useEscape) await page.keyboard.press("Escape");
+    else await dialog.locator('[data-slot="dialog-close"]').press("Enter");
+    await expect(dialog).toBeHidden();
+    await expect(actions).toBeFocused();
+  }
 });
 
 test("高さが低いPC画面でも期限パネル内をスクロールして適用できる", async ({ page }) => {
@@ -732,6 +785,74 @@ test("公開ページの主要な操作は通常・フォーカス・ホバー�
   }
 });
 
+test("端末案内とエラー画面では各移動先に一度ずつフォーカスが止まる", async ({ page }) => {
+  await mockApi(page);
+  for (const path of ["/403", "/404", "/platform/android", "/platform/iphone-ipad-mac", "/platform/windows"]) {
+    await page.goto(path);
+    const main = page.getByRole("main");
+    const links = main.getByRole("link");
+    await expect(links).toHaveCount(path.startsWith("/platform/") ? 2 : 1);
+    await expect(main.getByRole("button")).toHaveCount(0);
+    await page.getByRole("button", { name: "アカウントメニュー" }).focus();
+    for (const link of await links.all()) {
+      await page.keyboard.press("Tab");
+      await expect(link).toBeFocused();
+    }
+    await expect(links.first()).toHaveAttribute("href", "/");
+  }
+});
+
+test("固定版で文書名と英語の案内を識別でき、幅320pxで出典URLを読める", async ({ page }) => {
+  const dir = new URL("../../dist/legal/", import.meta.url);
+  test.skip(!process.env.CI && !existsSync(dir), "Run npm run build to produce the deployed HTML.");
+  await page.setViewportSize({ width: 320, height: 760 });
+  for (const name of ["privacy", "security", "terms"]) {
+    const html = await readFile(new URL(`${name}-2026-09-22.1/index.html`, dir), "utf8");
+    await page.setContent(html);
+    const title = await page.getByRole("heading", { level: 1 }).first().innerText();
+    expect(await page.title()).toContain(title);
+    await expect(page.locator("html")).toHaveAttribute("lang", "ja");
+    const notice = page.getByText("An official version is provided in Japanese. English is not available right now.", { exact: true });
+    await expect(notice).toHaveAttribute("lang", "en");
+    await expect(page.locator("main p:lang(ja)").filter({ has: notice })).toHaveCount(1);
+    await expect(page.locator("main a:lang(en)").first()).toHaveAttribute("href", /^https:\/\/app\.notion\.com\//);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  }
+});
+
+for (const colorScheme of ["light", "dark"] as const) {
+  test(`アカウントメニューのフォーカス枠とログアウトの文字を識別できる（${colorScheme}）`, async ({ page }) => {
+    await mockApi(page, { authenticated: true });
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/settings");
+    await page.getByRole("button", { name: /アカウントメニュー: Browser Tester/ }).press("Enter");
+    const logout = page.getByRole("menuitem", { name: "ログアウト" });
+    await expect(logout).toBeVisible();
+    expect(await textContrast(logout)).toBeGreaterThanOrEqual(4.5);
+    for (const item of [page.getByRole("menuitem").first(), logout]) {
+      if (item === logout) await page.keyboard.press("End");
+      await expect(item).toBeFocused();
+      await expect(item).toHaveCSS("outline-style", "solid");
+      expect(await contrastRatio(item, "outline")).toBeGreaterThanOrEqual(3);
+      expect(await textContrast(item)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+
+  test(`ガイドの外部連携の説明はホバー時も読み取れる（${colorScheme}）`, async ({ page }) => {
+    await mockApi(page);
+    await page.emulateMedia({ colorScheme });
+    await page.goto("/guide");
+    for (const name of ["カレンダー連携", "MCP サーバー"]) {
+      const card = page.getByRole("link", { name });
+      const description = card.locator("p");
+      expect(await textContrast(description)).toBeGreaterThanOrEqual(4.5);
+      await card.hover();
+      await card.evaluate((node) => Promise.all(node.getAnimations().map((animation) => animation.finished)));
+      expect(await textContrast(description)).toBeGreaterThanOrEqual(4.5);
+    }
+  });
+}
+
 test("告知の折り返しにかかわらずヘッダーロゴへのキーボードフォーカスが見える", async ({ page }) => {
   await mockApi(page, { authenticated: true, policyNotice: "2099-05-01" });
   for (const width of [320, 1280]) {
@@ -909,6 +1030,47 @@ test("未ログイン時のヘッダーロゴは公開トップを指す", async
   await expect(logo).toHaveAttribute("href", "/");
 });
 
+async function minimumAdjacentContrast(page: Page, layers: string[]) {
+  return page.evaluate((colors) => {
+    const ctx = document.createElement("canvas").getContext("2d")!;
+    function luminance(color: string) {
+      ctx.fillStyle = color;
+      ctx.fillRect(0, 0, 1, 1);
+      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (byte) => {
+        const channel = byte / 255;
+        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+      });
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    }
+    const levels = colors.map(luminance);
+    return Math.min(...levels.slice(1).map((level, index) => {
+      const previous = levels[index];
+      return (Math.max(previous, level) + 0.05) / (Math.min(previous, level) + 0.05);
+    }));
+  }, layers);
+}
+
+test("オフのスイッチは明暗両テーマで背景、帯、つまみを判別できる", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  await page.goto("/home");
+  await page.getByRole("button", { name: "新規作成" }).first().click();
+  const toggle = page.getByRole("switch", { name: "提出必須" });
+  await expect(toggle).not.toBeChecked();
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    await expect.poll(async () => {
+      const colors = await toggle.evaluate((el) => [
+        getComputedStyle(el.closest('[role="dialog"]')!).backgroundColor,
+        getComputedStyle(el).backgroundColor,
+        getComputedStyle(el.firstElementChild!).backgroundColor,
+      ]);
+      return minimumAdjacentContrast(page, colors);
+    }).toBeGreaterThanOrEqual(3);
+  }
+  await toggle.press("Space");
+  await expect(toggle).toBeChecked();
+});
+
 test("課題ごとの完了チェックボックスをキーボードで操作でき、他のボタンは状態を変えない", async ({ page }) => {
   const api = await mockApi(page, { authenticated: true });
   api.tasks.push(
@@ -922,22 +1084,11 @@ test("課題ごとの完了チェックボックスをキーボードで操作�
   const english = page.getByRole("checkbox", { name: "英語の課題: 完了" });
   await expect(math).not.toBeChecked();
   await expect(english).toBeChecked();
-  const borderContrast = await math.evaluate((box) => {
-    const ctx = document.createElement("canvas").getContext("2d")!;
-    function luminance(color: string) {
-      ctx.fillStyle = color;
-      ctx.fillRect(0, 0, 1, 1);
-      const [r, g, b] = Array.from(ctx.getImageData(0, 0, 1, 1).data, (byte) => {
-        const channel = byte / 255;
-        return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
-      });
-      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-    }
-    const card = luminance(getComputedStyle(box.closest("li")!).backgroundColor);
-    const border = luminance(getComputedStyle(box).borderColor);
-    return (Math.max(card, border) + 0.05) / (Math.min(card, border) + 0.05);
-  });
-  expect(borderContrast).toBeGreaterThanOrEqual(3);
+  const colors = await math.evaluate((box) => [
+    getComputedStyle(box.closest("li")!).backgroundColor,
+    getComputedStyle(box).borderColor,
+  ]);
+  expect(await minimumAdjacentContrast(page, colors)).toBeGreaterThanOrEqual(3);
   await math.focus();
   await page.keyboard.press("Shift+Tab");
   await page.keyboard.press("Tab");
@@ -946,7 +1097,11 @@ test("課題ごとの完了チェックボックスをキーボードで操作�
   expect(await math.evaluate((element) => getComputedStyle(element).boxShadow)).not.toBe("none");
   await page.keyboard.press("Space");
   await expect(math).toBeChecked();
+  const mathCard = page.getByRole("listitem").filter({ has: math });
+  await expect(mathCard).toHaveCSS("border-style", "dashed");
+  await expect(mathCard).toHaveCSS("opacity", "1");
   await expect.poll(() => api.tasks[0].is_completed, { timeout: 6_000 }).toBe(true);
+  await expect(mathCard).toHaveCSS("border-style", "solid");
 
   await english.focus();
   await expect(english).toBeFocused();
@@ -971,6 +1126,24 @@ test("API 失敗を表示し、再読み込みで復帰する", async ({ page })
   await expect(page.getByRole("button", { name: "新規作成" }).first()).toBeVisible();
 });
 
+test("危険操作のボタンは通常・フォーカス・ホバー時に十分なコントラストがある", async ({ page }) => {
+  await mockApi(page, { authenticated: true, admin: true });
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const [path, name] of [["/settings/basic", "退会手続きへ"], ["/admin/subject", "削除"]]) {
+      await page.goto(path);
+      const action = page.getByRole("button", { name, exact: true });
+      await expect(action).toBeEnabled();
+      expect(await textContrast(action), `${colorScheme} ${name}`).toBeGreaterThanOrEqual(4.5);
+      await action.focus();
+      expect(await textContrast(action), `${colorScheme} ${name} focus`).toBeGreaterThanOrEqual(4.5);
+      await action.hover();
+      expect(await textContrast(action), `${colorScheme} ${name} hover`).toBeGreaterThanOrEqual(4.5);
+      await page.mouse.move(0, 0);
+    }
+  }
+});
+
 test("管理者が教科を作成できる", async ({ page }) => {
   const api = await mockApi(page, { admin: true });
   await login(page);
@@ -981,7 +1154,12 @@ test("管理者が教科を作成できる", async ({ page }) => {
   const dialog = page.getByRole("dialog");
   await dialog.getByRole("textbox", { name: "名前(日本語)" }).fill("理科");
   await dialog.getByRole("textbox", { name: "名前(英語・任意)" }).fill("Science");
-  await expect(dialog.getByRole("button", { name: "開始日時を選択" })).toBeVisible();
+  await dialog.getByRole("button", { name: "開始日時（任意） 開始日時を選択" }).press("Enter");
+  const starts = page.getByRole("dialog", { name: "開始日時（任意）", exact: true });
+  await expect(starts).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(starts).toBeHidden();
+  await expect(dialog.getByRole("button", { name: "有効期限（任意） 終了日時を選択" })).toBeVisible();
   await dialog.getByRole("button", { name: "作成" }).click();
   await expect(page.getByRole("cell", { name: "理科" })).toBeVisible();
   expect(api.subjects.at(-1)?.name_ja).toBe("理科");
@@ -1097,6 +1275,23 @@ test("未ログインの公開ページでもログインと規約にアクセ�
   await expect(page.getByRole("menuitem", { name: "テーマ" })).toHaveCount(0);
 });
 
+test("同意画面の未選択チェックボックスは背景と区別でき、キーボードで選択できる", async ({ page }) => {
+  await mockApi(page, { authenticated: true });
+  await page.goto("/consent");
+  const boxes = page.getByRole("checkbox");
+  await expect(boxes).toHaveCount(3);
+  for (const colorScheme of ["light", "dark"] as const) {
+    await page.emulateMedia({ colorScheme });
+    for (const box of await boxes.all()) {
+      await expect(box).not.toBeChecked();
+      await expect(box).toHaveCSS("border-bottom-style", "solid");
+      expect(await contrastRatio(box, "border")).toBeGreaterThanOrEqual(3);
+    }
+  }
+  for (const box of await boxes.all()) await box.press("Space");
+  await expect(page.getByRole("button", { name: "同意して進む" })).toBeEnabled();
+});
+
 test("通知設定と同意画面がブラウザーの言語設定に追従する", async ({ page }) => {
   await mockApi(page);
   await login(page);
@@ -1151,14 +1346,20 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   await page.goto("/settings/api-keys");
   await expect(page.getByRole("heading", { name: "API Keys" }).first()).toBeVisible();
   await expect(page.getByRole("textbox", { name: "Description (optional)" })).toBeVisible();
+  const emptyExpiry = page.getByRole("button", { name: "Expiration (optional) Select date and time" });
+  await expect(emptyExpiry).toBeVisible();
   await expect(page.getByRole("columnheader", { name: "Expiration" })).toBeVisible();
   await page.getByRole("button", { name: "Update expiration" }).click();
   await expect(page.getByRole("dialog").getByText("Set or update expiration")).toBeVisible();
-  await page.getByRole("dialog").getByRole("button", { name: /2027\/01\/01/ }).click();
-  await expect(page.getByText("Time", { exact: true })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Clear" })).toBeVisible();
+  const edit = page.getByRole("dialog", { name: "Set or update expiration" });
+  await edit.getByRole("button", { name: /Expiration \(optional\) 2027\/01\/01/ }).click();
+  const picker = page.getByRole("dialog", { name: "Expiration (optional)", exact: true });
+  await expect(picker.getByText("Time", { exact: true })).toBeVisible();
+  await picker.getByRole("button", { name: "Clear" }).click();
+  await expect(edit.getByRole("button", { name: "Expiration (optional) Select date and time" })).toBeVisible();
 
   await page.goto("/settings/ical");
+  await expect(emptyExpiry).toBeVisible();
   await expect(page.getByRole("button", { name: "Update expiration" })).toBeVisible();
   await expect(page.getByRole("row").filter({ hasText: "Personal" }).getByRole("cell", { name: "Tasks", exact: true })).toBeVisible();
   const calendarType = page.getByRole("combobox", { name: "Calendar type" });
@@ -1178,6 +1379,8 @@ test("設定詳細画面と日時選択の文言が英語・日本語に切り�
   await expect(page.getByRole("dialog").getByText("Expiration (optional)")).toBeVisible();
   await changeBrowserLanguages(page, ["ja"]);
   await expect(page.getByRole("dialog").getByText("有効期限(任意)")).toBeVisible();
+  await page.getByRole("button", { name: /有効期限\(任意\) 2027\/01\/01/ }).press("Enter");
+  await expect(page.getByRole("dialog", { name: "有効期限(任意)", exact: true })).toBeVisible();
 
   await page.goto("/guide/mcp");
   await changeBrowserLanguages(page, ["ja-JP"]);
@@ -1610,8 +1813,10 @@ for (const [lang, width] of [["ja", 1280], ["en", 390]] as const) {
     await expect(dialog.getByRole("img")).toBeVisible();
     await expect(page).toHaveURL(/\/home$/);
     const initialWidth = await dialog.getByRole("img").evaluate((el) => el.clientWidth);
+    await expect(fit).toHaveAccessibleName(/^100% /);
     await zoomIn.click();
     await expect(fit).toHaveText("125%");
+    await expect(fit).toHaveAccessibleName(/^125% /);
     await expect.poll(async () => Math.abs(await dialog.getByRole("img").evaluate((el) => el.clientWidth) - initialWidth * 1.25)).toBeLessThan(2);
     for (let i = 0; i < 11; i++) await zoomIn.click();
     await expect(zoomIn).toBeDisabled();
@@ -1622,6 +1827,7 @@ for (const [lang, width] of [["ja", 1280], ["en", 390]] as const) {
     await fit.click();
     await dialog.getByRole("button", { name: ja ? "縮小" : "Zoom out", exact: true }).click();
     await expect(fit).toHaveText("75%");
+    await expect(fit).toHaveAccessibleName(/^75% /);
     for (let i = 0; i < 2; i++) await dialog.getByRole("button", { name: ja ? "縮小" : "Zoom out", exact: true }).click();
     await expect(dialog.getByRole("button", { name: ja ? "縮小" : "Zoom out", exact: true })).toBeDisabled();
     await fit.click();
@@ -1687,6 +1893,38 @@ test("画像取得・コピー失敗とコピー非対応をプレビュー内�
   expect(api.tasks[0].is_completed).toBe(false);
 });
 
+test("ユーザー管理の前後ページは移動できるときだけ操作できる", async ({ page }) => {
+  const api = await mockApi(page, { admin: true, authenticated: true });
+  await page.goto("/admin/users/");
+  const previous = page.getByRole("link", { name: "前のページ" });
+  const next = page.getByRole("link", { name: "次のページ" });
+  await expect(page.getByText("2 件中 1–2 を表示")).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeDisabled();
+  await expect(previous).toHaveAttribute("tabindex", "-1");
+  await expect(next).toHaveAttribute("tabindex", "-1");
+
+  for (let id = 4; id <= 42; id++) {
+    api.users.push({ ...api.users[1], id, email: `user-${id}@example.test` });
+  }
+  await page.reload();
+  await expect(page.getByText("41 件中 1–20 を表示")).toBeVisible();
+  await expect(previous).toBeDisabled();
+  await expect(next).toBeEnabled();
+  await page.getByRole("button", { name: "操作", exact: true }).last().focus();
+  await page.keyboard.press("Tab");
+  await expect(next).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(page.getByText("41 件中 21–40 を表示")).toBeVisible();
+  await expect(previous).toBeEnabled();
+  await expect(next).toBeEnabled();
+  await next.press("Enter");
+  await expect(page.getByText("41 件中 41–41 を表示")).toBeVisible();
+  await expect(next).toBeDisabled();
+  await previous.press("Enter");
+  await expect(page.getByText("41 件中 21–40 を表示")).toBeVisible();
+});
+
 for (const width of [1280, 390]) {
   test(`ユーザー一覧をキーボードで並べ替えられる (${width}px)`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
@@ -1724,12 +1962,47 @@ for (const width of [1280, 390]) {
     const active = page.getByRole("row").filter({ hasText: "active@example.test" });
     await active.getByRole("button", { name: "操作" }).click();
     await page.getByRole("menuitem", { name: "編集", exact: true }).click();
+    await expect(email).toBeFocused();
     await expect(email).toHaveValue("active@example.test");
     await expect(language).toBeVisible();
     await name.clear();
     await name.pressSequentially("abc");
     await expect(name).toBeFocused();
     await expect(name).toHaveValue("abc");
+    await page.keyboard.press("Escape");
+    await expect(active.getByRole("button", { name: "操作" })).toBeFocused();
+  });
+
+  test(`カスタムロールとブロックの入力欄に表示ラベルが付く (${width}px)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 });
+    await mockApi(page, { admin: true, authenticated: true });
+    await page.goto("/admin/users/");
+    const active = page.getByRole("row").filter({ hasText: "active@example.test" });
+    const dialog = page.getByRole("dialog");
+    const trigger = active.getByRole("button", { name: "操作" });
+    await trigger.press("Enter");
+    await expect(page.getByRole("menu")).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(trigger).toBeFocused();
+    for (const [action, label] of [
+      ["カスタムロール追加", "ロール名"],
+      ["カスタムロール削除", "ロール名"],
+      ["ブロック", "理由（任意）"],
+    ]) {
+      await trigger.press("Enter");
+      await page.getByRole("menuitem", { name: action, exact: true }).press("Enter");
+      const field = dialog.getByRole("textbox", { name: label, exact: true });
+      await expect(field).toBeFocused();
+      await page.keyboard.press("Tab");
+      await expect(dialog.getByRole("button").first()).toBeFocused();
+      await dialog.getByText(label, { exact: true }).click();
+      await expect(field).toBeFocused();
+      await field.fill("test");
+      await expect(field).toHaveValue("test");
+      await page.keyboard.press("Escape");
+      await expect(dialog).toBeHidden();
+      await expect(trigger).toBeFocused();
+    }
   });
 
   test(`ユーザー削除の方式と確認ボタンが連動する (${width}px)`, async ({ page }) => {
@@ -1754,6 +2027,7 @@ for (const width of [1280, 390]) {
     await expect(dialog.getByRole("button", { name: "物理削除する" })).toBeDisabled();
     await page.keyboard.press("Escape");
     await expect(dialog).toBeHidden();
+    await expect(active.getByRole("button", { name: "操作" })).toBeFocused();
     const deleted = page.getByRole("row").filter({ hasText: "deleted@example.test" });
     await deleted.getByRole("button", { name: "操作" }).click();
     await page.getByRole("menuitem", { name: "物理削除…", exact: true }).click();
@@ -1776,6 +2050,7 @@ for (const width of [1280, 390]) {
     const dialog = page.getByRole("dialog", { name: "ユーザーを復元", exact: true });
     await expect(dialog).toContainText("再ログインが必要");
     await dialog.getByRole("button", { name: "キャンセル", exact: true }).click();
+    await expect(deleted.getByRole("button", { name: "操作" })).toBeFocused();
     expect(api.restoredIds).toEqual([]);
     await deleted.getByRole("button", { name: "操作", exact: true }).click();
     await page.getByRole("menuitem", { name: "復元…", exact: true }).click();

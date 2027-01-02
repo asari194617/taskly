@@ -41,7 +41,17 @@ export function TaskReportDialog({
       if (!next) setReasonError(false);
       setOpen(next);
     }}>
-      <DialogContent className="sm:max-w-[520px]">
+      <DialogContent
+        className="sm:max-w-[520px]"
+        onCloseAutoFocus={(event) => {
+          // The report button is inside a popover that has already closed.
+          const trigger = document.getElementById(`task-actions-${targetId}`);
+          if (trigger) {
+            event.preventDefault();
+            trigger.focus();
+          }
+        }}
+      >
         <DialogHeader>
           <DialogTitle>{dict.tasks.reportSubmit}</DialogTitle>
           <DialogDescription>{dict.tasks.enterRequiredInfo}</DialogDescription>

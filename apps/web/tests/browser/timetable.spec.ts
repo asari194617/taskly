@@ -1,5 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
-import { textContrast } from "./text-contrast";
+import { contrastRatio, textContrast } from "./text-contrast";
 
 test.use({ serviceWorkers: "block" });
 
@@ -151,6 +151,28 @@ test("今日の授業カードで時刻と教室名のコントラストを保�
     expect(await textContrast(label)).toBeGreaterThanOrEqual(4.5);
     await page.mouse.move(0, 0);
   }
+});
+
+test("モバイルの時間割では選択した曜日だけに下線を表示する", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 820 });
+  await page.clock.setFixedTime(new Date("2026-10-05T03:00:00Z"));
+  await mockAcademicAPI(page, [term], [course], [lesson]);
+  await page.goto("/timetable");
+  for (const name of ["週ごと", "基本時間割"]) {
+    await page.getByRole("tab", { name, exact: true }).click();
+    const grid = page.getByRole("tabpanel", { name }).locator('[data-timetable-grid="day"]');
+    const monday = grid.getByRole("button", { name: /^月/ });
+    const tuesday = grid.getByRole("button", { name: /^火/ });
+    await expect(monday).toHaveAttribute("aria-pressed", "true");
+    await tuesday.press("Space");
+    await page.keyboard.press("Tab");
+    await expect(monday).toHaveCSS("border-bottom-color", "rgba(0, 0, 0, 0)");
+    await expect(tuesday).toHaveAttribute("aria-pressed", "true");
+    await expect(tuesday).toHaveCSS("border-bottom-width", "3px");
+    expect(await contrastRatio(tuesday, "border")).toBeGreaterThanOrEqual(3);
+  }
+  await page.getByRole("tab", { name: "科目を探す" }).click();
+  expect(await contrastRatio(page.getByRole("searchbox"), "placeholder")).toBeGreaterThanOrEqual(4.5);
 });
 
 test("授業のない曜日も読み込みが終わるまでスケルトンを表示する", async ({ page }) => {

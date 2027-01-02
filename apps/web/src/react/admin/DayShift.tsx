@@ -33,6 +33,25 @@ export default function AdminDayShift() {
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const [notice, setNotice] = React.useState("");
+  const noticeRef = React.useRef<HTMLParagraphElement>(null);
+  const opener = React.useRef<HTMLElement | null>(null);
+  const dialogFocus = {
+    onOpenAutoFocus() {
+      const active = document.activeElement;
+      opener.current = active instanceof HTMLElement ? active : null;
+    },
+    onCloseAutoFocus(event: Event) {
+      event.preventDefault();
+      const button = opener.current;
+      opener.current = null;
+      if (button?.isConnected && !button.matches(":disabled")) {
+        button.focus();
+      } else {
+        // Saving can remove a group or disable its controls during the refresh.
+        noticeRef.current?.focus();
+      }
+    },
+  };
   const [revision, refresh] = React.useReducer((v) => v + 1, 0);
   const [dialog, setDialog] = React.useState<"cycle" | "group" | "csv" | null>(
     null,
@@ -186,6 +205,7 @@ export default function AdminDayShift() {
   }
   function openGroup(group: api.Group | null) {
     setEditing(group);
+    setSearching(true);
     setQuery("");
     setSelected(
       group
@@ -261,7 +281,7 @@ export default function AdminDayShift() {
         </div>
       )}
       {notice && (
-        <p role="status" className="rounded-lg bg-muted p-3 text-sm">
+        <p ref={noticeRef} tabIndex={-1} role="status" className="rounded-lg bg-muted p-3 text-sm">
           {notice}
         </p>
       )}
@@ -559,7 +579,7 @@ export default function AdminDayShift() {
           if (!open && !busy) setDialog(null);
         }}
       >
-        <DialogContent className="max-h-[85dvh] overflow-y-auto">
+        <DialogContent {...dialogFocus} className="max-h-[85dvh] overflow-y-auto">
           <DialogHeader>
             <DialogTitle>
               {dialog === "cycle"
@@ -645,25 +665,28 @@ export default function AdminDayShift() {
                   </Button>
                 ))}
               </div>
-              <Input
-                aria-label="メンバーを検索"
-                placeholder="名前・メールアドレスで検索"
-                value={query}
-                disabled={busy}
-                onChange={(e) => setQuery(e.target.value)}
-              />
+              <label className="block space-y-2 text-sm font-medium">
+                <span>名前・メールアドレスでメンバーを検索</span>
+                <Input
+                  placeholder="例：山田"
+                  value={query}
+                  disabled={busy}
+                  onChange={(e) => setQuery(e.target.value)}
+                />
+              </label>
               <div className="max-h-56 space-y-1 overflow-y-auto rounded-md border p-2">
-                {searching ? (
-                  <p role="status" className="p-2 text-sm">
-                    検索中…
-                  </p>
-                ) : searchError ? (
+                <p role="status" className="p-2 text-sm empty:p-0">
+                  {searching
+                    ? "検索中…"
+                    : searchError
+                      ? ""
+                      : options.length
+                        ? `候補：${options.length}人`
+                        : "一致するメンバーがいません"}
+                </p>
+                {searchError ? (
                   <p role="alert" className="p-2 text-sm text-destructive">
                     {searchError}
-                  </p>
-                ) : options.length === 0 ? (
-                  <p className="p-2 text-sm text-muted-foreground">
-                    一致するメンバーがいません
                   </p>
                 ) : (
                   options.map((u) => (
@@ -805,7 +828,7 @@ export default function AdminDayShift() {
           if (!open && !busy) setConfirmation(null);
         }}
       >
-        <DialogContent>
+        <DialogContent {...dialogFocus}>
           <DialogHeader>
             <DialogTitle>{confirmation?.title}</DialogTitle>
             <DialogDescription>{confirmation?.description}</DialogDescription>

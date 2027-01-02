@@ -104,9 +104,13 @@ export async function TaskDigestEmail({
       <Container className="p-1">
         {[...grouped.entries()].map(([heading, list], gi) => (
           <React.Fragment key={gi}>
-            <Section className={gi === 0 ? "pt-1 pb-1.5" : "pt-4 pb-1.5"}>
-              <Text className="m-0 text-gray-500 font-semibold">{heading}</Text>
-            </Section>
+            {heading.trim() && (
+              <Section className={gi === 0 ? "pt-1 pb-1.5" : "pt-4 pb-1.5"}>
+                <Heading as="h2" className="m-0 text-sm leading-6 text-gray-500 font-semibold">
+                  {heading}
+                </Heading>
+              </Section>
+            )}
             <Section>
               {list.map((x, idx) => (
                 <div

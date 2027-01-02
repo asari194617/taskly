@@ -17,12 +17,12 @@ export default function ApplePage() {
           で快適なタスク管理体験をご提供するため、ネイティブアプリを準備中です。プッシュ通知、ウィジェット、ショートカット連携などに対応予定です。
         </p>
         <div className="flex flex-wrap gap-3 pt-1">
-          <a href="/" className="inline-flex">
-            <Button>今すぐ Web 版で試す</Button>
-          </a>
-          <a href="/settings/overview" className="inline-flex">
-            <Button variant="outline">通知設定を確認</Button>
-          </a>
+          <Button asChild>
+            <a href="/">今すぐ Web 版で試す</a>
+          </Button>
+          <Button asChild variant="outline">
+            <a href="/settings/overview">通知設定を確認</a>
+          </Button>
         </div>
       </section>
 

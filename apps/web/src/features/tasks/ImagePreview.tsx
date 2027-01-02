@@ -70,6 +70,7 @@ function PreviewContent({
   const [viewport, setViewport] = useState({ width: 0, height: 0 });
   const [natural, setNatural] = useState({ width: 0, height: 0 });
   const [zoom, setZoom] = useState(1);
+  const zoomLabel = `${Math.round(zoom * 100)}%`;
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
@@ -192,10 +193,10 @@ function PreviewContent({
           variant="ghost"
           className="min-w-16 tabular-nums"
           title={labels.resetZoom}
-          aria-label={labels.resetZoom}
+          aria-label={`${zoomLabel} ${labels.resetZoom}`}
           onClick={() => setZoom(1)}
         >
-          {Math.round(zoom * 100)}%
+          {zoomLabel}
         </Button>
         <Button
           type="button"
