@@ -38,6 +38,7 @@ COPY --from=dagu /usr/local/bin/dagu /usr/local/bin/dagu
 COPY --from=dagu /usr/share/doc/dagu/ /usr/share/doc/dagu/
 COPY --from=mysql-client /usr/bin/mysqldump /usr/local/bin/mysqldump
 COPY --from=batch-builder /out/bin/ /usr/local/bin/
+COPY apps/email-compose/src/proto/email.proto /workspace/apps/email-compose/src/proto/email.proto
 COPY infra/dagu/dags/ /etc/dagu/dags/
 ENV DAGU_HOME=/var/lib/dagu DAGU_DAGS_DIR=/etc/dagu/dags DAGU_WIKI_DIR=/var/lib/dagu/wiki \
     DAGU_HOST=0.0.0.0 DAGU_PORT=8080 DAGU_TZ=Asia/Tokyo \
