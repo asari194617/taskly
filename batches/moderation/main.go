@@ -15,12 +15,11 @@ import (
 	_ "github.com/go-sql-driver/mysql"
 	"google.golang.org/genai"
 
+	"github.com/asari194617/taskly/batches/notifications/delivery-channels/common/emailcompose"
 	"github.com/jhump/protoreflect/dynamic"
 	grpcdyn "github.com/jhump/protoreflect/dynamic/grpcdynamic"
-	"github.com/jhump/protoreflect/grpcreflect"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
-	rpb "google.golang.org/grpc/reflection/grpc_reflection_v1alpha"
 )
 
 type Task struct {
@@ -344,14 +343,9 @@ func composeModerationEmail(locale string, totalFlagged, autoHidden int, highlig
 	defer cc.Close()
 	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Second)
 	defer cancel()
-	rc := grpcreflect.NewClient(ctx, rpb.NewServerReflectionClient(cc))
-	defer rc.Reset()
-	svc, err := rc.ResolveService("emailcompose.EmailComposer")
+	m, err := emailcompose.Method("ComposeModerationAlert")
 	if err != nil {
-		return nil
-	}
-	m := svc.FindMethodByName("ComposeModerationAlert")
-	if m == nil {
+		log.Printf("compose moderation email: %v", err)
 		return nil
 	}
 	inDesc := m.GetInputType()

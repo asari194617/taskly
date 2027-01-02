@@ -124,6 +124,7 @@ RUN python -m pip install --no-cache-dir --upgrade \
 # Keep the expensive OS/Python dependency layers independent from batch source changes.
 COPY --from=batch-builder --chown=airflow:root /out/bin/ /opt/airflow/bin/
 COPY --from=mysql-client /usr/bin/mysqldump /usr/local/bin/mysqldump
+COPY apps/email-compose/src/proto/email.proto /workspace/apps/email-compose/src/proto/email.proto
 # Airflow 3.4 places /usr/python/bin (with MariaDB's mysqldump shim) first.
 # Prefer the MySQL 8.4 client copied above for production backups.
 ENV PATH="/usr/local/bin:${PATH}"

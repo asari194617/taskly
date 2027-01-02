@@ -561,7 +561,7 @@ func formatLoginCodeSubject(subject, code string) string {
 	return strings.TrimSpace(subject) + ": " + code
 }
 
-// composeLoginCodeGRPC calls emailcompose.EmailComposer.ComposeLoginCode via gRPC reflection dynamically.
+// composeLoginCodeGRPC calls the email composer's login-code RPC.
 func composeLoginCodeGRPC(ctx context.Context, addr, locale, email, code, appName string) (subject, html, text string, err error) {
 	cc, err := grpc.DialContext(ctx, addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	if err != nil {
@@ -644,10 +644,6 @@ package emailcompose;
 
 service EmailComposer {
   rpc ComposeLoginCode (ComposeLoginCodeRequest) returns (ComposeResponse) {}
-  rpc ComposeTaskDigest (ComposeTaskDigestRequest) returns (ComposeResponse) {}
-  rpc ComposeModerationAlert (ComposeModerationAlertRequest) returns (ComposeResponse) {}
-  rpc ComposeDayShift (ComposeDayShiftRequest) returns (ComposeResponse) {}
-  rpc ComposeDayShiftSkip (ComposeDayShiftSkipRequest) returns (ComposeResponse) {}
 }
 
 message ComposeLoginCodeRequest {
@@ -655,63 +651,12 @@ message ComposeLoginCodeRequest {
   string email = 2;  // recipient for personalization
   string code = 3;   // login code
   string app_name = 4;
+  int32 expiry_minutes = 5;
 }
 
 message ComposeResponse {
   string subject = 1;
   string html = 2;
   string text = 3;
-}
-
-message TaskDigestBadge {
-  string label = 1;
-  string variant = 2; // "gray" | "red" | "blue"
-}
-
-message TaskDigestItem {
-  string when_label = 1;
-  string subject = 2;
-  string title = 3;
-  string body = 4;
-  string meta = 5;
-  repeated TaskDigestBadge badges = 6;
-}
-
-message ComposeTaskDigestRequest {
-  string locale = 1;  // 'en' or 'ja'
-  string app_name = 2; // e.g. Taskly
-  repeated TaskDigestItem items = 3;
-}
-
-message ModerationHighlight {
-  string id = 1;
-  string title = 2;
-  string category = 3;
-  string severity = 4;
-}
-
-message ComposeModerationAlertRequest {
-  string locale = 1; // 'en' or 'ja'
-  string app_name = 2;
-  int32 total_flagged = 3;
-  int32 auto_hidden = 4;
-  string review_url = 5;
-  repeated ModerationHighlight highlights = 6;
-}
-
-message ComposeDayShiftRequest {
-  string locale = 1; // 'en' or 'ja'
-  string app_name = 2; // e.g. Taskly
-  repeated string members = 3;
-  repeated string events = 4;
-}
-
-message ComposeDayShiftSkipRequest {
-  string locale = 1; // 'en' or 'ja'
-  string app_name = 2;
-  string today_date = 3; // YYYY-MM-DD
-  string today_names = 4; // comma separated display names
-  string next_date = 5; // YYYY-MM-DD
-  string next_names = 6; // comma separated display names
 }
 `

@@ -35,6 +35,20 @@ function assertResponse(method, response) {
   }
 }
 
+function verifyClients(address, [command, ...args]) {
+  return new Promise((resolve, reject) => {
+    const checks = spawn(command, args, {
+      env: { ...process.env, EMAIL_COMPOSE_CONTRACT_ADDR: address },
+      stdio: "inherit",
+    });
+    checks.once("error", reject);
+    checks.once("close", (code, signal) => {
+      if (code === 0) resolve();
+      else reject(new Error(`email-compose client tests failed: ${signal ?? code}`));
+    });
+  });
+}
+
 const port = await reservePort();
 const address = `${host}:${port}`;
 const child = spawn(process.execPath, ["dist/index.js"], {
@@ -159,6 +173,13 @@ try {
     ],
   ];
 
+  const tested = new Set(cases.map(([method]) => method));
+  for (const { path } of Object.values(proto.EmailComposer.service)) {
+    const rpc = path.split("/").at(-1);
+    const method = rpc[0].toLowerCase() + rpc.slice(1);
+    if (!tested.has(method)) throw new Error(`No smoke test for RPC ${rpc}`);
+  }
+
   for (const [method, request, expectedText] of cases) {
     const response = await unary(client, method, request);
     assertResponse(method, response);
@@ -182,7 +203,9 @@ try {
   }
 
   client.close();
-  console.log(`production smoke test passed (${cases.length} gRPC methods)`);
+  console.log(`production smoke test passed (${tested.size} gRPC methods)`);
+  const clientCommand = process.argv.slice(2);
+  if (clientCommand.length > 0) await verifyClients(address, clientCommand);
 } catch (error) {
   if (output) process.stderr.write(output);
   throw error;

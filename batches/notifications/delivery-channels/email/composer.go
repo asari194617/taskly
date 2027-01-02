@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	protoparse "github.com/jhump/protoreflect/desc/protoparse"
 	dynmsg "github.com/jhump/protoreflect/dynamic"
 	grpcdyn "github.com/jhump/protoreflect/dynamic/grpcdynamic"
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
 	dcCommon "github.com/asari194617/taskly/batches/notifications/delivery-channels/common"
+	"github.com/asari194617/taskly/batches/notifications/delivery-channels/common/emailcompose"
 )
 
 // composeTaskDigestGRPC calls email-compose gRPC (descriptor-based) to render digest
@@ -30,23 +30,9 @@ func composeTaskDigestGRPC(locale, appName string, items []dcCommon.QueueItem) (
 	ctx, cancel := context.WithTimeout(context.Background(), time.Duration(parseInt(dcCommon.ValueOr(os.Getenv("SMTP_TIMEOUT"), "60")))*time.Second)
 	defer cancel()
 
-	protoDir := "/workspace/apps/email-compose/src/proto"
-	if _, errStat := os.Stat(protoDir); errStat != nil {
-		protoDir = "../../../apps/email-compose/src/proto"
-	}
-	parser := protoparse.Parser{ImportPaths: []string{protoDir}}
-	fds, pErr := parser.ParseFiles("email.proto")
-	if pErr != nil || len(fds) == 0 {
-		return "", "", fmt.Errorf("proto parse error: %v", pErr)
-	}
-	fd := fds[0]
-	svc := fd.FindService("emailcompose.EmailComposer")
-	if svc == nil {
-		return "", "", fmt.Errorf("service emailcompose.EmailComposer not found in proto")
-	}
-	m := svc.FindMethodByName("ComposeTaskDigest")
-	if m == nil {
-		return "", "", fmt.Errorf("ComposeTaskDigest not found")
+	m, err := emailcompose.Method("ComposeTaskDigest")
+	if err != nil {
+		return "", "", err
 	}
 	payload := buildComposePayload(locale, appName, items)
 	factory := dynmsg.NewMessageFactoryWithDefaults()

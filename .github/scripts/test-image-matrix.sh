@@ -19,7 +19,7 @@ assert_services "mcp" apps/mcp/go.mod
 assert_services "airflow,dagu" batches/go.mod
 assert_services "airflow" infra/airflow/Dockerfile
 assert_services "dagu" infra/dagu/dags/notifications.yaml
-assert_services "dagu,email-compose" apps/email-compose/src/proto/email.proto
+assert_services "airflow,dagu,email-compose" apps/email-compose/src/proto/email.proto
 assert_services "" infra/dagu/datadog/dashboard.json
 assert_services "" infra/docker-compose.yml
 assert_services "api,email-compose" apps/server/main.go apps/email-compose/package.json apps/server/Dockerfile
