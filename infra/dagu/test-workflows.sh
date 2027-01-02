@@ -28,6 +28,8 @@ chmod 755 "$fixture"/notifications-*
 docker run --rm --platform linux/amd64 --network none --entrypoint sh "$image" -ec '
   dagu validate /etc/dagu/dags/*.yaml
   mysqldump --version | grep -q "MySQL Community Server"
+  proto=/workspace/apps/email-compose/src/proto/email.proto
+  test -r "$proto" && test -s "$proto" || { echo "Missing email composer proto: $proto" >&2; exit 1; }
   dagu start /etc/dagu/dags/taskly_smoke.yaml
   dagu status taskly_smoke | grep -i "Result: Succeeded"
 '

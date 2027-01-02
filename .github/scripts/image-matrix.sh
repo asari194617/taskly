@@ -20,6 +20,7 @@ for path in "$@"; do
       ;;
     apps/email-compose/*)
       email_compose=true
+      if [[ "$path" == apps/email-compose/src/proto/email.proto ]]; then dagu=true; fi
       ;;
     apps/mcp/*)
       mcp=true
